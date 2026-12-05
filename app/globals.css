@@ -378,6 +378,12 @@
     padding-top: 0;
     container-type: inline-size;
   }
+  .masthead[data-error] {
+    padding-top: 52px;
+  }
+  .masthead[data-error] .mood-error {
+    max-width: calc(100cqi - 52px);
+  }
   .wordmark {
     height: min(55cqi, var(--masthead-cap));
   }
@@ -427,6 +433,9 @@
   }
   .masthead {
     grid-area: masthead;
+  }
+  .masthead[data-error] {
+    --masthead-cap: calc(100dvh - 202px);
   }
   .letterhead-note {
     grid-area: note;

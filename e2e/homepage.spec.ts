@@ -550,38 +550,52 @@ test('a link opens its edition, and the address follows the mood', async ({ page
   await expectMood(page, 1);
 });
 
-test('failed font keeps the complete current mood; another choice still works', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 812 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/fonts/work-sans-wordmark.woff2', (route) => route.abort());
-  await page.goto('/');
-  await page.waitForFunction(() => [...document.fonts].some((face) => face.family === 'Gloock' && face.status === 'loaded'));
-  await settled(page);
-  const before = await type(page).evaluate((el) => getComputedStyle(el).fontFamily);
-  const initialPaper = await paper(page);
-  await dealNext(page, 1, [1], [20]);
-  await name(page).click();
-  await expect(page.getByText('That mood did not load. Try again.', { exact: true })).toBeVisible();
-  const errorBox = (await page.locator('.mood-error').boundingBox())!;
-  const firstLine = (await page.locator('.wordmark-type > span').nth(0).boundingBox())!;
-  const secondLine = (await page.locator('.wordmark-type > span').nth(1).boundingBox())!;
-  const controlBox = (await die(page).boundingBox())!;
-  expect(errorBox.x).toBeGreaterThanOrEqual(firstLine.x + firstLine.width);
-  expect(errorBox.y + errorBox.height).toBeLessThan(secondLine.y);
-  expect(errorBox.x + errorBox.width).toBeLessThan(controlBox.x);
-  expect(errorBox.y + errorBox.height).toBeLessThan((await readingLayout(page))[0]!.y);
-  await expect(type(page)).toHaveCSS('font-family', before);
-  expect(await paper(page)).toBe(initialPaper);
-  await expectMood(page, 1);
+for (const { start, width, height } of [
+  { start: 1, width: 320, height: 812 },
+  { start: 4, width: 320, height: 510 },
+]) {
+  test(`failed font from No. ${start} at ${width}×${height} keeps the complete current mood; another choice still works`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/fonts/work-sans-wordmark.woff2', (route) => route.abort());
+    await page.goto(start === 1 ? '/' : `/#${start}`);
+    await page.waitForFunction((needUnbounded) =>
+      [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Gloock' && face.status === 'loaded') &&
+      (!needUnbounded || [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Unbounded' && face.status === 'loaded')),
+      start === 4,
+    );
+    await settled(page);
+    await expectMood(page, start);
+    const before = await type(page).evaluate((el) => getComputedStyle(el).fontFamily);
+    const initialPaper = await paper(page);
+    await dealNext(page, start, [start], [20]);
+    await name(page).click();
+    await expect(page.getByText('That mood did not load. Try again.', { exact: true })).toBeVisible();
+    const errorBox = (await page.locator('.mood-error').boundingBox())!;
+    const firstLine = (await page.locator('.wordmark-type > span').nth(0).boundingBox())!;
+    const secondLine = (await page.locator('.wordmark-type > span').nth(1).boundingBox())!;
+    const controlBox = (await die(page).boundingBox())!;
+    expect(errorBox.x).toBeGreaterThanOrEqual(0);
+    expect(errorBox.y).toBeGreaterThanOrEqual(0);
+    expect(errorBox.y + errorBox.height).toBeLessThan(firstLine.y);
+    expect(errorBox.y + errorBox.height).toBeLessThan(secondLine.y);
+    expect(errorBox.x + errorBox.width).toBeLessThan(controlBox.x);
+    expect(errorBox.y + errorBox.height).toBeLessThan((await readingLayout(page))[0]!.y);
+    await expectOneScreen(page);
+    await expect(type(page)).toHaveCSS('font-family', before);
+    expect(await paper(page)).toBe(initialPaper);
+    await expectMood(page, start);
 
-  await dealNext(page, 1, [1], [39]);
-  await name(page).click();
-  await expect(type(page)).toHaveCSS('font-family', /Gloock/);
-  await expectMood(page, 39);
-  await die(page).press('Shift+Space');
-  expect(await paper(page)).toBe(initialPaper);
-  await expectFits(page);
-});
+    await dealNext(page, start, [start], [39]);
+    await name(page).click();
+    await expect(type(page)).toHaveCSS('font-family', /Gloock/);
+    await expectMood(page, 39);
+    await die(page).press('Shift+Space');
+    expect(await paper(page)).toBe(initialPaper);
+    await expectMood(page, start);
+    await expectFits(page);
+  });
+}
 
 test('a slow font never paints half a mood or overwrites a newer choice', async ({ page }) => {
   let releaseFont!: () => void;

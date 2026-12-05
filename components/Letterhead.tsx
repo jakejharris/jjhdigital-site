@@ -360,7 +360,7 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
   return (
     <>
       <section className="letterhead-content" aria-labelledby="company-name">
-        <div ref={mastheadRef} className="masthead">
+        <div ref={mastheadRef} className="masthead" data-error={loadState === 'error' ? '' : undefined}>
           <h1 id="company-name" aria-label={site.name}>
             <button
               ref={wordmarkRef}
