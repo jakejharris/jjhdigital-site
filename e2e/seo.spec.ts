@@ -12,8 +12,8 @@ test('company identity is crawlable with consistent search and share metadata', 
   await expect(page).toHaveTitle('JJH DIGITAL | AI Studio');
   await expect(page.locator('head > title')).toHaveCount(1);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://jjhdigital.com');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('JJH DIGITAL LLC');
-  await expect(page.locator('.wordmark-type')).toHaveText('JJH DIGITAL LLC');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('JJH DIGITAL');
+  await expect(page.locator('.wordmark-type')).toHaveText('JJH DIGITAL');
   await expect(page.locator('.letterhead-note a')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/Jake Harris/i);
 

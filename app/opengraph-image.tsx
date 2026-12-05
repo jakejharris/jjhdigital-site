@@ -21,10 +21,8 @@ export default async function OpenGraphImage() {
       width: '100%', height: '100%', padding: 64,
       background: palette.background, color: palette.ink, fontFamily: 'Cormorant',
     }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', fontSize: 180, letterSpacing: '-0.045em', lineHeight: 1 }}>
+      <div style={{ display: 'flex', fontSize: 180, letterSpacing: '-0.045em', lineHeight: 1 }}>
         {site.name}
-        {/* The image renderer needs an optical correction for the smaller type's baseline. */}
-        <span style={{ marginLeft: 16, fontSize: 44, transform: 'translateY(-25px)' }}>LLC</span>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 64, fontFamily: 'Inter', fontSize: 28, color: palette.body }}>
         <span>{site.tagline}</span>

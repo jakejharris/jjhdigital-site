@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect } from 'react';
 import type { FontLabFont } from '@/components/font-lab-catalog';
 import { homepageTypefaces, type HomepageStyleSelection } from '@/lib/homepage-design/choices';
+import { site } from '@/lib/site';
 export type { DesignSnapshot } from '@/lib/homepage-design/choices';
 
 export const defaultFontName = 'Cormorant Garamond';
-export const previewText = 'JJH DIGITAL LLC';
+export const previewText = site.name;
 export type FontLoadState = 'ready' | 'loading' | 'error';
 export type WordmarkController = {
   selectedFontName: string;
