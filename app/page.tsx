@@ -45,10 +45,6 @@ const structuredData = {
       url: site.url,
       description: site.description,
       email: site.email,
-      founder: {
-        '@type': 'Person',
-        ...site.founder,
-      },
     },
   ],
 };
@@ -63,12 +59,7 @@ export default function HomePage() {
       <Letterhead baseFontClassName={displayFont.className}>
         <div className="letterhead-note">
           {/* The body size follows the screen rules in DESIGN.md. */}
-          <p>
-            Founded by <a href={site.founder.url}>{site.founder.name}</a>,{' '}
-            {site.legalName} designs and builds thoughtful digital products,
-            websites, and software for modern businesses. We turn ambitious
-            ideas into clear, capable experiences made to last.
-          </p>
+          <p>{site.description}</p>
         </div>
         <div className="letterhead-contact">
           <EmailCopy email={site.email} />

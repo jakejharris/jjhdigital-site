@@ -58,12 +58,12 @@ address. Before a manual release, record the previous production URL; use
 
 ## Search indexing
 
-The homepage includes crawlable company and founder copy, search/share
-metadata, and Organization, Person, and WebSite structured data. Public
-identity lives in `lib/site.ts`; keep it consistent with the visible copy.
+The homepage includes crawlable company copy, search/share metadata, and
+Organization and WebSite structured data. Public identity lives in `lib/site.ts`;
+keep it consistent with the visible copy.
 
 In the verified Google Search Console property, submit
 `https://jjhdigital.com/sitemap.xml` and request homepage indexing after
-substantial content changes. Use its Performance report to track JJH DIGITAL,
-JJH DIGITAL LLC, and Jake Harris. Deployment checks verify crawlability;
-indexing and rankings depend on search engines.
+substantial content changes. Use its Performance report to track JJH DIGITAL
+and JJH DIGITAL LLC. Deployment checks verify crawlability; indexing and
+rankings depend on search engines.

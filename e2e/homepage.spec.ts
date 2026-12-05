@@ -176,7 +176,7 @@ for (const width of [320, 321, 390, 639, 640, 768, 1440]) {
       const response = await page.goto('/');
       expect(response?.status()).toBe(200);
       expect(response?.headers()['content-security-policy']).toContain("default-src 'self'");
-      await expect(page).toHaveTitle('JJH DIGITAL LLC | Jake Harris');
+      await expect(page).toHaveTitle('JJH DIGITAL | AI Studio');
       await expect(page.getByRole('heading', { name: 'JJH DIGITAL LLC' })).toBeVisible();
       await expect(page.getByText('Local style lab')).toHaveCount(0);
       await warmFonts(page);
@@ -451,13 +451,17 @@ test.describe('phones', () => {
 
   test('a screen too small to hold everything scrolls instead of cutting anything off', async ({ page }) => {
     // Page zoom and larger text shrink the space the same way.
-    await page.setViewportSize({ width: 320, height: 300 });
-    await page.goto('/');
-    await settled(page);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(300);
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    const email = (await page.locator('.homepage-email-button').boundingBox())!;
-    expect(email.y + email.height).toBeLessThanOrEqual(300);
+    for (const [width, height] of [[320, 200], [280, 300]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await settled(page);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(height);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      const email = (await page.locator('.homepage-email-button').boundingBox())!;
+      expect(email.y + email.height).toBeLessThanOrEqual(height);
+      const note = (await page.locator('.letterhead-note p').boundingBox())!;
+      expect(note.y + note.height).toBeLessThanOrEqual(height);
+    }
   });
 });
 
