@@ -20,7 +20,7 @@ Scope: the public site. Developer controls are exempt.
 
 ## Type
 
-- Display type leads, with a small inline LLC; body is 16px at ≤ 60ch
+- Display type leads; body is 16px at ≤ 60ch
   and 1.6 leading, and fine print is 13px.
 - Flush left, ragged right. Never centered, never justified.
 - Recede by color, not size: non-focal text steps down one ink.
@@ -29,8 +29,6 @@ Scope: the public site. Developer controls are exempt.
 - The name is one line on desktop and two on phones, upright or on their
   side: JJH / DIGITAL. It fits a reserved masthead, so a wider face never
   pushes the paragraph or contact.
-  LLC sits right after DIGITAL on the same baseline, like a small period, at
-  0.24em (at least 13px), sharing the face, tracking, ink, and movement.
 
 ## Color
 

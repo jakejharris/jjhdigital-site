@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fontLabCatalog } from '@/components/font-lab-catalog';
+import { site } from '@/lib/site';
 
-const previewText = 'JJH DIGITAL LLC';
+const previewText = site.name;
 const isDevelopment = process.env.NODE_ENV === 'development';
 
 // The public wordmark uses bundled fonts. Only the development explorer

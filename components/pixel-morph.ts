@@ -10,7 +10,7 @@ const sampled = new WeakMap<HTMLElement, { key: string; glyphs: GlyphLayout }>()
 
 // Rasterizes every character of the rendered wordmark where the browser laid
 // it out, so the pixels land exactly on the type that replaces them. Letters
-// come back in reading order: J, J, H, D, I, G, I, T, A, L, then L, L, C.
+// come back in reading order: J, J, H, D, I, G, I, T, A, L.
 export function sampleWordmark(type: HTMLElement, canvas: HTMLCanvasElement): GlyphLayout {
   scratch ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const ctx = scratch;

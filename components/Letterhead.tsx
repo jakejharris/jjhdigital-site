@@ -360,13 +360,13 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
   return (
     <>
       <section className="letterhead-content" aria-labelledby="company-name">
-        <div ref={mastheadRef} className="masthead">
-          <h1 id="company-name" aria-label="JJH DIGITAL LLC">
+        <div ref={mastheadRef} className="masthead" data-error={loadState === 'error' ? '' : undefined}>
+          <h1 id="company-name" aria-label={site.name}>
             <button
               ref={wordmarkRef}
               type="button"
               className={`wordmark ${baseFontClassName}${secret ? ' wordmark-foil' : ''}`}
-              aria-label="JJH DIGITAL LLC, change the mood"
+              aria-label={`${site.name}, change the mood`}
               aria-describedby="shuffle-hint"
               aria-busy={loadState === 'loading'}
               onPointerDown={(event) => { pressed.current = { x: event.clientX, y: event.clientY }; }}
@@ -380,10 +380,7 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
             >
               <span ref={typeRef} className="wordmark-type" style={{ fontFamily: displayFamily }}>
                 <span>JJH</span>{' '}
-                <span className="wordmark-ending">
-                  <span className="wordmark-digital">DIGITAL</span>
-                  <span className="wordmark-llc" aria-hidden="true"><span className="wordmark-gap">{'\u00a0'}</span>LLC</span>
-                </span>
+                <span>DIGITAL</span>
               </span>
             </button>
           </h1>

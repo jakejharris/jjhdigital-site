@@ -6,7 +6,7 @@ import {
 
 const fonts = ['Work Sans', 'Gloock', 'Unbounded', 'Monoton', 'Bebas Neue'];
 const type = (page: Page) => page.locator('.wordmark-type');
-const name = (page: Page) => page.getByRole('button', { name: 'JJH DIGITAL LLC, change the mood' });
+const name = (page: Page) => page.getByRole('button', { name: 'JJH DIGITAL, change the mood' });
 const die = (page: Page) => page.getByRole('button', { name: 'Roll the die' });
 const status = (page: Page) => page.getByRole('status', { name: 'Mood' });
 
@@ -60,21 +60,31 @@ async function expectFits(page: Page) {
   expect(sizes.type).toBeLessThanOrEqual(sizes.available);
   expect(sizes.glyphLine).toBeLessThanOrEqual(sizes.available);
   expect(sizes.page).toBeLessThanOrEqual(sizes.viewport);
-  const digital = (await page.locator('.wordmark-digital').boundingBox())!;
-  const llcType = page.locator('.wordmark-llc');
-  const llc = (await llcType.boundingBox())!;
-  const llcFontSize = await llcType.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  expect(llc.x - (digital.x + digital.width)).toBeGreaterThan(.3 * llcFontSize);
-  expect(llc.y).toBeGreaterThan(digital.y);
-  expect(llc.y + llc.height).toBeLessThanOrEqual(digital.y + digital.height + 1);
+  const words = page.locator('.wordmark-type > span');
+  const first = (await words.nth(0).boundingBox())!;
+  const second = (await words.nth(1).boundingBox())!;
+  const stacked = await page.evaluate(() =>
+    matchMedia('(max-width: 639px), (max-height: 500px) and (orientation: landscape)').matches
+  );
+  if (stacked) {
+    // On phones JJH and DIGITAL stack flush-left on two lines.
+    expect(Math.abs(second.x - first.x)).toBeLessThanOrEqual(2);
+    expect(second.y).toBeGreaterThan(first.y + first.height * .5);
+  } else {
+    // On desktop JJH and DIGITAL sit on one baseline with a visible word space.
+    expect(second.x - (first.x + first.width)).toBeGreaterThan(0);
+    expect(Math.abs(second.y - first.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs((second.y + second.height) - (first.y + first.height))).toBeLessThanOrEqual(1);
+  }
   if (await die(page).isVisible()) {
     const control = (await die(page).boundingBox())!;
     const masthead = (await page.locator('.masthead').boundingBox())!;
-    const firstLine = (await page.locator('.wordmark-type > span').first().boundingBox())!;
     expect(Math.abs(control.x + control.width - (masthead.x + masthead.width))).toBeLessThan(1);
-    // On desktop the die sits above the name; on phones it sits beside JJH.
-    const clear = control.x >= firstLine.x + firstLine.width || control.y + control.height <= firstLine.y;
-    expect(clear, 'the die stays clear of the name').toBe(true);
+    // On desktop the die sits above the name; on phones it sits beside JJH and clear of DIGITAL.
+    const clearOf = (box: { x: number; y: number; width: number; height: number }) =>
+      control.x >= box.x + box.width || control.y + control.height <= box.y;
+    expect(clearOf(first), 'the die stays clear of JJH').toBe(true);
+    expect(clearOf(second), 'the die stays clear of DIGITAL').toBe(true);
   }
 }
 // The paragraph and the contact never move when the mood changes.
@@ -151,7 +161,7 @@ for (const width of [320, 1440]) {
     await expectMood(page, 217);
     await expect(status(page)).toHaveText('No. 217 of 216. Gold foil.');
     expect(await paper(page)).toBe(foilPalette.background);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('JJH DIGITAL LLC');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('JJH DIGITAL');
     await expectFits(page);
     expect(await readingLayout(page)).toEqual(layout);
 
@@ -177,7 +187,9 @@ for (const width of [320, 321, 390, 639, 640, 768, 1440]) {
       expect(response?.status()).toBe(200);
       expect(response?.headers()['content-security-policy']).toContain("default-src 'self'");
       await expect(page).toHaveTitle('JJH DIGITAL | AI Studio');
-      await expect(page.getByRole('heading', { name: 'JJH DIGITAL LLC' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'JJH DIGITAL' })).toBeVisible();
+      await expect(type(page)).toHaveText('JJH DIGITAL');
+      await expect(page.locator('.wordmark-llc')).toHaveCount(0);
       await expect(page.getByText('Local style lab')).toHaveCount(0);
       await warmFonts(page);
       await settled(page);
@@ -189,12 +201,12 @@ for (const width of [320, 321, 390, 639, 640, 768, 1440]) {
       if (width < 640) await expectOneScreen(page);
       const initialType = await type(page).evaluate((el) => getComputedStyle(el).fontFamily);
       const layout = await readingLayout(page);
-      const llc = page.locator('.wordmark-llc');
-      await expect(llc).toHaveCSS('font-family', initialType);
-      expect(await llc.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(13);
-      expect(await llc.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(
-        await type(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize) / 2)
-      );
+      const words = page.locator('.wordmark-type > span');
+      const bodySize = await page.locator('.letterhead-note p').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      const displaySize = await type(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(displaySize).toBeGreaterThan(bodySize * 2);
+      await expect(words.nth(0)).toHaveCSS('font-family', initialType);
+      await expect(words.nth(1)).toHaveCSS('font-family', initialType);
       await expect(page.locator('.mood-controls button')).toHaveCount(1);
       expect((await die(page).boundingBox())!.width).toBeGreaterThanOrEqual(44);
       expect((await die(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -209,9 +221,10 @@ for (const width of [320, 321, 390, 639, 640, 768, 1440]) {
         else await control.click();
         const mood = moodForNumber(number)!;
         await expectMood(page, number);
+        const ink = await type(page).evaluate((el) => getComputedStyle(el).color);
         await expect(type(page)).toHaveCSS('font-family', new RegExp(mood.fontName));
-        await expect(llc).toHaveCSS('font-family', new RegExp(mood.fontName));
-        await expect(llc).toHaveCSS('color', await type(page).evaluate((el) => getComputedStyle(el).color));
+        await expect(words.nth(1)).toHaveCSS('font-family', new RegExp(mood.fontName));
+        await expect(words.nth(1)).toHaveCSS('color', ink);
         await expect(page.locator('.die')).toHaveAttribute('data-pips', String(index + 2));
         expect(await paper(page)).toBe(homepagePalettes[mood.style.palette].background);
         await expectFits(page);
@@ -224,7 +237,7 @@ for (const width of [320, 321, 390, 639, 640, 768, 1440]) {
       for (let i = 0; i < editions.length - 1; i++) await name(page).press('Shift+Space');
       await expectMood(page, 1);
       await expect(type(page)).toHaveCSS('font-family', initialType);
-      await expect(llc).toHaveCSS('font-family', initialType);
+      await expect(words.nth(1)).toHaveCSS('font-family', initialType);
       await expectFits(page);
       expect(await readingLayout(page)).toEqual(layout);
       expect(errors).toEqual([]);
@@ -255,7 +268,7 @@ test.describe('motion', () => {
     await die(page).click();
     await settled(page);
     // Only the new face needs rasterizing; the previous destination is still valid.
-    expect(await reads() - before).toBe(13);
+    expect(await reads() - before).toBe(10);
 
     await page.setViewportSize({ width: 320, height: 844 });
     await expectFits(page);
@@ -263,7 +276,7 @@ test.describe('motion', () => {
     await die(page).click();
     await settled(page);
     // Resizing changed both layouts, so the old sample must not survive it.
-    expect(await reads() - resized).toBe(26);
+    expect(await reads() - resized).toBe(20);
     await expectFits(page);
     const bitmap = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
       const box = canvas.getBoundingClientRect();
@@ -495,7 +508,8 @@ test('first visit is legible and contact works without JavaScript or loaded font
   const page = await context.newPage();
   await page.route('**/*.woff2', (route) => route.abort());
   await page.goto('http://127.0.0.1:3100/');
-  await expect(page.getByRole('heading', { name: 'JJH DIGITAL LLC' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'JJH DIGITAL' })).toBeVisible();
+  await expect(type(page)).toHaveText('JJH DIGITAL');
   await expect(type(page)).toHaveCSS('opacity', '1');
   await expect(page.locator('.colophon')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Send an email' })).toHaveAttribute('href', 'mailto:jake@jjhdigital.com');
@@ -536,36 +550,52 @@ test('a link opens its edition, and the address follows the mood', async ({ page
   await expectMood(page, 1);
 });
 
-test('failed font keeps the complete current mood; another choice still works', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 812 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/fonts/work-sans-wordmark.woff2', (route) => route.abort());
-  await page.goto('/');
-  await page.waitForFunction(() => [...document.fonts].some((face) => face.family === 'Gloock' && face.status === 'loaded'));
-  await settled(page);
-  const before = await type(page).evaluate((el) => getComputedStyle(el).fontFamily);
-  const initialPaper = await paper(page);
-  await dealNext(page, 1, [1], [20]);
-  await name(page).click();
-  await expect(page.getByText('That mood did not load. Try again.', { exact: true })).toBeVisible();
-  const errorBox = (await page.locator('.mood-error').boundingBox())!;
-  const llcBox = (await page.locator('.wordmark-llc').boundingBox())!;
-  const controlBox = (await die(page).boundingBox())!;
-  expect(errorBox.y + errorBox.height).toBeLessThan(llcBox.y);
-  expect(errorBox.x + errorBox.width).toBeLessThan(controlBox.x);
-  expect(errorBox.y + errorBox.height).toBeLessThan((await readingLayout(page))[0]!.y);
-  await expect(type(page)).toHaveCSS('font-family', before);
-  expect(await paper(page)).toBe(initialPaper);
-  await expectMood(page, 1);
+for (const { start, width, height } of [
+  { start: 1, width: 320, height: 812 },
+  { start: 4, width: 320, height: 510 },
+]) {
+  test(`failed font from No. ${start} at ${width}×${height} keeps the complete current mood; another choice still works`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/fonts/work-sans-wordmark.woff2', (route) => route.abort());
+    await page.goto(start === 1 ? '/' : `/#${start}`);
+    await page.waitForFunction((needUnbounded) =>
+      [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Gloock' && face.status === 'loaded') &&
+      (!needUnbounded || [...document.fonts].some((face) => face.family.replaceAll('"', '') === 'Unbounded' && face.status === 'loaded')),
+      start === 4,
+    );
+    await settled(page);
+    await expectMood(page, start);
+    const before = await type(page).evaluate((el) => getComputedStyle(el).fontFamily);
+    const initialPaper = await paper(page);
+    await dealNext(page, start, [start], [20]);
+    await name(page).click();
+    await expect(page.getByText('That mood did not load. Try again.', { exact: true })).toBeVisible();
+    const errorBox = (await page.locator('.mood-error').boundingBox())!;
+    const firstLine = (await page.locator('.wordmark-type > span').nth(0).boundingBox())!;
+    const secondLine = (await page.locator('.wordmark-type > span').nth(1).boundingBox())!;
+    const controlBox = (await die(page).boundingBox())!;
+    expect(errorBox.x).toBeGreaterThanOrEqual(0);
+    expect(errorBox.y).toBeGreaterThanOrEqual(0);
+    expect(errorBox.y + errorBox.height).toBeLessThan(firstLine.y);
+    expect(errorBox.y + errorBox.height).toBeLessThan(secondLine.y);
+    expect(errorBox.x + errorBox.width).toBeLessThan(controlBox.x);
+    expect(errorBox.y + errorBox.height).toBeLessThan((await readingLayout(page))[0]!.y);
+    await expectOneScreen(page);
+    await expect(type(page)).toHaveCSS('font-family', before);
+    expect(await paper(page)).toBe(initialPaper);
+    await expectMood(page, start);
 
-  await dealNext(page, 1, [1], [39]);
-  await name(page).click();
-  await expect(type(page)).toHaveCSS('font-family', /Gloock/);
-  await expectMood(page, 39);
-  await die(page).press('Shift+Space');
-  expect(await paper(page)).toBe(initialPaper);
-  await expectFits(page);
-});
+    await dealNext(page, start, [start], [39]);
+    await name(page).click();
+    await expect(type(page)).toHaveCSS('font-family', /Gloock/);
+    await expectMood(page, 39);
+    await die(page).press('Shift+Space');
+    expect(await paper(page)).toBe(initialPaper);
+    await expectMood(page, start);
+    await expectFits(page);
+  });
+}
 
 test('a slow font never paints half a mood or overwrites a newer choice', async ({ page }) => {
   let releaseFont!: () => void;
