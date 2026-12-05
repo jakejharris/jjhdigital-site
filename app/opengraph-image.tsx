@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { site } from '@/lib/site';
 import { homepagePalettes } from '@/lib/homepage-design/choices';
 
-export const alt = `${site.legalName} | ${site.founder.name}`;
+export const alt = site.title;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -27,7 +27,7 @@ export default async function OpenGraphImage() {
         <span style={{ marginLeft: 16, fontSize: 44, transform: 'translateY(-25px)' }}>LLC</span>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 64, fontFamily: 'Inter', fontSize: 28, color: palette.body }}>
-        <span>{site.founder.name}</span>
+        <span>{site.tagline}</span>
         <span>jjhdigital.com</span>
       </div>
     </div>,

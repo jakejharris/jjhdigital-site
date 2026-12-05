@@ -6,7 +6,7 @@ import { site } from '@/lib/site';
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: site.legalName,
+  title: site.title,
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
