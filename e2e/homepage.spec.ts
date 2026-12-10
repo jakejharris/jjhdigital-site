@@ -368,6 +368,56 @@ test.describe('motion', () => {
     await expectFits(page);
     expect(errors).toEqual([]);
   });
+
+  test('caches all six faces across rapid shuffles and renders metallic gold foil pixels on No. 217', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => {
+      const read = CanvasRenderingContext2D.prototype.getImageData;
+      Object.assign(window, { glyphReads: 0 });
+      CanvasRenderingContext2D.prototype.getImageData = function (...args: Parameters<typeof read>) {
+        (window as unknown as { glyphReads: number }).glyphReads++;
+        return read.apply(this, args);
+      };
+    });
+    await page.goto('/');
+    await warmFonts(page);
+    await settled(page);
+
+    // Visit the other five faces once so all six are cached at this viewport.
+    await page.evaluate(() => { Math.random = () => 0; });
+    for (let i = 0; i < 5; i++) {
+      await die(page).click();
+      await settled(page);
+    }
+    const reads = () => page.evaluate(() => (window as unknown as { glyphReads: number }).glyphReads);
+    const warmStart = await reads();
+
+    // Rapidly spam-click across 10 more moods: every face should hit the cache.
+    for (let i = 0; i < 10; i++) {
+      await name(page).evaluate((btn: HTMLButtonElement) => btn.click());
+      await page.waitForTimeout(45);
+    }
+    await settled(page);
+    expect(await reads() - warmStart).toBe(0);
+    await expect(type(page)).toHaveCSS('opacity', '1');
+
+    // Morph into No. 217 (Gold foil) and verify canvas paints lit pixels before settling.
+    await page.evaluate(() => { location.hash = '#217'; });
+    await expect(page.locator('.masthead')).toHaveAttribute('data-morphing', 'true');
+    const lit = await page.locator('.wordmark-pixels').evaluate((canvas: HTMLCanvasElement) => {
+      const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i]) count++;
+      return count;
+    });
+    expect(lit).toBeGreaterThan(500);
+    await settled(page);
+    await expectMood(page, 217);
+    await expect(page.locator('.wordmark')).toHaveClass(/wordmark-foil/);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('pointer and keyboard shuffle', () => {
