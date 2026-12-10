@@ -33,11 +33,12 @@ const PAPER_PREVIEWS = [
 ] as const;
 
 const SHORT_DATASET_LABELS: Record<string, string> = {
-  smollm2_1_7b: 'SmolLM2-1.7B · 4K',
-  qwen2_5_3b: 'Qwen2.5-3B · 4K',
   qwen2_5_7b: 'Qwen2.5-7B · 4K',
-  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K',
   qwen2_5_7b_8k: 'Qwen2.5-7B · 8K',
+  qwen2_5_7b_16k: 'Qwen2.5-7B · 16K',
+  qwen2_5_3b: 'Qwen2.5-3B · 4K',
+  smollm2_1_7b: 'SmolLM2-1.7B · 4K',
+  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K',
 };
 
 function shortDatasetLabel(key: string, fullLabel: string): string {

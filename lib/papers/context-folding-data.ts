@@ -209,11 +209,12 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
 };
 
 const DATASET_MODEL_MAP: Record<string, keyof typeof MODEL_LINKS> = {
-  smollm2_1_7b: 'smollm2_1_7b',
-  smollm2_1_7b_8k: 'smollm2_1_7b',
-  qwen2_5_3b: 'qwen2_5_3b',
   qwen2_5_7b: 'qwen2_5_7b',
   qwen2_5_7b_8k: 'qwen2_5_7b',
+  qwen2_5_7b_16k: 'qwen2_5_7b',
+  qwen2_5_3b: 'qwen2_5_3b',
+  smollm2_1_7b: 'smollm2_1_7b',
+  smollm2_1_7b_8k: 'smollm2_1_7b',
 };
 
 export function getMethodGuide(methodId: string, datasetKey?: string): MethodGuide | null {
@@ -270,7 +271,7 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     facts: [
       'Distributed aggregation scales cleanly with model size at 4K: 38.5% on SmolLM2-1.7B, 66.4% on Qwen2.5-3B, and 77.2% on Qwen2.5-7B (+40.3pp over Atomic Spans Only, p_holm=0.0006).',
       'At 7B 4K and 8K, Context Folding preserves exact S-NIAH retrieval (54.2% at 4K, 37.5% at 8K) where H2O and SnapKV collapse to 0.0%.',
-      'At L=8192 (8.6x to 8.8x compression), Context Folding ranks #1 among O(1) methods on 4-task macro on both SmolLM2-1.7B (16.8%) and Qwen2.5-7B (31.6%).',
+      'At L=8192 (8.6x to 8.8x compression), Context Folding ranks #1 among O(1) methods on 4-task macro on both Qwen2.5-7B (31.6%) and SmolLM2-1.7B (16.8%); at 7B L=16384 (8.28x), it holds 50.0% S-NIAH vs H2O 0.0% and StreamingLLM 16.7% (with lower 16K aggregation due to fixed-N_coh RoPE dephasing).',
     ],
   },
   {
@@ -280,8 +281,8 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
       'In real long-context workloads, a system must compress a document or conversation before knowing what the user will ask next. This benchmark enforces query-blind doc_then_query compression, scores exact outputs with strict_byte_match=True, and locks held-out blind_test splits with published SHA-256 digests so nothing can leak into tuning.',
     facts: [
       'Query-aware shortcuts break once the question is hidden: SnapKV falls to 1.7% aggregation on 1.7B, 8.3% on 3B, and 7.5% on 7B at 4K.',
-      'Every run uses sealed blind_test splits (L=4096 N=24 and L=8192 N=16) with strict_byte_match=True (zero partial credit or LLM-judge grading).',
-      'All five dataset SHA-256 split digests are published in the results tables below for exact reproducibility.',
+      'Every run uses sealed blind_test splits (L=4096 N=24, L=8192 N=16, and L=16384 N=12) with strict_byte_match=True (zero partial credit or LLM-judge grading).',
+      'All six dataset SHA-256 split digests are published in the results tables below for exact reproducibility.',
     ],
   },
 ];

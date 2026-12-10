@@ -119,14 +119,18 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(850);
     await assertNoOverlayClipping(page);
 
-    // Verify default pinned inspector displays exact Context Folding metrics + explainer + forthcoming note.
+    // Verify default pinned inspector displays Qwen2.5-7B 4K (largest model first!) + explainer + forthcoming note.
     const inspector = page.getByTestId('pareto3d-inspector');
     await expect(inspector).toContainText('Context Folding (Ours)');
-    await expect(page.getByTestId('metric-comp')).toContainText('7.80x');
-    await expect(page.getByTestId('metric-retr')).toContainText('41.7%');
-    await expect(page.getByTestId('metric-agg')).toContainText('38.5%');
-    await expect(page.getByTestId('metric-mem')).toContainText('99.1 MiB');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.77');
+    await expect(page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByTestId('metric-comp')).toContainText('7.37x');
+    await expect(page.getByTestId('metric-retr')).toContainText('50.0%');
+    await expect(page.getByTestId('metric-agg')).toContainText('77.2%');
+    await expect(page.getByTestId('metric-mem')).toContainText('30.5 MiB');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.34');
     await expect(page.getByTestId('method-explainer')).toContainText('Pillar 1');
     await expect(page.getByTestId('method-references')).toContainText('Paper PDF · forthcoming');
 
@@ -203,52 +207,29 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(260);
     await expect(inspector).toContainText('Full KV (100% Oracle)');
     await expect(page.getByTestId('metric-comp')).toContainText('1.00x');
-    await expect(page.getByTestId('metric-mem')).toContainText('773.0 MiB');
+    await expect(page.getByTestId('metric-mem')).toContainText('225.0 MiB');
     await expect(
       page.locator(
-        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]',
+        '[data-testid="method-references"] a[href="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct"]',
       ),
     ).toBeVisible();
 
-    // Switch to Qwen2.5-3B (GQA 8:1) tab: preserves Full KV selection and swaps HF link to Qwen2.5-3B-Instruct.
-    const qwenTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]');
-    await qwenTab.click();
-    await expect(qwenTab).toHaveAttribute('aria-selected', 'true');
+    // Switch to Qwen2.5-7B (16K) tab: preserves Full KV selection, then inspect Context Folding 16K metrics.
+    const qwen7b16kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_16k"]');
+    await qwen7b16kTab.click();
+    await expect(qwen7b16kTab).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(850);
-    await expect(inspector).toContainText('Full KV (100% Oracle)');
-    await expect(page.getByTestId('metric-retr')).toContainText('100.0%');
-    await expect(page.getByTestId('metric-mem')).toContainText('144.5 MiB');
-    await expect(
-      page.locator(
-        '[data-testid="method-references"] a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]',
-      ),
-    ).toBeVisible();
-    await assertNoOverlayClipping(page);
-
-    // Select Context Folding (Ours) on Qwen2.5-3B and verify exact sealed metrics.
+    await expect(page.getByTestId('metric-mem')).toContainText('897.3 MiB');
     await page.getByLabel('Inspect method').selectOption('hybrid_novel');
     await page.waitForTimeout(260);
-    await expect(inspector).toContainText('Context Folding (Ours)');
-    await expect(page.getByTestId('metric-comp')).toContainText('7.38x');
+    await expect(page.getByTestId('metric-comp')).toContainText('8.28x');
     await expect(page.getByTestId('metric-retr')).toContainText('41.7%');
-    await expect(page.getByTestId('metric-agg')).toContainText('66.4%');
-    await expect(page.getByTestId('metric-mem')).toContainText('19.6 MiB');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 15.40');
-
-    // Switch to Qwen2.5-7B (4K) tab and verify exact sealed scaling metrics (77.2% agg, 50.0% retr).
-    const qwen7bTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]');
-    await qwen7bTab.click();
-    await expect(qwen7bTab).toHaveAttribute('aria-selected', 'true');
-    await page.waitForTimeout(850);
-    await expect(inspector).toContainText('Context Folding (Ours)');
-    await expect(page.getByTestId('metric-comp')).toContainText('7.37x');
-    await expect(page.getByTestId('metric-retr')).toContainText('50.0%');
-    await expect(page.getByTestId('metric-agg')).toContainText('77.2%');
-    await expect(page.getByTestId('metric-mem')).toContainText('30.5 MiB');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.34');
+    await expect(page.getByTestId('metric-agg')).toContainText('34.2%');
+    await expect(page.getByTestId('metric-mem')).toContainText('108.4 MiB');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.75');
     await assertNoOverlayClipping(page);
 
-    // Switch to Qwen2.5-7B (8K) tab and verify sealed long-context metrics (8.62x comp, 31.6% macro).
+    // Switch to Qwen2.5-7B (8K) tab and verify sealed long-context metrics (8.62x comp, 51.7% agg).
     const qwen7b8kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_8k"]');
     await qwen7b8kTab.click();
     await expect(qwen7b8kTab).toHaveAttribute('aria-selected', 'true');
@@ -258,13 +239,33 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.getByTestId('metric-mem')).toContainText('52.1 MiB');
     await assertNoOverlayClipping(page);
 
-    // Switch back to SmolLM2-1.7B cleanly (stays on Context Folding).
+    // Switch to Qwen2.5-3B (4K) tab and verify exact sealed metrics.
+    const qwenTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]');
+    await qwenTab.click();
+    await expect(qwenTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(inspector).toContainText('Context Folding (Ours)');
+    await expect(page.getByTestId('metric-comp')).toContainText('7.38x');
+    await expect(page.getByTestId('metric-retr')).toContainText('41.7%');
+    await expect(page.getByTestId('metric-agg')).toContainText('66.4%');
+    await expect(page.getByTestId('metric-mem')).toContainText('19.6 MiB');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 15.40');
+    await assertNoOverlayClipping(page);
+
+    // Switch to SmolLM2-1.7B (4K) cleanly (stays on Context Folding) and verify HF link on Full KV.
     const smolTab = page.locator('button[role="tab"][data-dataset="smollm2_1_7b"]');
     await smolTab.click();
     await expect(smolTab).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(300);
     await expect(page.getByTestId('metric-comp')).toContainText('7.80x');
     await expect(page.getByTestId('metric-mem')).toContainText('99.1 MiB');
+    await page.getByLabel('Inspect method').selectOption('full_kv');
+    await page.waitForTimeout(260);
+    await expect(
+      page.locator(
+        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]',
+      ),
+    ).toBeVisible();
 
     // Concept Guide tabs switch cleanly across all 4 topics (click + keyboard ArrowRight).
     const guide = page.getByTestId('concept-guide');
@@ -331,7 +332,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       // Select Atomic Spans (P1) (the label that clipped in the earlier dark prototype) and verify strict containment.
       await page.getByLabel('Inspect method').selectOption('sparse_only');
       await page.waitForTimeout(260);
-      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
+      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (Pillar 1)');
       await assertNoOverlayClipping(page);
 
       // Switch to Qwen2.5-3B on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
@@ -353,8 +354,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
     await page.getByLabel('Inspect method').selectOption('h2o_age_norm');
     // Immediately settled without decode frames.
-    await expect(page.getByTestId('metric-comp')).toContainText('6.72x');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 12.59');
+    await expect(page.getByTestId('metric-comp')).toContainText('6.71x');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 11.77');
   });
 });
 

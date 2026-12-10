@@ -80,7 +80,7 @@ export default function PapersIndexPage() {
           <ol className="paper-list">
             <li className="paper-list-item">
               <div className="paper-list-meta">
-                <span>SmolLM2-1.7B, Qwen2.5-3B &amp; Qwen2.5-7B · Sealed blind_test · 4K &amp; 8K</span>
+                <span>Qwen2.5-7B, Qwen2.5-3B &amp; SmolLM2-1.7B · Sealed blind_test · 4K, 8K &amp; 16K</span>
               </div>
               <h2 className={`paper-list-title ${displayFont.className}`}>
                 <Link href="/papers/context-folding" className="paper-list-link">
@@ -88,10 +88,11 @@ export default function PapersIndexPage() {
                 </Link>
               </h2>
               <p className="paper-list-summary">
-                O(1) key-value cache compression evaluated across three model scales: SmolLM2-1.7B
-                MHA (7.80x, 99.1 MiB, 38.5% agg), Qwen2.5-3B GQA 8:1 (7.38x, 19.6 MiB, 66.4% agg),
-                and Qwen2.5-7B GQA 7:1 (7.37x, 30.5 MiB, 77.2% agg at 4K; #1 O(1) 4-task macro at
-                8K). Includes the interactive 3D Pareto frontier and all five sealed tabular runs.
+                O(1) key-value cache compression evaluated across three model scales: Qwen2.5-7B
+                GQA 7:1 (7.37x, 30.5 MiB, 77.2% agg at 4K; #1 O(1) macro at 8K; 50.0% S-NIAH at
+                16K), Qwen2.5-3B GQA 8:1 (7.38x, 19.6 MiB, 66.4% agg), and SmolLM2-1.7B MHA
+                (7.80x, 99.1 MiB, 38.5% agg). Includes the interactive 3D Pareto frontier and all
+                six sealed tabular runs.
               </p>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />
