@@ -51,7 +51,7 @@ export default async function ContextFoldingOpenGraphImage() {
       accent: false,
     },
     {
-      label: '7B AGGREGATION',
+      label: '7B AGGREGATION (4K)',
       value: metrics.qwen7bAgg,
       detail: metrics.aggDeltaLabel,
       accent: true,
@@ -173,7 +173,7 @@ export default async function ContextFoldingOpenGraphImage() {
                 color: p.body,
               }}
             >
-              7B O(1) AGG
+              7B 4K O(1) AGG
             </div>
           </div>
         </div>

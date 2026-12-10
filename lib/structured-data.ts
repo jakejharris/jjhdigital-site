@@ -16,7 +16,6 @@ export function organizationNode() {
     url: site.url,
     description: site.description,
     email: site.email,
-    sameAs: [site.githubUrl, site.xUrl],
     founder: { '@id': SITE_IDS.founder },
   };
 }

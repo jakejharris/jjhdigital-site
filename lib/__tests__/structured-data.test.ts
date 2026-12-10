@@ -15,11 +15,16 @@ describe('structured-data helpers', () => {
 
     expect(org['@id']).toBe(SITE_IDS.organization);
     expect(org.founder).toEqual({ '@id': SITE_IDS.founder });
-    expect(org.sameAs).toEqual([site.githubUrl, site.xUrl]);
+    expect('sameAs' in org).toBe(false);
 
     expect(person['@id']).toBe(SITE_IDS.founder);
     expect(person.name).toBe('Jake Harris');
     expect(person.identifier).toBe('https://orcid.org/0009-0004-4292-7223');
+    expect(person.sameAs).toEqual([
+      site.founder.orcidUrl,
+      site.founder.githubUrl,
+      site.founder.xUrl,
+    ]);
     expect(person.worksFor).toEqual({ '@id': SITE_IDS.organization });
   });
 

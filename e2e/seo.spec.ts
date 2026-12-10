@@ -90,9 +90,9 @@ test('company identity is crawlable with consistent search and share metadata', 
     alternateName: 'JJH DIGITAL LLC',
     url: 'https://jjhdigital.com',
     email: 'jake@jjhdigital.com',
-    sameAs: ['https://github.com/jakejharris', 'https://x.com/jakeharrisdev'],
     founder: { '@id': 'https://jjhdigital.com/#founder' },
   });
+  expect(organization.sameAs).toBeUndefined();
   expect(person).toMatchObject({
     '@id': 'https://jjhdigital.com/#founder',
     name: 'Jake Harris',
@@ -120,11 +120,17 @@ test('company identity is crawlable with consistent search and share metadata', 
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.status()).toBe(200);
   const sitemapXml = await sitemap.text();
-  expect(sitemapXml).toContain('<loc>https://jjhdigital.com</loc>');
-  expect(sitemapXml).toContain('<loc>https://jjhdigital.com/models</loc>');
-  expect(sitemapXml).toContain('<loc>https://jjhdigital.com/papers</loc>');
-  expect(sitemapXml).toContain('<loc>https://jjhdigital.com/papers/context-folding</loc>');
-  expect(sitemapXml.match(/<lastmod>[^<]+<\/lastmod>/g)?.length).toBe(4);
+  for (const canonicalUrl of [
+    'https://jjhdigital.com',
+    'https://jjhdigital.com/models',
+    'https://jjhdigital.com/papers',
+    'https://jjhdigital.com/papers/context-folding',
+  ]) {
+    const escaped = canonicalUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    expect(sitemapXml).toMatch(
+      new RegExp(`<url>\\s*<loc>${escaped}</loc>\\s*<lastmod>2026-12-10T00:00:00\\.000Z</lastmod>`),
+    );
+  }
   expect(sitemapXml).not.toContain('/design-lab/buttons');
   expect(sitemapXml).not.toContain('/design-lab/home-layout');
   expect(sitemapXml).not.toContain('vercel.app');
@@ -162,7 +168,7 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
     const ogImage = await page.locator('meta[property="og:image"]').getAttribute('content');
     const twitterImage = await page.locator('meta[name="twitter:image"]').getAttribute('content');
     expect(ogImage).toMatch(route.ogImagePattern);
-    expect(twitterImage).toMatch(route.ogImagePattern);
+    expect(twitterImage).toBe(ogImage);
 
     const ogAlt = await page.locator('meta[property="og:image:alt"]').getAttribute('content');
     const twitterAlt = await page.locator('meta[name="twitter:image:alt"]').getAttribute('content');
