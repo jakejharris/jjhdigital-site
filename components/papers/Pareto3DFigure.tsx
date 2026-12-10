@@ -77,13 +77,17 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     const container = stageRef.current;
     if (!container) return;
 
+    const firstKey = Object.keys(data.datasets)[0];
+    const firstDs = data.datasets[firstKey];
+    const initialHero = firstDs?.points.find((p) => p.hero) ?? firstDs?.points[0] ?? null;
+
     try {
       const handle = mountPareto3DEngine(container, data, {
-        dataset: datasetKeys[0],
+        dataset: firstKey,
         initialPreset: 'hero',
         showDominatedVolume: true,
         autoOrbit: false,
-        initialSelectedId: defaultPoint?.id ?? null,
+        initialSelectedId: initialHero?.id ?? null,
         onSelect: (pt) => {
           setSelectedPoint(pt);
           setMetricTick((t) => t + 1);
@@ -92,6 +96,8 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
           setHoveredPoint(pt);
           setMetricTick((t) => t + 1);
         },
+        onContextLost: () => setWebglError(true),
+        onContextRestored: () => setWebglError(false),
       });
       engineRef.current = handle;
       setWebglError(false);
@@ -104,7 +110,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       setWebglError(true);
       return undefined;
     }
-  }, [data, datasetKeys, defaultPoint]);
+  }, [data]);
 
   const handlePreset = useCallback((next: CameraPreset) => {
     setPreset(next);
@@ -123,9 +129,11 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   const handleToggleOrbit = useCallback(() => {
     setAutoOrbit((prev) => {
-      const next = !prev;
-      engineRef.current?.setAutoOrbit(next);
-      return next;
+      const desired = !prev;
+      const handle = engineRef.current;
+      if (!handle) return false;
+      handle.setAutoOrbit(desired);
+      return handle.getState().autoOrbit;
     });
     setOrbitTick((t) => t + 1);
   }, []);
@@ -418,8 +426,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
       <p className="specimen-caption">
         Drag to orbit. Scroll to zoom. Click any voxel pillar or choose a method to inspect its
-        sealed blind_test metrics. The shaded vellum box marks the 3D O(1) subspace strictly
-        dominated by Context Folding (7.80x compression, 41.7% exact retrieval, 38.5% aggregation).
+        sealed blind_test metrics.
+        {defaultPoint
+          ? ` The shaded vellum box marks the 3D O(1) subspace strictly dominated by ${defaultPoint.name.replace(/\s*\(Ours\)$/, '')} (${defaultPoint.comp.toFixed(2)}x compression, ${defaultPoint.retr.toFixed(1)}% exact retrieval, ${defaultPoint.agg.toFixed(1)}% aggregation).`
+          : ''}
       </p>
     </section>
   );

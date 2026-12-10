@@ -18,6 +18,8 @@ export type Pareto3DEngineOptions = {
   onSelect?: (point: ParetoPoint | null, datasetKey: string) => void;
   onHover?: (point: ParetoPoint | null, datasetKey: string) => void;
   onStateChange?: (state: Pareto3DEngineState) => void;
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
 };
 
 export type Pareto3DEngineState = {
@@ -262,9 +264,12 @@ export function mountPareto3DEngine(
   const initialDataset =
     options.dataset && data.datasets[options.dataset] ? options.dataset : datasetKeys[0];
   const initialPreset: CameraPreset = options.initialPreset ?? 'hero';
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const reducedMotionQuery =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+  let prefersReducedMotion = Boolean(reducedMotionQuery?.matches);
+  let orbitResumeTimer: ReturnType<typeof setTimeout> | null = null;
 
   let theme = readThemeTokens();
 
@@ -295,11 +300,17 @@ export function mountPareto3DEngine(
   const initWidth = Math.max(container.clientWidth || root.clientWidth || 640, 260);
   const initHeight = Math.max(container.clientHeight || root.clientHeight || 420, 260);
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: true,
-    powerPreference: 'high-performance',
-  });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+  } catch (err) {
+    root.remove();
+    throw err;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(initWidth, initHeight, false);
   renderer.shadowMap.enabled = true;
@@ -1696,7 +1707,16 @@ export function mountPareto3DEngine(
       camera.position.copy(controls.target).add(orbitOffsetTmp);
       keepGoing = true;
     } else if (state.autoOrbitEnabled && !prefersReducedMotion && state.activePreset === 'hero') {
-      keepGoing = true;
+      // Do not burn RAF while paused on hover or drag; schedule a single timer once pause expires.
+      if (!isDragging && !state.hoveredId && now <= state.autoOrbitPausedUntil && orbitResumeTimer === null) {
+        const waitMs = Math.max(16, Math.ceil(state.autoOrbitPausedUntil - now));
+        orbitResumeTimer = setTimeout(() => {
+          orbitResumeTimer = null;
+          if (!state.disposed && state.autoOrbitEnabled && !prefersReducedMotion) {
+            scheduleRender();
+          }
+        }, waitMs);
+      }
     }
 
     const activeId = state.hoveredId || state.pinnedId;
@@ -1776,6 +1796,35 @@ export function mountPareto3DEngine(
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
 
+  const onReducedMotionChange = (ev: MediaQueryListEvent) => {
+    prefersReducedMotion = ev.matches;
+    if (prefersReducedMotion) {
+      state.autoOrbitEnabled = false;
+      state.camAnim = null;
+      if (orbitResumeTimer !== null) {
+        clearTimeout(orbitResumeTimer);
+        orbitResumeTimer = null;
+      }
+    }
+    scheduleRender();
+  };
+  reducedMotionQuery?.addEventListener?.('change', onReducedMotionChange);
+
+  const onContextLost = (ev: Event) => {
+    ev.preventDefault();
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    options.onContextLost?.();
+  };
+  const onContextRestored = () => {
+    options.onContextRestored?.();
+    scheduleRender();
+  };
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
   const themeObserver = new MutationObserver(() => syncTheme());
   themeObserver.observe(document.documentElement, {
     attributes: true,
@@ -1783,13 +1832,18 @@ export function mountPareto3DEngine(
   });
 
   // Initial build + synchronous first paint
-  applyThemeToStage();
-  buildDatasetScene(state.datasetKey);
-  updateDynamicWalls();
-  renderer.render(scene, camera);
-  updateProjectedOverlays();
-  if (!prefersReducedMotion) {
-    scheduleRender();
+  try {
+    applyThemeToStage();
+    buildDatasetScene(state.datasetKey);
+    updateDynamicWalls();
+    renderer.render(scene, camera);
+    updateProjectedOverlays();
+    if (!prefersReducedMotion) {
+      scheduleRender();
+    }
+  } catch (err) {
+    dispose();
+    throw err;
   }
 
   function dispose() {
@@ -1799,9 +1853,16 @@ export function mountPareto3DEngine(
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    if (orbitResumeTimer !== null) {
+      clearTimeout(orbitResumeTimer);
+      orbitResumeTimer = null;
+    }
     resizeObserver.disconnect();
     intersectionObserver.disconnect();
     themeObserver.disconnect();
+    reducedMotionQuery?.removeEventListener?.('change', onReducedMotionChange);
+    renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     canvasWrap.removeEventListener('pointerdown', onPointerDown);
     canvasWrap.removeEventListener('pointermove', onPointerMove);
@@ -1813,12 +1874,18 @@ export function mountPareto3DEngine(
     controls.dispose();
     clearDatasetScene();
 
+    keyLight.shadow.map?.dispose();
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
       if (mesh.material) {
-        if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose());
-        else mesh.material.dispose();
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          const textured = m as THREE.MeshStandardMaterial;
+          textured.map?.dispose();
+          textured.alphaMap?.dispose();
+          m.dispose();
+        }
       }
     });
 
