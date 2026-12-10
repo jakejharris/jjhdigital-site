@@ -247,6 +247,9 @@
   letter-spacing: -.01em;
   border-bottom: 1px solid currentColor;
   touch-action: manipulation;
+}
+
+button.homepage-email-button {
   -webkit-user-select: none;
   user-select: none;
 }
