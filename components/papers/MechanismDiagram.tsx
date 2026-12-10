@@ -368,7 +368,7 @@ function PhaseReadoutSvg({ mode }: { mode: 'cf2' | 'naive' }) {
         HIGH-FREQ ROPE PHASE CIRCLE (CLUSTER TOKENS)
       </text>
       <text x="396" y="22" className="msvg-kicker">
-        4-BAND EFFECTIVE READOUT ENVELOPE ({isCf2 ? 'CF2 BESSEL' : 'KVMERGER COSINE'})
+        SCHEMATIC BAND RETENTION ({isCf2 ? 'CF2 BESSEL' : 'KVMERGER COSINE'})
       </text>
 
       {/* Unit circle + crosshairs */}

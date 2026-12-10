@@ -281,6 +281,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(mech).toBeVisible();
     await mech.locator('button[data-stage="phase-readout"]').click();
     await expect(mech).toContainText('quenched Fenton-Wilkinson');
+    await expect(mech).toContainText('SCHEMATIC BAND RETENTION');
     await mech.getByTestId('phase-mode-naive').click();
     await expect(mech).toContainText('Naive average cancels opposite phases');
     await mech.locator('button[data-stage="atoms-replay"]').click();
@@ -357,10 +358,13 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
       await assertNoOverlayClipping(page);
 
-      // Switch to sealed CF2 3B 16K on mobile and verify zero clipping or horizontal overflow.
+      // Switch to sealed CF2 3B 16K on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
       await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').click();
       await page.waitForTimeout(850);
-      await expect(page.getByTestId('pareto3d-inspector')).toContainText('CF2 C2-B Unified (Ours)');
+      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
+      await expect(page.getByTestId('metric-agg')).toContainText('22.8%');
+      await page.getByLabel('Inspect method').selectOption('cf2_c2b_unified');
+      await page.waitForTimeout(260);
       await expect(page.getByTestId('metric-agg')).toContainText('76.1%');
       await assertNoOverlayClipping(page);
       expect(errors).toEqual([]);
@@ -411,7 +415,7 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
 
     // Complete sealed blind_test tables are readable in SSR HTML without JS.
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(13);
-    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(4);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(9);
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
       'CF2 C2-C Calibrated (Ours)',

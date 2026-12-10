@@ -80,10 +80,11 @@
           "retr": 41.7,
           "agg": 66.4,
           "memMib": 19.59,
-          "macro": 41.5,
+          "macro": 38.5,
           "ppl": 15.4,
+          "qaExactContainment": 4.2,
           "hero": false,
-          "note": "Paper v01 reference on the same sealed blind_test split: 66.4% fwe_agg, 41.7% retrieval, 41.5% v01 4-task macro at 7.38x (19.6 MiB). CF2 lifts retrieval +47.9pp, agg +16.4pp, and cuts PPL by 3.59."
+          "note": "Paper v01 reference on the same sealed blind_test split: 66.4% fwe_agg, 41.7% retrieval, 4.2% QA containment, 38.5% 4-task macro at 7.38x (19.6 MiB). CF2 lifts macro +39.5pp (2.0x) and cuts PPL by 3.59."
         },
         {
           "id": "full_kv",
@@ -98,7 +99,7 @@
           "ppl": 11.26,
           "qaExactContainment": 70.8,
           "hero": false,
-          "note": "Uncompressed BF16 KV cache (100% O(L) upper bound) on Qwen2.5-3B GQA 8:1: 100.0% retr, 77.5% fwe_agg, 70.8% QA containment, 87.1% v02 macro (81.1% v01 4-task F1 macro), 11.26 PPL."
+          "note": "Uncompressed BF16 KV cache (100% O(L) upper bound) on Qwen2.5-3B GQA 8:1: 100.0% retr, 77.5% fwe_agg, 70.8% QA containment, 87.1% 4-task macro, 11.26 PPL."
         },
         {
           "id": "kvmerger_cosine",
@@ -113,7 +114,7 @@
           "ppl": 15.43,
           "qaExactContainment": 0,
           "hero": false,
-          "note": "Cosine-thresholded Gaussian KV merging at matched 15.0% bytes (21.6 MiB): post-RoPE phase cancellation drops retrieval to 27.1%, fwe_agg to 30.7%, QA containment to 0.0%, macro to 21.2%, and PPL to 15.43."
+          "note": "Cosine-thresholded Gaussian KV merging at matched 15.0% bytes (21.6 MiB): post-RoPE phase cancellation drops retrieval to 27.1%, fwe_agg to 30.7%, QA containment to 0.0%, 4-task macro to 21.2%, and PPL to 15.43."
         },
         {
           "id": "quest_query_aware",
@@ -124,10 +125,11 @@
           "retr": 29.2,
           "agg": 51.4,
           "memMib": 153.05,
-          "macro": 33.4,
+          "macro": 31.6,
           "ppl": 14.41,
+          "qaExactContainment": 16.7,
           "hero": false,
-          "note": "O(L) live storage (153.1 MiB, 7.6x more RAM than CF2) yet trails on retrieval (29.2%) and aggregation (51.4%)."
+          "note": "O(L) live storage (153.1 MiB, 7.6x more RAM than CF2) yet trails on retrieval (29.2%), aggregation (51.4%), and 4-task macro (31.6%)."
         },
         {
           "id": "fixed_grid_ablation",
@@ -138,10 +140,11 @@
           "retr": 37.5,
           "agg": 42.9,
           "memMib": 19.94,
-          "macro": 33.1,
+          "macro": 30.5,
           "ppl": 15.45,
+          "qaExactContainment": 4.2,
           "hero": false,
-          "note": "Periodic S=24 spans without DP selection; strong s_niah (54.2%) but drops to 20.8% mk_niah_overflow."
+          "note": "Periodic S=24 spans without DP selection; strong s_niah (54.2%) but drops to 20.8% mk_niah_overflow (30.5% 4-task macro)."
         },
         {
           "id": "sparse_only",
@@ -152,10 +155,11 @@
           "retr": 33.3,
           "agg": 32.2,
           "memMib": 20.13,
-          "macro": 28.4,
+          "macro": 25.8,
           "ppl": 15.36,
+          "qaExactContainment": 4.2,
           "hero": false,
-          "note": "Pillar 1 alone: preserves multi-token entities, misses distributed aggregation without folded mass."
+          "note": "Pillar 1 alone: preserves multi-token entities, misses distributed aggregation without folded mass (25.8% 4-task macro)."
         },
         {
           "id": "streaming_rerotated",
@@ -166,10 +170,11 @@
           "retr": 29.2,
           "agg": 36.1,
           "memMib": 21.59,
-          "macro": 25.8,
-          "ppl": 15.13,
+          "macro": 23.6,
+          "ppl": 15.12,
+          "qaExactContainment": 0,
           "hero": false,
-          "note": "Attention sinks + recent window; 16.7% s_niah."
+          "note": "Attention sinks + recent window; 16.7% s_niah, 0.0% QA containment (23.6% 4-task macro)."
         },
         {
           "id": "hybrid_delta",
@@ -180,10 +185,11 @@
           "retr": 16.7,
           "agg": 25.7,
           "memMib": 19.58,
-          "macro": 18.4,
+          "macro": 15.8,
           "ppl": 16.47,
+          "qaExactContainment": 4.2,
           "hero": false,
-          "note": "Unimodal linear delta-rule state; degrades PPL to 16.47 (+1.11 vs Sparse-Only, p<0.0001)."
+          "note": "Unimodal linear delta-rule state; degrades PPL to 16.47 (+1.11 vs Sparse-Only, p<0.0001; 15.8% 4-task macro)."
         },
         {
           "id": "h2o_age_norm",
@@ -194,10 +200,11 @@
           "retr": 20.8,
           "agg": 14,
           "memMib": 21.57,
-          "macro": 17.1,
+          "macro": 13.9,
           "ppl": 13.84,
+          "qaExactContainment": 0,
           "hero": false,
-          "note": "Strong raw PPL (13.84) with +7% more RAM than CF2, but collapses to 0.0% on s_niah."
+          "note": "Strong raw PPL (13.84) with +7% more RAM than CF2, but collapses to 0.0% on s_niah and QA (13.9% 4-task macro)."
         },
         {
           "id": "token_topk_surprise",
@@ -205,13 +212,14 @@
           "group": "ablation",
           "color": "#38BDF8",
           "comp": 7.18,
-          "retr": 12.5,
-          "agg": 19.2,
+          "retr": 8.3,
+          "agg": 21.3,
           "memMib": 20.14,
-          "macro": 14.6,
-          "ppl": 15.01,
+          "macro": 10.5,
+          "ppl": 15,
+          "qaExactContainment": 4.2,
           "hero": false,
-          "note": "Single-token surprisal without atomic spans; shreds multi-token facts (8.3% s_niah)."
+          "note": "Single-token surprisal without atomic spans; shreds multi-token facts (8.3% s_niah, 10.5% 4-task macro)."
         },
         {
           "id": "snapkv_maxpool5",
@@ -222,15 +230,16 @@
           "retr": 14.6,
           "agg": 8.3,
           "memMib": 21.59,
-          "macro": 11.8,
+          "macro": 9.4,
           "ppl": 14.58,
+          "qaExactContainment": 0,
           "hero": false,
-          "note": "Collapses to 0.0% s_niah and 8.3% fwe_agg under query-blind doc_then_query."
+          "note": "Collapses to 0.0% s_niah, 8.3% fwe_agg, and 9.4% 4-task macro under query-blind doc_then_query."
         }
       ]
     },
     "qwen2_5_3b_16k": {
-      "label": "Qwen2.5-3B CF2 (GQA 8:1, Sealed blind_test, N=12, L=16384, 12.5% strict bytes)",
+      "label": "Qwen2.5-3B CF2 (GQA 8:1, Sealed blind_test, N=12, L=16384, CF2 + v1 Baselines)",
       "status": "sealed_complete",
       "length": 16384,
       "sampleCount": 12,
@@ -239,7 +248,7 @@
       "dominatedBox": {
         "xMin": 7.5,
         "xMax": 8.19,
-        "yMin": 10,
+        "yMin": 0,
         "yMax": 79.2,
         "zMin": 0,
         "zMax": 76.1
@@ -258,7 +267,7 @@
           "ppl": 12.71,
           "qaExactContainment": 25,
           "hero": true,
-          "note": "16K sealed hero at 8.19x strict bytes (70.4 MiB vs 576.5 MiB Full KV): 79.2% exact retrieval, 76.1% fwe_agg, 64.9% macro (2.3x v1, 3.5x KVMerger), 12.71 PPL; 16K multi-doc QA containment (25.0%) remains an open gap vs Full KV (83.3%)."
+          "note": "16K sealed hero at 8.19x strict bytes (70.4 MiB vs 576.5 MiB Full KV): 79.2% exact retrieval, 76.1% fwe_agg, 64.9% 4-task macro (+37.2pp vs CF1 v01, 3.5x KVMerger), 12.71 PPL; 16K multi-doc QA containment (25.0%) remains an open gap vs Full KV (83.3%)."
         },
         {
           "id": "cf2_c2c_calibrated",
@@ -273,7 +282,7 @@
           "ppl": 12.65,
           "qaExactContainment": 25,
           "hero": false,
-          "note": "Best compressed 16K PPL (12.65 vs Full KV 12.11) at 8.19x (70.4 MiB): 75.0% exact retrieval, 74.4% fwe_agg, 25.0% QA containment, 62.4% macro."
+          "note": "Best compressed 16K PPL (12.65 vs Full KV 12.11, -2.65 vs CF1 v01) at 8.19x (70.4 MiB): 75.0% exact retrieval, 74.4% fwe_agg, 25.0% QA containment, 62.4% 4-task macro."
         },
         {
           "id": "full_kv",
@@ -288,7 +297,52 @@
           "ppl": 12.11,
           "qaExactContainment": 83.3,
           "hero": false,
-          "note": "Uncompressed BF16 KV cache (100% bytes, 576.5 MiB at L=16384): 95.8% retr, 91.7% fwe_agg, 83.3% QA containment, 91.7% macro, 12.11 PPL."
+          "note": "Uncompressed BF16 KV cache (100% bytes, 576.5 MiB at L=16384): 95.8% retr, 91.7% fwe_agg, 83.3% QA containment, 91.7% 4-task macro, 12.11 PPL."
+        },
+        {
+          "id": "hybrid_novel",
+          "name": "Context Folding v1 (Ours)",
+          "group": "ours",
+          "color": "#2EE6A6",
+          "comp": 8.19,
+          "retr": 33.3,
+          "agg": 44.2,
+          "memMib": 70.36,
+          "macro": 27.7,
+          "ppl": 15.3,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Paper v01 reference at 16K (8.19x, 70.4 MiB): 33.3% retr, 44.2% fwe_agg, 0.0% QA containment, 27.7% 4-task macro, 15.30 PPL. CF2 adds +37.2pp macro and cuts PPL by 2.59-2.65 at identical bytes."
+        },
+        {
+          "id": "sparse_only",
+          "name": "Atomic Spans Only (P1)",
+          "group": "ablation",
+          "color": "#0284C7",
+          "comp": 8.2,
+          "retr": 41.7,
+          "agg": 22.8,
+          "memMib": 70.29,
+          "macro": 26.5,
+          "ppl": 15.25,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Pillar 1 only at 16K (8.20x, 70.3 MiB): 41.7% retr, 22.8% fwe_agg, 0.0% QA containment, 26.5% 4-task macro, 15.25 PPL."
+        },
+        {
+          "id": "streaming_rerotated",
+          "name": "StreamingLLM",
+          "group": "baseline",
+          "color": "#64748B",
+          "comp": 8.01,
+          "retr": 29.2,
+          "agg": 19.4,
+          "memMib": 72,
+          "macro": 19.4,
+          "ppl": 13.84,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Attention sinks + recent window at 16K (8.01x, 72.0 MiB): 16.7% s_niah, 29.2% retr, 19.4% fwe_agg, 19.4% 4-task macro, 13.84 PPL."
         },
         {
           "id": "kvmerger_cosine",
@@ -303,7 +357,37 @@
           "ppl": 16.4,
           "qaExactContainment": 0,
           "hero": false,
-          "note": "Cosine-thresholded Gaussian KV merging at 8.01x (72.0 MiB): drops to 16.7% retr, 39.7% fwe_agg, 0.0% QA containment, 18.3% macro, and 16.40 PPL."
+          "note": "Cosine-thresholded Gaussian KV merging at 8.01x (72.0 MiB): drops to 16.7% retr, 39.7% fwe_agg, 0.0% QA containment, 18.3% 4-task macro, and 16.40 PPL."
+        },
+        {
+          "id": "h2o_age_norm",
+          "name": "H2O (Age-Norm)",
+          "group": "baseline",
+          "color": "#CA8A04",
+          "comp": 8.01,
+          "retr": 16.7,
+          "agg": 11.7,
+          "memMib": 71.98,
+          "macro": 11.3,
+          "ppl": 13.47,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Heavy-hitter eviction at 16K (8.01x, 72.0 MiB): 0.0% s_niah, 16.7% retr, 11.7% fwe_agg, 11.3% 4-task macro, 13.47 PPL."
+        },
+        {
+          "id": "token_topk_surprise",
+          "name": "Token Top-K (S=1)",
+          "group": "ablation",
+          "color": "#38BDF8",
+          "comp": 8.13,
+          "retr": 0,
+          "agg": 0,
+          "memMib": 70.88,
+          "macro": 0,
+          "ppl": 15.43,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Single-token surprisal at 16K (8.13x, 70.9 MiB): collapses to 0.0% across all four generative tasks (15.43 PPL)."
         }
       ]
     },

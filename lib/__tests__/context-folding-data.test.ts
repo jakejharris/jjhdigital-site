@@ -56,7 +56,9 @@ describe('context folding sealed blind_test dataset', () => {
     expect(ds3b16k).toBeDefined();
     expect(ds3b16k.status).toBe('sealed_complete');
     expect(ds3b16k.splitDigest).toBe('2c2d90fb9e33b087');
-    expect(ds3b16k.points).toHaveLength(4);
+    expect(ds3b16k.points).toHaveLength(9);
+    expect(ds3b.points.find((p) => p.id === 'hybrid_novel')?.macro).toBe(38.5);
+    expect(ds3b.points.find((p) => p.id === 'snapkv_maxpool5')?.macro).toBe(9.4);
     expect(ds3b16k.points.find((p) => p.id === 'cf2_c2b_unified')).toMatchObject({
       comp: 8.19,
       retr: 79.2,
@@ -65,12 +67,16 @@ describe('context folding sealed blind_test dataset', () => {
       ppl: 12.71,
       hero: true,
     });
+    expect(ds3b16k.points.find((p) => p.id === 'hybrid_novel')).toMatchObject({
+      macro: 27.7,
+      ppl: 15.3,
+    });
   });
 
   it('computes the exact 3D non-dominated Pareto frontier across all seven sealed datasets', () => {
     const expectedFrontiers: Record<string, string[]> = {
       qwen2_5_3b: ['full_kv', 'cf2_c2c_calibrated', 'hybrid_novel'],
-      qwen2_5_3b_16k: ['full_kv', 'cf2_c2b_unified'],
+      qwen2_5_3b_16k: ['full_kv', 'cf2_c2b_unified', 'sparse_only'],
       qwen2_5_7b: ['full_kv', 'hybrid_novel'],
       qwen2_5_7b_8k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
       qwen2_5_7b_16k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
