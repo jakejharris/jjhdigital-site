@@ -80,7 +80,7 @@ export default function PapersIndexPage() {
             <li className="paper-list-item">
               <div className="paper-list-meta">
                 <span className="voxel-dot is-hero" aria-hidden="true" />
-                <span>Sealed blind_test · SmolLM2-1.7B · L=4096 · N=24</span>
+                <span>Sealed blind_test · SmolLM2-1.7B &amp; Qwen2.5-3B · L=4096 · N=24</span>
               </div>
               <h2 className={`paper-list-title ${displayFont.className}`}>
                 <Link href="/papers/context-folding" className="paper-list-link">
@@ -88,10 +88,11 @@ export default function PapersIndexPage() {
                 </Link>
               </h2>
               <p className="paper-list-summary">
-                O(1) key-value cache compression reaching 7.80x memory reduction (99.1 MiB live KV),
-                41.7% exact retrieval, and 38.5% distributed aggregation under strict byte match
-                and query-blind evaluation. Includes the interactive 3D Pareto frontier specimen and
-                complete tabular results.
+                O(1) key-value cache compression strictly Pareto-dominating all compressed baselines
+                and O(L) Quest on both SmolLM2-1.7B MHA (7.80x compression, 99.1 MiB live KV, 41.7%
+                retrieval, 38.5% aggregation) and Qwen2.5-3B GQA 8:1 (7.38x compression, 19.6 MiB
+                live KV, 41.7% retrieval, 66.4% aggregation). Includes the interactive 3D Pareto
+                frontier specimen and complete sealed tabular results.
               </p>
               <div className="paper-list-action">
                 <Link href="/papers/context-folding" className="paper-inline-link">

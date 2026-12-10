@@ -31,6 +31,15 @@ const PAPER_PREVIEWS = [
   { index: 3, name: homepagePalettes[3].name }, // Moss
 ] as const;
 
+const SHORT_DATASET_LABELS: Record<string, string> = {
+  smollm2_1_7b: 'SmolLM2-1.7B · MHA',
+  qwen2_5_3b: 'Qwen2.5-3B · GQA 8:1',
+};
+
+function shortDatasetLabel(key: string, fullLabel: string): string {
+  return SHORT_DATASET_LABELS[key] ?? fullLabel.split('(')[0].trim();
+}
+
 type Pareto3DFigureProps = {
   data: ParetoData;
 };
@@ -155,13 +164,16 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       setDatasetKey(nextKey);
       setDatasetTick((t) => t + 1);
       const nextDs = data.datasets[nextKey];
-      const nextDefault = nextDs.points.find((p) => p.hero) ?? nextDs.points[0] ?? null;
+      const matching = selectedPoint
+        ? nextDs.points.find((p) => p.id === selectedPoint.id)
+        : undefined;
+      const nextPoint = matching ?? nextDs.points.find((p) => p.hero) ?? nextDs.points[0] ?? null;
       setHoveredPoint(null);
-      setSelectedPoint(nextDefault);
+      setSelectedPoint(nextPoint);
       setMetricTick((t) => t + 1);
       engineRef.current?.setDataset(nextKey);
     },
-    [data.datasets, datasetKey],
+    [data.datasets, datasetKey, selectedPoint],
   );
 
   const handleSelectMethod = useCallback(
@@ -205,12 +217,14 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                   key={key}
                   type="button"
                   role="tab"
+                  data-dataset={key}
                   aria-selected={isActive}
+                  title={ds.label}
                   className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
                   onClick={() => handleDatasetSwitch(key)}
                 >
                   <DecodeText
-                    text={ds.label}
+                    text={shortDatasetLabel(key, ds.label)}
                     mode="control"
                     trigger={isActive ? datasetTick : 0}
                   />

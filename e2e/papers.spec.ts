@@ -119,6 +119,34 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
     await expect(page.getByTestId('metric-comp')).toContainText('1.00x');
     await expect(page.getByTestId('metric-mem')).toContainText('773.0 MiB');
 
+    // Switch to Qwen2.5-3B (GQA 8:1) tab: preserves the selected method (Full KV) across models for direct comparison.
+    const qwenTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]');
+    await qwenTab.click();
+    await expect(qwenTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(inspector).toContainText('Full KV (100% Oracle)');
+    await expect(page.getByTestId('metric-retr')).toContainText('100.0%');
+    await expect(page.getByTestId('metric-mem')).toContainText('144.5 MiB');
+    await assertNoOverlayClipping(page);
+
+    // Select Context Folding (Ours) on Qwen2.5-3B and verify exact sealed metrics.
+    await page.getByLabel('Inspect method').selectOption('hybrid_novel');
+    await page.waitForTimeout(260);
+    await expect(inspector).toContainText('Context Folding (Ours)');
+    await expect(page.getByTestId('metric-comp')).toContainText('7.38x');
+    await expect(page.getByTestId('metric-retr')).toContainText('41.7%');
+    await expect(page.getByTestId('metric-agg')).toContainText('66.4%');
+    await expect(page.getByTestId('metric-mem')).toContainText('19.6 MiB');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 15.40');
+
+    // Switch back to SmolLM2-1.7B cleanly (stays on Context Folding).
+    const smolTab = page.locator('button[role="tab"][data-dataset="smollm2_1_7b"]');
+    await smolTab.click();
+    await expect(smolTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('metric-comp')).toContainText('7.80x');
+    await expect(page.getByTestId('metric-mem')).toContainText('99.1 MiB');
+
     // Verify all controls meet >= 44px touch target height.
     const smallButtons = await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll('.specimen-btn, .specimen-paper-btn, .paper-back-link'));
@@ -153,6 +181,15 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
       await page.getByLabel('Inspect method').selectOption('sparse_only');
       await page.waitForTimeout(260);
       await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
+      await assertNoOverlayClipping(page);
+
+      // Switch to Qwen2.5-3B on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
+      await page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]').click();
+      await page.waitForTimeout(850);
+      await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
+      await page.getByLabel('Inspect method').selectOption('hybrid_novel');
+      await page.waitForTimeout(260);
+      await expect(page.getByTestId('metric-agg')).toContainText('66.4%');
       await assertNoOverlayClipping(page);
       expect(errors).toEqual([]);
     });
@@ -189,12 +226,15 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       'https://jjhdigital.com/papers/context-folding',
     );
 
-    // Complete 10-row sealed blind_test table is readable in SSR HTML without JS.
-    await expect(page.locator('.paper-table tbody tr')).toHaveCount(10);
-    await expect(page.locator('.paper-table')).toContainText('Context Folding (Ours)');
-    await expect(page.locator('.paper-table')).toContainText('7.80x');
-    await expect(page.locator('.paper-table')).toContainText('99.1 MiB');
-    await expect(page.locator('.paper-table')).toContainText('SnapKV (Query-Blind)');
+    // Complete 10-row sealed blind_test tables for both models are readable in SSR HTML without JS.
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(10);
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('Context Folding (Ours)');
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('7.80x');
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('99.1 MiB');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('7.38x');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('66.4%');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('19.6 MiB');
     await expect(page.locator('body')).not.toContainText(/Jake Harris/i);
 
     const schema = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);

@@ -418,8 +418,10 @@ export function mountPareto3DEngine(
   stageGroup.add(wallRightGroup);
 
   const xTicks = generateTicks(axX.min, axX.max, 1);
-  const yTicks = generateTicks(axY.min, axY.max, 10);
-  const zTicks = generateTicks(axZ.min, axZ.max, 10);
+  const yStep = axY.max - axY.min > 70 ? 20 : 10;
+  const zStep = axZ.max - axZ.min > 75 ? 20 : 10;
+  const yTicks = generateTicks(axY.min, axY.max, yStep);
+  const zTicks = generateTicks(axZ.min, axZ.max, zStep);
 
   const yFloor = 0.008;
   const floorGridPos: number[] = [];
