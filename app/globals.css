@@ -761,12 +761,12 @@ button.homepage-email-button {
 /* While collapsing from the expanded address back to Email, keep the accent
    rule locked to 100% of the shrinking track width as it crossfades smoothly
    into the resting base hairline. */
-.homepage-email-button[data-collapsing='true']:not(:focus-visible):not(:active) .studio-btn-rule-ink {
+:where(.homepage-email-button[data-collapsing='true']:not(:focus-visible):not(:active)) .studio-btn-rule-ink {
   transform: scaleX(1);
   opacity: 0;
 }
 
-.homepage-email-button[data-collapsing='true']:not(:focus-visible):not(:active) .studio-btn-rule-head {
+:where(.homepage-email-button[data-collapsing='true']:not(:focus-visible):not(:active)) .studio-btn-rule-head {
   transform: scale(.65);
   opacity: 0;
 }
@@ -1567,6 +1567,7 @@ button.homepage-email-button {
 }
 
 .lab-phone-frame {
+  container-type: inline-size;
   width: min(100%, var(--lab-phone-w, 390px));
   padding: 28px 24px 20px;
   border: 1px solid color-mix(in srgb, var(--homepage-ink) 24%, transparent);
@@ -1579,7 +1580,7 @@ button.homepage-email-button {
 .lab-phone-wordmark {
   display: flex;
   flex-direction: column;
-  font-size: clamp(46px, 12vw, 66px);
+  font-size: clamp(32px, 19cqi, 64px);
   line-height: 0.92;
   letter-spacing: var(--homepage-wordmark-tracking, -0.045em);
   color: var(--homepage-ink);
@@ -1610,7 +1611,7 @@ button.homepage-email-button {
   background: transparent;
   text-align: left;
   font: inherit;
-  font-size: clamp(46px, 12vw, 66px);
+  font-size: clamp(32px, 19cqi, 64px);
   line-height: 0.92;
   letter-spacing: var(--homepage-wordmark-tracking, -0.045em);
   color: var(--homepage-ink);

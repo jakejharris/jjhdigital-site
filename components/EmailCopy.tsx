@@ -35,6 +35,8 @@ export default function EmailCopy({
   const prevExpandedRef = useRef(false);
   const rafRef = useRef(0);
   const passCountRef = useRef(0);
+  const copyReqRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const restLabel = shortLabel ?? (variant === 'monogram' ? 'Mail' : 'Email');
   const isFullAlways = variant === 'full';
@@ -99,22 +101,34 @@ export default function EmailCopy({
     }
   }, [expanded]);
 
-  useEffect(() => () => {
-    clearTimeout(timeout.current);
-    clearTimeout(collapseTimeout.current);
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(timeout.current);
+      clearTimeout(collapseTimeout.current);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
   }, []);
 
   async function copyEmail() {
+    const reqId = ++copyReqRef.current;
     clearTimeout(timeout.current);
     clearTimeout(collapseTimeout.current);
     setCollapsing(false);
     try {
       await navigator.clipboard.writeText(email);
+      if (!mountedRef.current || reqId !== copyReqRef.current) return;
+      clearTimeout(timeout.current);
       setState('copied');
       runDecode(email, 'reveal');
-      timeout.current = setTimeout(() => setState('idle'), 2400);
+      timeout.current = setTimeout(() => {
+        if (!mountedRef.current || reqId !== copyReqRef.current) return;
+        setState('idle');
+      }, 2400);
     } catch {
+      if (!mountedRef.current || reqId !== copyReqRef.current) return;
+      clearTimeout(timeout.current);
       setState('failed');
       stopDecode();
     }
