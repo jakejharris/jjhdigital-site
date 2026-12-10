@@ -107,6 +107,9 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(
       page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]'),
     ).toBeVisible();
+    await expect(
+      page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct"]'),
+    ).toBeVisible();
     await expect(page.locator('body')).not.toContainText('—');
 
     const canvas = page.locator('[data-testid="pareto3d-frame"] canvas');
@@ -231,6 +234,29 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.getByTestId('metric-agg')).toContainText('66.4%');
     await expect(page.getByTestId('metric-mem')).toContainText('19.6 MiB');
     await expect(page.getByTestId('metric-ppl')).toContainText('PPL 15.40');
+
+    // Switch to Qwen2.5-7B (4K) tab and verify exact sealed scaling metrics (77.2% agg, 50.0% retr).
+    const qwen7bTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]');
+    await qwen7bTab.click();
+    await expect(qwen7bTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(inspector).toContainText('Context Folding (Ours)');
+    await expect(page.getByTestId('metric-comp')).toContainText('7.37x');
+    await expect(page.getByTestId('metric-retr')).toContainText('50.0%');
+    await expect(page.getByTestId('metric-agg')).toContainText('77.2%');
+    await expect(page.getByTestId('metric-mem')).toContainText('30.5 MiB');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.34');
+    await assertNoOverlayClipping(page);
+
+    // Switch to Qwen2.5-7B (8K) tab and verify sealed long-context metrics (8.62x comp, 31.6% macro).
+    const qwen7b8kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_8k"]');
+    await qwen7b8kTab.click();
+    await expect(qwen7b8kTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(page.getByTestId('metric-comp')).toContainText('8.62x');
+    await expect(page.getByTestId('metric-agg')).toContainText('51.7%');
+    await expect(page.getByTestId('metric-mem')).toContainText('52.1 MiB');
+    await assertNoOverlayClipping(page);
 
     // Switch back to SmolLM2-1.7B cleanly (stays on Context Folding).
     const smolTab = page.locator('button[role="tab"][data-dataset="smollm2_1_7b"]');

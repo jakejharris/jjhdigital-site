@@ -37,6 +37,8 @@ export type DominatedBox = {
 export type ParetoDataset = {
   label: string;
   status: string;
+  length?: number;
+  sampleCount?: number;
   splitDigest: string;
   fullKvMib: number;
   dominatedBox?: DominatedBox;
@@ -86,6 +88,13 @@ export const MODEL_LINKS = {
     href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
     kind: 'model' as const,
   },
+  qwen2_5_7b: {
+    name: 'Qwen2.5-7B-Instruct',
+    architecture: 'GQA 7:1',
+    label: 'Qwen2.5-7B-Instruct on Hugging Face',
+    href: 'https://huggingface.co/Qwen/Qwen2.5-7B-Instruct',
+    kind: 'model' as const,
+  },
 } as const;
 
 export const METHOD_GUIDES: Record<string, MethodGuide> = {
@@ -109,6 +118,11 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
       {
         label: MODEL_LINKS.qwen2_5_3b.label,
         href: MODEL_LINKS.qwen2_5_3b.href,
+        kind: 'model',
+      },
+      {
+        label: MODEL_LINKS.qwen2_5_7b.label,
+        href: MODEL_LINKS.qwen2_5_7b.href,
         kind: 'model',
       },
     ],
@@ -194,12 +208,21 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
 };
 
+const DATASET_MODEL_MAP: Record<string, keyof typeof MODEL_LINKS> = {
+  smollm2_1_7b: 'smollm2_1_7b',
+  smollm2_1_7b_8k: 'smollm2_1_7b',
+  qwen2_5_3b: 'qwen2_5_3b',
+  qwen2_5_7b: 'qwen2_5_7b',
+  qwen2_5_7b_8k: 'qwen2_5_7b',
+};
+
 export function getMethodGuide(methodId: string, datasetKey?: string): MethodGuide | null {
   const base = METHOD_GUIDES[methodId];
   if (!base) return null;
 
-  if (methodId === 'full_kv' && datasetKey && datasetKey in MODEL_LINKS) {
-    const modelRef = MODEL_LINKS[datasetKey as keyof typeof MODEL_LINKS];
+  const modelKey = datasetKey ? DATASET_MODEL_MAP[datasetKey] : undefined;
+  if (methodId === 'full_kv' && modelKey) {
+    const modelRef = MODEL_LINKS[modelKey];
     return {
       explainer: base.explainer,
       references: [{ label: modelRef.label, href: modelRef.href, kind: modelRef.kind }],
@@ -223,9 +246,9 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     summary:
       'As a Transformer reads a document, it caches a Key and Value vector for every token in every layer so later tokens can attend back without recomputing history. Because that table grows linearly with sequence length O(L), long contexts exhaust GPU memory fast. O(1) compression replaces that growing table with a fixed memory ceiling that stays flat no matter how long the prompt gets.',
     facts: [
-      'Full KV on SmolLM2-1.7B takes 773.0 MiB at 4,096 tokens and scales linearly to roughly 193 GiB at 1M tokens.',
-      'Grouped-Query Attention (Qwen2.5-3B GQA 8:1) reduces Full KV to 144.5 MiB at 4,096 tokens, yet still grows linearly with length.',
-      'Context Folding holds live KV memory flat at 99.1 MiB on SmolLM2-1.7B (7.80x) and 19.6 MiB on Qwen2.5-3B (7.38x).',
+      'Full KV on SmolLM2-1.7B takes 773.0 MiB at 4,096 tokens (1,541.8 MiB at 8,192) and scales linearly to roughly 193 GiB at 1M tokens.',
+      'Grouped-Query Attention lowers the constant factor (144.5 MiB on Qwen2.5-3B GQA 8:1; 225.0 MiB on Qwen2.5-7B GQA 7:1 at 4K), yet still grows linearly with length.',
+      'Context Folding holds live KV memory flat at O(1): 99.1 MiB on SmolLM2-1.7B (7.80x), 19.6 MiB on Qwen2.5-3B (7.38x), and 30.5 MiB on Qwen2.5-7B (7.37x) at 4K.',
     ],
   },
   {
@@ -234,9 +257,9 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     summary:
       'Compressing the KV cache usually forces a painful split across three goals: low live RAM, exact verbatim needle recall (s_niah and mk_niah), and whole-document frequency aggregation (fwe_agg). Methods that keep a few tokens lose global statistics, while methods that average everything blur exact IDs and codes. On the 3D plot, Pareto dominance means being at least as good on every axis and strictly better on at least one.',
     facts: [
-      'The shaded vellum box marks the O(1) region dominated by Context Folding (at least as good on every axis and strictly better on at least one).',
-      'Only two methods sit on the 3D non-dominated frontier in both models: Full KV (uncompressed 1.00x ceiling) and Context Folding.',
-      'Even O(L) Quest (106% stored KV) falls behind Context Folding on both exact retrieval and distributed aggregation.',
+      'The shaded vellum box on 4K views marks the O(1) region dominated by Context Folding (at least as good on every axis and strictly better on at least one).',
+      'Across all three 4K models (1.7B, 3B, and 7B), only two methods sit on the 3D non-dominated frontier: Full KV (1.00x ceiling) and Context Folding.',
+      'O(L) Quest stores ~106% of Full KV RAM; it trails Context Folding at 1.7B and 3B, and while Quest scores higher accuracy at 7B 4K it requires 7.8x more live memory (non-O(1)).',
     ],
   },
   {
@@ -245,20 +268,20 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     summary:
       'Context Folding splits constant-memory storage into two complementary pillars that cooperate inside the same fixed budget. Pillar 1 uses 1D dynamic programming over token surprisal to keep intact multi-token spans so rare identifiers are never shredded into isolated fragments. Pillar 2 folds evicted context into a recurrent summary state so the model still tracks document-wide counts and themes.',
     facts: [
-      'Pillar 1 alone (Atomic Spans Only) rescues exact retrieval to 35.4% on SmolLM2-1.7B, yet drops to 6.4% on aggregation.',
-      'Adding Pillar 2 lifts aggregation 6.0x on SmolLM2-1.7B (38.5%) and 2.06x on Qwen2.5-3B (66.4%, 86% of Full KV) in strictly less RAM.',
-      'Keeping contiguous spans matters: replacing spans with single tokens (Token Top-K, S=1) drops retrieval from 35.4% to 22.9% on SmolLM2-1.7B.',
+      'Distributed aggregation scales cleanly with model size at 4K: 38.5% on SmolLM2-1.7B, 66.4% on Qwen2.5-3B, and 77.2% on Qwen2.5-7B (+40.3pp over Atomic Spans Only, p_holm=0.0006).',
+      'At 7B 4K and 8K, Context Folding preserves exact S-NIAH retrieval (54.2% at 4K, 37.5% at 8K) where H2O and SnapKV collapse to 0.0%.',
+      'At L=8192 (8.6x to 8.8x compression), Context Folding ranks #1 among O(1) methods on 4-task macro on both SmolLM2-1.7B (16.8%) and Qwen2.5-7B (31.6%).',
     ],
   },
   {
     id: 'sealed-query-blind-eval',
     title: 'Sealed Query-Blind Eval',
     summary:
-      'In real long-context workloads, a system must compress a document or conversation before knowing what the user will ask next. This benchmark enforces query-blind doc_then_query compression, scores exact outputs with strict_byte_match=True, and locks the held-out blind_test split with published SHA-256 digests so nothing can leak into tuning.',
+      'In real long-context workloads, a system must compress a document or conversation before knowing what the user will ask next. This benchmark enforces query-blind doc_then_query compression, scores exact outputs with strict_byte_match=True, and locks held-out blind_test splits with published SHA-256 digests so nothing can leak into tuning.',
     facts: [
-      'Query-aware shortcuts break once the question is hidden: SnapKV falls to 1.7% aggregation on SmolLM2-1.7B and 8.3% on Qwen2.5-3B.',
-      'Every run uses identical L=4096, N=24 sealed prompts with strict_byte_match=True (zero partial credit or LLM-judge grading).',
-      'Both dataset SHA-256 split digests are published in the results tables below for exact reproducibility.',
+      'Query-aware shortcuts break once the question is hidden: SnapKV falls to 1.7% aggregation on 1.7B, 8.3% on 3B, and 7.5% on 7B at 4K.',
+      'Every run uses sealed blind_test splits (L=4096 N=24 and L=8192 N=16) with strict_byte_match=True (zero partial credit or LLM-judge grading).',
+      'All five dataset SHA-256 split digests are published in the results tables below for exact reproducibility.',
     ],
   },
 ];
@@ -277,7 +300,7 @@ export const SHORT_POINT_NAMES: Record<string, string> = {
   quest_query_aware: 'Quest (106% KV)',
   sparse_only: 'Atomic Spans (P1)',
   hybrid_delta: 'Hybrid Delta',
-  h2o_age_norm: 'H2O (6.7x)',
+  h2o_age_norm: 'H2O',
   fixed_grid_ablation: 'Fixed Grid',
   token_topk_surprise: 'Token Top-K',
   streaming_rerotated: 'StreamingLLM',

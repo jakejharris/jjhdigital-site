@@ -80,7 +80,7 @@ export default function PapersIndexPage() {
           <ol className="paper-list">
             <li className="paper-list-item">
               <div className="paper-list-meta">
-                <span>SmolLM2-1.7B &amp; Qwen2.5-3B · Sealed blind_test · L=4096 · N=24</span>
+                <span>SmolLM2-1.7B, Qwen2.5-3B &amp; Qwen2.5-7B · Sealed blind_test · 4K &amp; 8K</span>
               </div>
               <h2 className={`paper-list-title ${displayFont.className}`}>
                 <Link href="/papers/context-folding" className="paper-list-link">
@@ -88,11 +88,10 @@ export default function PapersIndexPage() {
                 </Link>
               </h2>
               <p className="paper-list-summary">
-                O(1) key-value cache compression strictly Pareto-dominating all compressed baselines
-                and O(L) Quest on both SmolLM2-1.7B MHA (7.80x compression, 99.1 MiB live KV, 41.7%
-                retrieval, 38.5% aggregation) and Qwen2.5-3B GQA 8:1 (7.38x compression, 19.6 MiB
-                live KV, 41.7% retrieval, 66.4% aggregation). Includes the interactive 3D Pareto
-                frontier and complete sealed tabular results.
+                O(1) key-value cache compression evaluated across three model scales: SmolLM2-1.7B
+                MHA (7.80x, 99.1 MiB, 38.5% agg), Qwen2.5-3B GQA 8:1 (7.38x, 19.6 MiB, 66.4% agg),
+                and Qwen2.5-7B GQA 7:1 (7.37x, 30.5 MiB, 77.2% agg at 4K; #1 O(1) 4-task macro at
+                8K). Includes the interactive 3D Pareto frontier and all five sealed tabular runs.
               </p>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />

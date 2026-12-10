@@ -15,7 +15,7 @@ import { site } from '@/lib/site';
 
 const pageTitle = `Context Folding | ${site.name}`;
 const pageDescription =
-  'Sealed blind_test 3D Pareto frontier for Context Folding on SmolLM2-1.7B MHA (7.80x KV compression, 99.1 MiB) and Qwen2.5-3B GQA 8:1 (7.38x, 19.6 MiB, 66.4% aggregation) at L=4096, N=24.';
+  'Sealed blind_test 3D Pareto frontier for Context Folding across SmolLM2-1.7B MHA (7.80x, 99.1 MiB), Qwen2.5-3B GQA 8:1 (7.38x, 66.4% agg), and Qwen2.5-7B GQA 7:1 (7.37x, 77.2% agg at 4K; #1 O(1) macro at 8K).';
 const pageUrl = `${site.url}/papers/context-folding`;
 
 export const metadata: Metadata = {
@@ -85,7 +85,7 @@ const structuredData = {
         name: site.name,
         url: site.url,
       },
-      measurementTechnique: 'strict_byte_match=True, query-blind doc_then_query, L=4096, N=24',
+      measurementTechnique: `strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
     })),
   ],
 };
@@ -115,12 +115,14 @@ export default function ContextFoldingPaperPage() {
           <h1 className={`paper-title ${displayFont.className}`}>Context Folding</h1>
           <p className="paper-subtitle">{contextFoldingParetoData.title}</p>
           <p className="paper-lead">
-            Sealed blind_test results across both SmolLM2-1.7B (Full MHA) and Qwen2.5-3B (GQA 8:1);
+            Sealed blind_test results across three model scales (SmolLM2-1.7B Full MHA,
+            Qwen2.5-3B GQA 8:1, and Qwen2.5-7B GQA 7:1) at L=4096 (N=24) and L=8192 (N=16);
             full paper draft forthcoming. Under query-blind doc_then_query evaluation with
-            strict_byte_match=True at L=4096 (N=24), Context Folding strictly Pareto-dominates
-            every compressed baseline and O(L) Quest on both architectures: 7.80x compression
-            (99.1 MiB) on SmolLM2-1.7B and 7.38x compression (19.6 MiB, 66.4% aggregation) on
-            Qwen2.5-3B while remaining O(1) flat to 1M tokens.
+            strict_byte_match=True, Context Folding strictly Pareto-dominates every O(1)
+            compressed baseline at 4K while scaling distributed aggregation from 38.5% (1.7B)
+            to 66.4% (3B) to 77.2% (7B, +40.3pp over Atomic Spans Only, p_holm=0.0006), and
+            ranks #1 among O(1) methods on 4-task macro at 8K while remaining O(1) flat to
+            1M tokens.
           </p>
           <dl className="paper-protocol" aria-label="Evaluation protocol">
             <div>
@@ -165,11 +167,22 @@ export default function ContextFoldingPaperPage() {
                   <span className="voxel-arrow" aria-hidden="true">↗</span>
                 </a>
                 <span className="paper-protocol-note">({MODEL_LINKS.qwen2_5_3b.architecture})</span>
+                <span aria-hidden="true">·</span>
+                <a
+                  href={MODEL_LINKS.qwen2_5_7b.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="paper-protocol-link"
+                >
+                  <span>{MODEL_LINKS.qwen2_5_7b.name}</span>
+                  <span className="voxel-arrow" aria-hidden="true">↗</span>
+                </a>
+                <span className="paper-protocol-note">({MODEL_LINKS.qwen2_5_7b.architecture})</span>
               </dd>
             </div>
             <div>
               <dt>Protocol</dt>
-              <dd>L=4096 · N=24 · strict_byte_match=True · query-blind</dd>
+              <dd>L=4096 (N=24) &amp; L=8192 (N=16) · strict_byte_match=True · query-blind</dd>
             </div>
             <div>
               <dt>Split digests</dt>
@@ -196,12 +209,16 @@ export default function ContextFoldingPaperPage() {
                 id={`results-heading-${key}`}
                 className={`paper-section-title ${displayFont.className}`}
               >
-                {index === 0 ? 'Sealed blind_test results' : 'Confirmatory sealed blind_test results'}
+                {index === 0
+                  ? 'Sealed blind_test results'
+                  : (ds.length ?? 4096) >= 8192
+                    ? 'Long-context (8K) sealed blind_test results'
+                    : 'Confirmatory sealed blind_test results'}
               </h2>
               <p className="paper-section-note">
                 {ds.label}. Higher is better for Compression, Retrieval, Aggregation,
                 and 4-Task Macro. Lower is better for Live KV RAM and Long PPL. Full KV oracle uses{' '}
-                {ds.fullKvMib.toFixed(1)} MiB at L=4096.
+                {ds.fullKvMib.toFixed(1)} MiB at L={ds.length ?? 4096}.
               </p>
             </div>
 

@@ -34,10 +34,20 @@ describe('context folding sealed blind_test dataset', () => {
     });
   });
 
-  it('computes the exact 3D non-dominated Pareto frontier across both datasets', () => {
-    for (const ds of Object.values(contextFoldingParetoData.datasets)) {
+  it('computes the exact 3D non-dominated Pareto frontier across all five sealed datasets', () => {
+    const expectedFrontiers: Record<string, string[]> = {
+      smollm2_1_7b: ['full_kv', 'hybrid_novel'],
+      qwen2_5_3b: ['full_kv', 'hybrid_novel'],
+      qwen2_5_7b: ['full_kv', 'hybrid_novel'],
+      smollm2_1_7b_8k: ['full_kv', 'h2o_age_norm', 'hybrid_novel'],
+      qwen2_5_7b_8k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
+    };
+    expect(Object.keys(contextFoldingParetoData.datasets)).toEqual(Object.keys(expectedFrontiers));
+    for (const [key, ds] of Object.entries(contextFoldingParetoData.datasets)) {
       const frontier = computeParetoFrontier(ds.points);
-      expect(frontier.map((p) => p.id)).toEqual(['full_kv', 'hybrid_novel']);
+      expect(frontier.map((p) => p.id), `Frontier mismatch for ${key}`).toEqual(
+        expectedFrontiers[key],
+      );
     }
   });
 
@@ -77,6 +87,27 @@ describe('context folding sealed blind_test dataset', () => {
       {
         label: MODEL_LINKS.qwen2_5_3b.label,
         href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
+        kind: 'model',
+      },
+    ]);
+    expect(getMethodGuide('full_kv', 'qwen2_5_7b')?.references).toEqual([
+      {
+        label: MODEL_LINKS.qwen2_5_7b.label,
+        href: 'https://huggingface.co/Qwen/Qwen2.5-7B-Instruct',
+        kind: 'model',
+      },
+    ]);
+    expect(getMethodGuide('full_kv', 'qwen2_5_7b_8k')?.references).toEqual([
+      {
+        label: MODEL_LINKS.qwen2_5_7b.label,
+        href: 'https://huggingface.co/Qwen/Qwen2.5-7B-Instruct',
+        kind: 'model',
+      },
+    ]);
+    expect(getMethodGuide('full_kv', 'smollm2_1_7b_8k')?.references).toEqual([
+      {
+        label: MODEL_LINKS.smollm2_1_7b.label,
+        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B',
         kind: 'model',
       },
     ]);
