@@ -57,6 +57,18 @@ test('company identity is crawlable with consistent search and share metadata', 
   expect(await robots.text()).toContain('Sitemap: https://jjhdigital.com/sitemap.xml');
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.status()).toBe(200);
-  expect(await sitemap.text()).toContain('<loc>https://jjhdigital.com</loc>');
-  expect(await sitemap.text()).not.toContain('vercel.app');
+  const sitemapXml = await sitemap.text();
+  expect(sitemapXml).toContain('<loc>https://jjhdigital.com</loc>');
+  expect(sitemapXml).toContain('<loc>https://jjhdigital.com/models</loc>');
+  expect(sitemapXml).toContain('<loc>https://jjhdigital.com/papers</loc>');
+  expect(sitemapXml).not.toContain('/design-lab/buttons');
+  expect(sitemapXml).not.toContain('vercel.app');
+});
+
+test('the temporary button lab is marked noindex', async ({ page }) => {
+  const response = await page.goto('/design-lab/buttons');
+  expect(response?.status()).toBe(200);
+  const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+  expect(robots).toMatch(/noindex/i);
+  expect(robots).toMatch(/nofollow/i);
 });

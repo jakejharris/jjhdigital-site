@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { displayFont } from './fonts';
 import EmailCopy from '@/components/EmailCopy';
 import Letterhead from '@/components/Letterhead';
+import StudioButton from '@/components/StudioButton';
 import { site } from '@/lib/site';
 
 export const metadata: Metadata = {
@@ -62,6 +63,10 @@ export default function HomePage() {
           <p>{site.description}</p>
         </div>
         <div className="letterhead-contact">
+          <nav className="letterhead-nav" aria-label="Studio">
+            <StudioButton href="/models" label="Models" variant="decode" />
+            <StudioButton href="/papers" label="Papers" variant="decode" />
+          </nav>
           <EmailCopy email={site.email} />
         </div>
       </Letterhead>
