@@ -3,7 +3,7 @@
 // never jump fonts or shift layout. No Math.random() calls: the homepage mood
 // deck owns Math.random().
 
-export type DecodeMode = 'hover' | 'press' | 'confirm';
+export type DecodeMode = 'hover' | 'press' | 'confirm' | 'reveal';
 
 export type DecodedCell = {
   char: string;
@@ -18,6 +18,7 @@ export const decodeTiming: Record<DecodeMode, { stagger: number; duration: numbe
   hover: { stagger: 24, duration: 152, frameMs: 38 },
   press: { stagger: 14, duration: 96, frameMs: 32 },
   confirm: { stagger: 16, duration: 112, frameMs: 28 },
+  reveal: { stagger: 11, duration: 108, frameMs: 30 },
 };
 
 function hashStep(index: number, step: number, salt: number) {

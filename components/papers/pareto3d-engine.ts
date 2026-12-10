@@ -964,6 +964,7 @@ export function mountPareto3DEngine(
       labelEl.className = 'p3d-label' + (isHero ? ' is-hero' : isOracle ? ' is-oracle' : '');
       labelEl.dataset.pointId = p.id;
       labelEl.setAttribute('aria-pressed', String(p.id === state.pinnedId));
+      labelEl.setAttribute('title', `Inspect ${p.name}`);
 
       const rowEl = document.createElement('span');
       rowEl.className = 'p3d-label-row';
@@ -1503,8 +1504,8 @@ export function mountPareto3DEngine(
 
       e.labelEl.style.pointerEvents = 'auto';
       e.labelEl.tabIndex = 0;
-      const lw = Math.min(e.labelEl.offsetWidth || 124, W - padX * 2);
-      const lh = e.labelEl.offsetHeight || 32;
+      const lw = Math.min(e.labelEl.offsetWidth || 104, W - padX * 2);
+      const lh = e.labelEl.offsetHeight || 26;
 
       let ox = 0;
       let oy = -lh * 0.85 - 14;

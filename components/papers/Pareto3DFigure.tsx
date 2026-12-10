@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  getMethodGuide,
   groupLabel,
   percentOfFullKv,
   shortPointName,
@@ -66,7 +67,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const [volumeTick, setVolumeTick] = useState(0);
   const [orbitTick, setOrbitTick] = useState(0);
   const [datasetTick, setDatasetTick] = useState(0);
-  const [metricTick, setMetricTick] = useState(0);
+  const [resetTick, setResetTick] = useState(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<Pareto3DEngineHandle | null>(null);
@@ -99,11 +100,9 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         initialSelectedId: initialHero?.id ?? null,
         onSelect: (pt) => {
           setSelectedPoint(pt);
-          setMetricTick((t) => t + 1);
         },
         onHover: (pt) => {
           setHoveredPoint(pt);
-          setMetricTick((t) => t + 1);
         },
         onContextLost: () => setWebglError(true),
         onContextRestored: () => setWebglError(false),
@@ -154,7 +153,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     setHoveredPoint(null);
     setSelectedPoint(defaultPoint);
     setPresetTick((t) => t + 1);
-    setMetricTick((t) => t + 1);
+    setResetTick((t) => t + 1);
     engineRef.current?.resetView();
   }, [defaultPoint]);
 
@@ -170,7 +169,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       const nextPoint = matching ?? nextDs.points.find((p) => p.hero) ?? nextDs.points[0] ?? null;
       setHoveredPoint(null);
       setSelectedPoint(nextPoint);
-      setMetricTick((t) => t + 1);
       engineRef.current?.setDataset(nextKey);
     },
     [data.datasets, datasetKey, selectedPoint],
@@ -181,7 +179,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       const pt = activeDataset.points.find((p) => p.id === pointId) ?? null;
       setHoveredPoint(null);
       setSelectedPoint(pt);
-      setMetricTick((t) => t + 1);
       engineRef.current?.selectPoint(pointId);
     },
     [activeDataset.points],
@@ -197,6 +194,9 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     displayedPoint && activeDataset.fullKvMib
       ? percentOfFullKv(displayedPoint.memMib, activeDataset.fullKvMib)
       : '';
+  const activeGuide = displayedPoint
+    ? getMethodGuide(displayedPoint.id, datasetKey)
+    : null;
 
   return (
     <section className="specimen-figure" aria-label="Interactive 3D Pareto Frontier">
@@ -378,7 +378,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.comp.toFixed(2)}x`}
                   mode="metric"
-                  trigger={`${displayedPoint.id}-${metricTick}`}
+                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
                 />
               </dd>
             </div>
@@ -388,7 +388,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.retr.toFixed(1)}%`}
                   mode="metric"
-                  trigger={`${displayedPoint.id}-${metricTick}`}
+                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
                 />
               </dd>
             </div>
@@ -398,7 +398,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.agg.toFixed(1)}%`}
                   mode="metric"
-                  trigger={`${displayedPoint.id}-${metricTick}`}
+                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
                 />
               </dd>
             </div>
@@ -408,7 +408,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.memMib.toFixed(1)} MiB`}
                   mode="metric"
-                  trigger={`${displayedPoint.id}-${metricTick}`}
+                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
                 />
               </dd>
             </div>
@@ -418,7 +418,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.macro.toFixed(1)}%`}
                   mode="metric"
-                  trigger={`${displayedPoint.id}-${metricTick}`}
+                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
                 />
               </dd>
             </div>
@@ -428,19 +428,46 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`PPL ${displayedPoint.ppl.toFixed(2)}`}
                   mode="metric"
-                  trigger={`${displayedPoint.id}-${metricTick}`}
+                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
                 />
               </dd>
             </div>
           </dl>
+
+          {activeGuide && (
+            <div className="specimen-method-guide">
+              <p className="specimen-method-explainer" data-testid="method-explainer">
+                {activeGuide.explainer}
+              </p>
+              {(activeGuide.references.length > 0 || activeGuide.forthcomingNote) && (
+                <div className="specimen-method-refs" data-testid="method-references">
+                  {activeGuide.references.map((ref) => (
+                    <a
+                      key={ref.href}
+                      href={ref.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="specimen-ref-link"
+                    >
+                      <span>{ref.label}</span>
+                      <span className="voxel-arrow" aria-hidden="true">↗</span>
+                    </a>
+                  ))}
+                  {activeGuide.references.length === 0 && activeGuide.forthcomingNote && (
+                    <span className="specimen-ref-note">{activeGuide.forthcomingNote}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <p className="specimen-inspector-note">{displayedPoint.note}</p>
         </div>
       )}
 
       <p className="specimen-caption">
-        Drag to orbit. Scroll to zoom. Click any voxel pillar or choose a method to inspect its
-        sealed blind_test metrics.
+        Drag to orbit. Scroll to zoom. Click any voxel pillar, floating label, or dropdown entry to
+        inspect its method guide and sealed blind_test metrics.
         {defaultPoint
           ? ` The shaded vellum box marks the 3D O(1) subspace strictly dominated by ${defaultPoint.name.replace(/\s*\(Ours\)$/, '')} (${defaultPoint.comp.toFixed(2)}x compression, ${defaultPoint.retr.toFixed(1)}% exact retrieval, ${defaultPoint.agg.toFixed(1)}% aggregation).`
           : ''}

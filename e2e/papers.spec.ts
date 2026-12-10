@@ -44,28 +44,10 @@ async function assertNoOverlayClipping(page: Page) {
   expect(result.visibleCount).toBeGreaterThan(0);
 }
 
-test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
-  test('renders /papers index and links cleanly to /papers/context-folding', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(err.message));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') errors.push(msg.text());
-    });
-
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const res = await page.goto('/papers');
-    expect(res?.status()).toBe(200);
-    await expect(page).toHaveTitle('Papers | JJH DIGITAL');
-    await expect(page.getByRole('heading', { level: 1, name: 'Papers' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Context Folding/i }).first()).toHaveAttribute(
-      'href',
-      '/papers/context-folding',
-    );
-    expect(errors).toEqual([]);
-  });
-
-  test('renders interactive 3D voxel Pareto frontier, presets, inspector, and zero clipping on desktop 1440x900', async ({
+test.describe('Papers index and Context Folding 3D Pareto figure', () => {
+  test('renders /papers index with Read paper wording and click-to-reveal footer Email', async ({
     page,
+    context,
   }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
@@ -73,9 +55,59 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const res = await page.goto('/papers');
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle('Papers | JJH DIGITAL');
+    await expect(page.getByRole('heading', { level: 1, name: 'Papers' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
+      'href',
+      '/papers/context-folding',
+    );
+    await expect(page.locator('body')).not.toContainText(/Open specimen/i);
+    await expect(page.locator('body')).not.toContainText('—');
+
+    // Footer click-to-reveal Email button copies site.email and expands without navigating to mailto:
+    const emailBtn = page.locator('.paper-footer button.homepage-email-button');
+    await expect(emailBtn).toBeVisible();
+    await expect(emailBtn).toHaveAttribute('data-variant', 'click-reveal');
+    await expect(emailBtn).not.toHaveAttribute('data-expanded', 'true');
+    await emailBtn.click();
+    await expect(emailBtn).toHaveAttribute('data-expanded', 'true');
+    await expect(emailBtn).toHaveAttribute('data-copied', 'true');
+    await expect(page.locator('.paper-footer .email-feedback')).toHaveText('Copied to clipboard');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('jake@jjhdigital.com');
+    await expect(page).toHaveURL(/\/papers$/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('renders interactive 3D voxel Pareto frontier, clickable labels, method explainers, guide tabs, and zero clipping on desktop 1440x900', async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.setViewportSize({ width: 1440, height: 900 });
     const res = await page.goto('/papers/context-folding');
     expect(res?.status()).toBe(200);
+
+    // No AI-style kicker tag, clean paper link slot, and verified Hugging Face model links in header.
+    await expect(page.locator('.paper-kicker')).toHaveCount(0);
+    await expect(page.getByTestId('paper-link-slot')).toContainText('Paper (PDF forthcoming)');
+    await expect(
+      page.locator('.paper-protocol a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]'),
+    ).toBeVisible();
+    await expect(
+      page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]'),
+    ).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('—');
 
     const canvas = page.locator('[data-testid="pareto3d-frame"] canvas');
     await expect(canvas).toBeVisible({ timeout: 10_000 });
@@ -84,7 +116,7 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
     await page.waitForTimeout(850);
     await assertNoOverlayClipping(page);
 
-    // Verify default pinned inspector displays exact Context Folding metrics.
+    // Verify default pinned inspector displays exact Context Folding metrics + explainer + forthcoming note.
     const inspector = page.getByTestId('pareto3d-inspector');
     await expect(inspector).toContainText('Context Folding (Ours)');
     await expect(page.getByTestId('metric-comp')).toContainText('7.80x');
@@ -92,6 +124,22 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
     await expect(page.getByTestId('metric-agg')).toContainText('38.5%');
     await expect(page.getByTestId('metric-mem')).toContainText('99.1 MiB');
     await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.77');
+    await expect(page.getByTestId('method-explainer')).toContainText('Pillar 1');
+    await expect(page.getByTestId('method-references')).toContainText('Paper PDF · forthcoming');
+
+    // Clicking a floating 3D label (Quest) selects that method and reveals its plain-English explainer + arXiv link.
+    const questLabel = page.locator('.p3d-label[data-point-id="quest_query_aware"]');
+    await expect(questLabel).toBeVisible();
+    await questLabel.click();
+    await page.waitForTimeout(260);
+    await expect(inspector).toContainText('Quest (106% Stored KV)');
+    await expect(page.getByTestId('method-explainer')).toContainText('min and max metadata');
+    const questRef = page.locator(
+      '[data-testid="method-references"] a[href="https://arxiv.org/abs/2406.10774"]',
+    );
+    await expect(questRef).toBeVisible();
+    await expect(questRef).toHaveAttribute('target', '_blank');
+    await expect(questRef).toHaveAttribute('rel', 'noopener noreferrer');
 
     // Switch camera presets and check zero clipping on Side & Top-Down views.
     await page.locator('button[data-preset="side"]').click();
@@ -104,6 +152,9 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
     await page.waitForTimeout(700);
     await assertNoOverlayClipping(page);
 
+    await page.locator('button[data-preset="hero"]').click();
+    await page.waitForTimeout(650);
+
     // Toggle Dominated Volume off and back on.
     const volBtn = page.getByTestId('toggle-dominated-volume');
     await volBtn.click();
@@ -112,14 +163,19 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
     await volBtn.click();
     await expect(volBtn).toHaveAttribute('aria-pressed', 'true');
 
-    // Select another method via inspector dropdown and verify decode settles to exact metrics.
+    // Select Full KV via inspector dropdown and verify model-specific Hugging Face link updates across datasets.
     await page.getByLabel('Inspect method').selectOption('full_kv');
     await page.waitForTimeout(260);
     await expect(inspector).toContainText('Full KV (100% Oracle)');
     await expect(page.getByTestId('metric-comp')).toContainText('1.00x');
     await expect(page.getByTestId('metric-mem')).toContainText('773.0 MiB');
+    await expect(
+      page.locator(
+        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]',
+      ),
+    ).toBeVisible();
 
-    // Switch to Qwen2.5-3B (GQA 8:1) tab: preserves the selected method (Full KV) across models for direct comparison.
+    // Switch to Qwen2.5-3B (GQA 8:1) tab: preserves Full KV selection and swaps HF link to Qwen2.5-3B-Instruct.
     const qwenTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]');
     await qwenTab.click();
     await expect(qwenTab).toHaveAttribute('aria-selected', 'true');
@@ -127,6 +183,11 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
     await expect(inspector).toContainText('Full KV (100% Oracle)');
     await expect(page.getByTestId('metric-retr')).toContainText('100.0%');
     await expect(page.getByTestId('metric-mem')).toContainText('144.5 MiB');
+    await expect(
+      page.locator(
+        '[data-testid="method-references"] a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]',
+      ),
+    ).toBeVisible();
     await assertNoOverlayClipping(page);
 
     // Select Context Folding (Ours) on Qwen2.5-3B and verify exact sealed metrics.
@@ -147,9 +208,41 @@ test.describe('Papers index and Context Folding 3D Pareto specimen', () => {
     await expect(page.getByTestId('metric-comp')).toContainText('7.80x');
     await expect(page.getByTestId('metric-mem')).toContainText('99.1 MiB');
 
-    // Verify all controls meet >= 44px touch target height.
+    // Concept Guide tabs switch cleanly across all 4 topics (click + keyboard ArrowRight).
+    const guide = page.getByTestId('concept-guide');
+    const guideTabs = guide.locator('[role="tab"]');
+    await expect(guideTabs).toHaveCount(4);
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('193 GiB');
+
+    await guideTabs.nth(1).click();
+    await expect(guideTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('Pareto dominance');
+
+    await guideTabs.nth(1).press('ArrowRight');
+    await expect(guideTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('1D dynamic programming');
+
+    await guideTabs.nth(3).click();
+    await expect(guideTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('strict_byte_match=True');
+
+    // Footer click-to-reveal Email button copies site.email and expands cleanly.
+    const footerEmail = page.locator('.paper-footer button.homepage-email-button');
+    await expect(footerEmail).toHaveAttribute('data-variant', 'click-reveal');
+    await footerEmail.click();
+    await expect(footerEmail).toHaveAttribute('data-expanded', 'true');
+    await expect(footerEmail).toHaveAttribute('data-copied', 'true');
+    await expect(page.locator('.paper-footer .email-feedback')).toHaveText('Copied to clipboard');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('jake@jjhdigital.com');
+    await expect(page).toHaveURL(/\/papers\/context-folding$/);
+
+    // Verify all controls and reference links meet >= 44px touch target height.
     const smallButtons = await page.evaluate(() => {
-      const buttons = Array.from(document.querySelectorAll('.specimen-btn, .specimen-paper-btn, .paper-back-link'));
+      const buttons = Array.from(
+        document.querySelectorAll(
+          '.specimen-btn, .specimen-paper-btn, .paper-back-link, .concept-guide-tab, .specimen-ref-link, .paper-protocol-link',
+        ),
+      );
       return buttons
         .filter((el) => el.getBoundingClientRect().height < 43.5)
         .map((el) => `${el.textContent?.trim()}: ${Math.round(el.getBoundingClientRect().height)}px`);
@@ -225,6 +318,17 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       'content',
       'https://jjhdigital.com/papers/context-folding',
     );
+
+    // All four Concept Guide panels are visible and crawlable in HTML without JS.
+    const guidePanels = page.locator('.concept-guide-panel');
+    await expect(guidePanels).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      await expect(guidePanels.nth(i)).toBeVisible();
+    }
+    await expect(page.locator('.concept-guide')).toContainText('193 GiB');
+    await expect(page.locator('.concept-guide')).toContainText('Pareto dominance');
+    await expect(page.locator('.concept-guide')).toContainText('1D dynamic programming');
+    await expect(page.locator('.concept-guide')).toContainText('strict_byte_match=True');
 
     // Complete 10-row sealed blind_test tables for both models are readable in SSR HTML without JS.
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);

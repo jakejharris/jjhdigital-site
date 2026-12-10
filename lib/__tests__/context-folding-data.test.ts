@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CONCEPT_GUIDE_TOPICS,
+  METHOD_GUIDES,
+  MODEL_LINKS,
+  PAPER_PDF_URL,
   computeParetoFrontier,
   contextFoldingParetoData,
+  getMethodGuide,
   percentOfFullKv,
 } from '../papers/context-folding-data';
 
@@ -29,14 +34,71 @@ describe('context folding sealed blind_test dataset', () => {
     });
   });
 
-  it('computes the exact 3D non-dominated Pareto frontier', () => {
-    const ds = contextFoldingParetoData.datasets.smollm2_1_7b;
-    const frontier = computeParetoFrontier(ds.points);
-    expect(frontier.map((p) => p.id)).toEqual(['full_kv', 'hybrid_novel']);
+  it('computes the exact 3D non-dominated Pareto frontier across both datasets', () => {
+    for (const ds of Object.values(contextFoldingParetoData.datasets)) {
+      const frontier = computeParetoFrontier(ds.points);
+      expect(frontier.map((p) => p.id)).toEqual(['full_kv', 'hybrid_novel']);
+    }
   });
 
   it('formats percent of Full KV RAM cleanly', () => {
     expect(percentOfFullKv(99.1, 773.0)).toBe('12.8%');
     expect(percentOfFullKv(773.0, 773.0)).toBe('100.0%');
+  });
+
+  it('provides a non-empty plain-English explainer and valid https:// references for every method', () => {
+    expect(PAPER_PDF_URL === null || PAPER_PDF_URL.startsWith('https://')).toBe(true);
+
+    for (const [datasetKey, ds] of Object.entries(contextFoldingParetoData.datasets)) {
+      for (const point of ds.points) {
+        const guide = getMethodGuide(point.id, datasetKey);
+        expect(guide, `Missing guide for ${point.id}`).not.toBeNull();
+        expect(guide!.explainer.trim().length).toBeGreaterThan(40);
+        expect(guide!.explainer).not.toContain('—');
+
+        for (const ref of guide!.references) {
+          expect(ref.label.trim().length).toBeGreaterThan(0);
+          expect(ref.href.startsWith('https://')).toBe(true);
+          expect(['paper', 'model']).toContain(ref.kind);
+          expect(() => new URL(ref.href)).not.toThrow();
+        }
+      }
+    }
+
+    // Dataset-specific model links for Full KV
+    expect(getMethodGuide('full_kv', 'smollm2_1_7b')?.references).toEqual([
+      {
+        label: MODEL_LINKS.smollm2_1_7b.label,
+        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B',
+        kind: 'model',
+      },
+    ]);
+    expect(getMethodGuide('full_kv', 'qwen2_5_3b')?.references).toEqual([
+      {
+        label: MODEL_LINKS.qwen2_5_3b.label,
+        href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
+        kind: 'model',
+      },
+    ]);
+
+    // Verified arXiv links on baseline papers
+    expect(METHOD_GUIDES.quest_query_aware.references[0].href).toBe('https://arxiv.org/abs/2406.10774');
+    expect(METHOD_GUIDES.h2o_age_norm.references[0].href).toBe('https://arxiv.org/abs/2306.14048');
+    expect(METHOD_GUIDES.snapkv_maxpool5.references[0].href).toBe('https://arxiv.org/abs/2404.14469');
+    expect(METHOD_GUIDES.streaming_rerotated.references[0].href).toBe('https://arxiv.org/abs/2309.17453');
+    expect(METHOD_GUIDES.hybrid_delta.references[0].href).toBe('https://arxiv.org/abs/2406.06484');
+  });
+
+  it('ships four plain-English Concept Guide topics with zero em dashes', () => {
+    expect(CONCEPT_GUIDE_TOPICS).toHaveLength(4);
+    for (const topic of CONCEPT_GUIDE_TOPICS) {
+      expect(topic.title.trim().length).toBeGreaterThan(0);
+      expect(topic.summary.trim().length).toBeGreaterThan(60);
+      expect(topic.summary).not.toContain('—');
+      expect(topic.facts.length).toBeGreaterThanOrEqual(2);
+      for (const fact of topic.facts) {
+        expect(fact).not.toContain('—');
+      }
+    }
   });
 });

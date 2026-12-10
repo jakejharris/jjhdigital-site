@@ -1,8 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { displayFont } from '@/app/fonts';
+import EmailCopy from '@/components/EmailCopy';
+import ConceptGuide from '@/components/papers/ConceptGuide';
 import Pareto3DClient from '@/components/papers/Pareto3DClient';
 import {
+  MODEL_LINKS,
+  PAPER_PDF_URL,
   contextFoldingParetoData,
   groupLabel,
   percentOfFullKv,
@@ -108,10 +112,6 @@ export default function ContextFoldingPaperPage() {
         </nav>
 
         <header className="paper-header">
-          <p className="paper-kicker">
-            <span className="voxel-dot is-hero" aria-hidden="true" />
-            <span>Research Specimen · Sealed blind_test</span>
-          </p>
           <h1 className={`paper-title ${displayFont.className}`}>Context Folding</h1>
           <p className="paper-subtitle">{contextFoldingParetoData.title}</p>
           <p className="paper-lead">
@@ -124,8 +124,48 @@ export default function ContextFoldingPaperPage() {
           </p>
           <dl className="paper-protocol" aria-label="Evaluation protocol">
             <div>
+              <dt>Paper</dt>
+              <dd data-testid="paper-link-slot">
+                {PAPER_PDF_URL ? (
+                  <a
+                    href={PAPER_PDF_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="paper-protocol-link"
+                  >
+                    <span>Paper PDF</span>
+                    <span className="voxel-arrow" aria-hidden="true">↗</span>
+                  </a>
+                ) : (
+                  <span className="paper-protocol-muted">Paper (PDF forthcoming)</span>
+                )}
+              </dd>
+            </div>
+            <div>
               <dt>Models</dt>
-              <dd>SmolLM2-1.7B (Full MHA) · Qwen2.5-3B (GQA 8:1)</dd>
+              <dd className="paper-protocol-models">
+                <a
+                  href={MODEL_LINKS.smollm2_1_7b.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="paper-protocol-link"
+                >
+                  <span>{MODEL_LINKS.smollm2_1_7b.name}</span>
+                  <span className="voxel-arrow" aria-hidden="true">↗</span>
+                </a>
+                <span className="paper-protocol-note">({MODEL_LINKS.smollm2_1_7b.architecture})</span>
+                <span aria-hidden="true">·</span>
+                <a
+                  href={MODEL_LINKS.qwen2_5_3b.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="paper-protocol-link"
+                >
+                  <span>{MODEL_LINKS.qwen2_5_3b.name}</span>
+                  <span className="voxel-arrow" aria-hidden="true">↗</span>
+                </a>
+                <span className="paper-protocol-note">({MODEL_LINKS.qwen2_5_3b.architecture})</span>
+              </dd>
             </div>
             <div>
               <dt>Protocol</dt>
@@ -141,6 +181,8 @@ export default function ContextFoldingPaperPage() {
         </header>
 
         <Pareto3DClient data={contextFoldingParetoData} />
+
+        <ConceptGuide headingClassName={displayFont.className} />
 
         {/* Complete SSR Editorial Results Tables (100% readable & crawlable without JS or WebGL) */}
         {datasetEntries.map(([key, ds], index) => (
@@ -227,9 +269,7 @@ export default function ContextFoldingPaperPage() {
               {site.name}
             </Link>
           </div>
-          <a href={`mailto:${site.email}`} className="paper-footer-link">
-            {site.email}
-          </a>
+          <EmailCopy email={site.email} variant="click-reveal" />
         </footer>
       </div>
     </main>
