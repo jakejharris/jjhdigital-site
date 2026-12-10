@@ -9,24 +9,37 @@ export default async function ModelsOpenGraphImage() {
   const p = carbonOgPalette;
 
   return renderEditorialOgCard({
-    kicker: 'JJH DIGITAL · MODELS',
-    footerLeft: 'jjhdigital.com/models',
-    footerRight: site.twitterHandle,
+    align: 'center',
     children: (
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'center',
+          textAlign: 'center',
         }}
       >
         <div
           style={{
             display: 'flex',
+            fontFamily: 'Inter',
+            fontWeight: 600,
+            fontSize: 13,
+            letterSpacing: '0.24em',
+            color: p.accent,
+            marginBottom: 22,
+          }}
+        >
+          {site.name}
+        </div>
+        <div
+          style={{
+            display: 'flex',
             fontFamily: 'Cormorant',
             fontWeight: 600,
-            fontSize: 124,
+            fontSize: 112,
             letterSpacing: '-0.03em',
-            lineHeight: 0.94,
+            lineHeight: 0.96,
             color: p.ink,
           }}
         >
@@ -35,12 +48,14 @@ export default async function ModelsOpenGraphImage() {
         <div
           style={{
             display: 'flex',
-            marginTop: 32,
-            maxWidth: 640,
+            marginTop: 26,
+            maxWidth: 720,
+            justifyContent: 'center',
+            textAlign: 'center',
             fontFamily: 'Inter',
             fontWeight: 400,
-            fontSize: 28,
-            lineHeight: 1.48,
+            fontSize: 21,
+            lineHeight: 1.5,
             color: p.body,
           }}
         >

@@ -9,14 +9,14 @@ export default async function OpenGraphImage() {
   const p = carbonOgPalette;
 
   return renderEditorialOgCard({
-    kicker: 'AI STUDIO',
-    footerLeft: 'jjhdigital.com',
-    footerRight: site.twitterHandle,
+    align: 'center',
     children: (
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
+          alignItems: 'center',
+          textAlign: 'center',
         }}
       >
         <div
@@ -24,9 +24,9 @@ export default async function OpenGraphImage() {
             display: 'flex',
             fontFamily: 'Cormorant',
             fontWeight: 600,
-            fontSize: 148,
-            letterSpacing: '-0.04em',
-            lineHeight: 0.92,
+            fontSize: 120,
+            letterSpacing: '-0.03em',
+            lineHeight: 0.96,
             color: p.ink,
           }}
         >
@@ -35,12 +35,14 @@ export default async function OpenGraphImage() {
         <div
           style={{
             display: 'flex',
-            marginTop: 36,
-            maxWidth: 780,
+            marginTop: 26,
+            maxWidth: 720,
+            justifyContent: 'center',
+            textAlign: 'center',
             fontFamily: 'Inter',
             fontWeight: 400,
-            fontSize: 30,
-            lineHeight: 1.42,
+            fontSize: 21,
+            lineHeight: 1.5,
             color: p.body,
           }}
         >
