@@ -813,6 +813,10 @@ button.homepage-email-button {
   opacity: 0;
 }
 
+.homepage-email-button[data-shrinking='true'] .studio-btn-rule-ink {
+  transform: scaleX(1);
+}
+
 .homepage-email-button:focus-visible .studio-btn-rule-ink,
 .homepage-email-button[data-copied='true'] .studio-btn-rule-ink,
 .homepage-email-button[data-expanded='true']:not([data-variant='full']) .studio-btn-rule-ink,

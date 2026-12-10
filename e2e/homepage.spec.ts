@@ -1135,6 +1135,7 @@ test.describe('Models and Papers studio buttons', () => {
     await settled(page);
 
     await page.getByRole('button', { name: /Copy jake/ }).click();
+    await dealNext(page, 1, [1], [20]);
     await die(page).click();
 
     const fallback = page.getByRole('link', { name: 'Open your email app instead' });

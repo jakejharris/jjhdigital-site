@@ -32,6 +32,7 @@ export default function EmailCopy({
   const [cells, setCells] = useState<DecodedCell[] | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const prevExpandedRef = useRef(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const trackRef = useRef<HTMLSpanElement>(null);
   const shortRef = useRef<HTMLSpanElement>(null);
   const fullRef = useRef<HTMLSpanElement>(null);
@@ -61,6 +62,7 @@ export default function EmailCopy({
   const cancelMotionAnims = useCallback(() => {
     trackAnimRef.current?.cancel();
     trackAnimRef.current = null;
+    if (buttonRef.current) delete buttonRef.current.dataset.shrinking;
     cancelRuleAnims();
   }, [cancelRuleAnims]);
 
@@ -115,27 +117,40 @@ export default function EmailCopy({
     const fullEl = fullRef.current;
     if (!track || !shortEl || !fullEl) return;
 
+    const btn = buttonRef.current;
+    const btnScale = btn && btn.offsetWidth > 0
+      ? btn.getBoundingClientRect().width / btn.offsetWidth
+      : 1;
+    const safeScale = Number.isFinite(btnScale) && btnScale > 0.5 ? btnScale : 1;
+    const layoutWidth = (el: HTMLElement) => el.getBoundingClientRect().width / safeScale;
+
     const liveWidth = trackAnimRef.current?.playState === 'running'
-      ? track.getBoundingClientRect().width
+      ? layoutWidth(track)
       : null;
 
     cancelMotionAnims();
 
     if (!allowsMotion() || typeof track.animate !== 'function') return;
 
-    const shortWidth = Math.max(44, Math.ceil(shortEl.getBoundingClientRect().width));
-    const fullWidth = Math.max(44, Math.ceil(fullEl.getBoundingClientRect().width));
+    const shortWidth = Math.max(44, layoutWidth(shortEl));
+    const fullWidth = Math.max(44, layoutWidth(fullEl));
     const fromWidth = Math.max(44, liveWidth ?? (wasExpanded ? fullWidth : shortWidth));
     const toWidth = expanded ? fullWidth : shortWidth;
 
     if (Math.abs(fromWidth - toWidth) > 0.5) {
+      if (wasExpanded && !expanded && btn) {
+        btn.dataset.shrinking = 'true';
+      }
       const anim = track.animate(
         [{ width: `${fromWidth}px` }, { width: `${toWidth}px` }],
         { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' },
       );
       trackAnimRef.current = anim;
       const clearTrack = () => {
-        if (trackAnimRef.current === anim) trackAnimRef.current = null;
+        if (trackAnimRef.current === anim) {
+          trackAnimRef.current = null;
+          if (buttonRef.current) delete buttonRef.current.dataset.shrinking;
+        }
       };
       anim.addEventListener('finish', clearTrack, { once: true });
       anim.addEventListener('cancel', clearTrack, { once: true });
@@ -264,6 +279,7 @@ export default function EmailCopy({
     <div className="email-copy-wrap" data-variant={variant}>
       <div className="email-copy-control">
         <button
+          ref={buttonRef}
           type="button"
           className="homepage-email-button"
           data-variant={variant}
