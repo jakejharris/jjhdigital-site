@@ -391,7 +391,10 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
 
     // Complete 10-row sealed blind_test tables for both models are readable in SSR HTML without JS.
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);
-    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(10);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(11);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
+      'CF2 (4K val, N=24, 15% strict bytes)',
+    );
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('Context Folding (Ours)');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('7.80x');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('99.1 MiB');

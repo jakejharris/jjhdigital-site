@@ -264,7 +264,9 @@ export default function ContextFoldingPaperPage() {
                           {percentOfFullKv(pt.memMib, ds.fullKvMib)}
                         </span>
                       </td>
-                      <td className="num">{pt.macro.toFixed(1)}%</td>
+                      <td className="num">
+                        {pt.macro != null ? `${pt.macro.toFixed(1)}%` : 'Pending'}
+                      </td>
                       <td className="num">{pt.ppl.toFixed(2)}</td>
                     </tr>
                   ))}

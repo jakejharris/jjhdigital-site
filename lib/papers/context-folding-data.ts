@@ -19,7 +19,7 @@ export type ParetoPoint = {
   retr: number;
   agg: number;
   memMib: number;
-  macro: number;
+  macro: number | null;
   ppl: number;
   hero: boolean;
   note: string;
@@ -105,6 +105,16 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
     forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
+  },
+  cf2_c2b_unified: {
+    explainer:
+      'Context Folding 2.0 (CF2, zero learned parameters) advances the unified zero-retraining architecture under strict 15.0% KV byte accounting (6.67x compression). On Qwen2.5-3B 4K val (N=24), it reaches 100.0% S-NIAH (24/24), 58.3% MK-NIAH overflow (79.2% exact retrieval avg), 69.7% distributed aggregation, and 8.41 PPL (+0.48 vs val Full KV 7.94), with cross-architecture calibration confirmed on both Qwen2.5-3B and SmolLM2-1.7B.',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL
+      ? undefined
+      : 'Preliminary 4K val split (N=24) · calibrated & 16K runs in progress',
   },
   full_kv: {
     explainer:
@@ -272,6 +282,7 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
       'Distributed aggregation scales cleanly with model size at 4K: 38.5% on SmolLM2-1.7B, 66.4% on Qwen2.5-3B, and 77.2% on Qwen2.5-7B (+40.3pp over Atomic Spans Only, p_holm=0.0006).',
       'At 7B 4K and 8K, Context Folding preserves exact S-NIAH retrieval (54.2% at 4K, 37.5% at 8K) where H2O and SnapKV collapse to 0.0%.',
       'At L=8192 (8.6x to 8.8x compression), Context Folding ranks #1 among O(1) methods on 4-task macro on both Qwen2.5-7B (31.6%) and SmolLM2-1.7B (16.8%); at 7B L=16384 (8.28x), it holds 50.0% S-NIAH vs H2O 0.0% and StreamingLLM 16.7% (with lower 16K aggregation due to fixed-N_coh RoPE dephasing).',
+      'Preliminary Context Folding 2.0 (CF2, 4K val, N=24, 15.0% strict KV bytes, 0 learned params) lifts Qwen2.5-3B exact retrieval to 79.2% (100% S-NIAH 24/24, 58.3% MK-NIAH) and 69.7% aggregation at 8.41 PPL (+0.48 vs val Full KV 7.94), with cross-architecture calibration confirmed on Qwen2.5-3B (D1=0.961) and SmolLM2-1.7B (D1=1.017).',
     ],
   },
   {
@@ -297,6 +308,7 @@ export const GROUP_LABELS: Record<ParetoGroup, string> = {
 
 export const SHORT_POINT_NAMES: Record<string, string> = {
   hybrid_novel: 'Context Folding',
+  cf2_c2b_unified: 'CF2 (4K val)',
   full_kv: 'Full KV (Oracle)',
   quest_query_aware: 'Quest (106% KV)',
   sparse_only: 'Atomic Spans (P1)',

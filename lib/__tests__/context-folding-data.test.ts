@@ -32,14 +32,27 @@ describe('context folding sealed blind_test dataset', () => {
       ppl: 13.77,
       hero: true,
     });
+
+    const cf2 = contextFoldingParetoData.datasets.qwen2_5_3b.points.find(
+      (p) => p.id === 'cf2_c2b_unified',
+    );
+    expect(cf2).toMatchObject({
+      name: 'CF2 (4K val, N=24, 15% strict bytes)',
+      comp: 6.67,
+      retr: 79.2,
+      agg: 69.7,
+      memMib: 21.58,
+      macro: null,
+      ppl: 8.41,
+    });
   });
 
-  it('computes the exact 3D non-dominated Pareto frontier across all six sealed datasets in largest-first order', () => {
+  it('computes the exact 3D non-dominated Pareto frontier across all six datasets in largest-first order', () => {
     const expectedFrontiers: Record<string, string[]> = {
       qwen2_5_7b: ['full_kv', 'hybrid_novel'],
       qwen2_5_7b_8k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
       qwen2_5_7b_16k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
-      qwen2_5_3b: ['full_kv', 'hybrid_novel'],
+      qwen2_5_3b: ['full_kv', 'cf2_c2b_unified', 'hybrid_novel'],
       smollm2_1_7b: ['full_kv', 'hybrid_novel'],
       smollm2_1_7b_8k: ['full_kv', 'h2o_age_norm', 'hybrid_novel'],
     };

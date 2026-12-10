@@ -449,9 +449,13 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
               <dt>4-Task Macro</dt>
               <dd data-testid="metric-macro">
                 <DecodeText
-                  text={`${displayedPoint.macro.toFixed(1)}%`}
+                  text={
+                    displayedPoint.macro != null
+                      ? `${displayedPoint.macro.toFixed(1)}%`
+                      : 'Pending'
+                  }
                   mode="metric"
-                  trigger={`${displayedPoint.macro.toFixed(1)}%-${resetTick}`}
+                  trigger={`${displayedPoint.macro != null ? displayedPoint.macro.toFixed(1) : 'pending'}-${resetTick}`}
                 />
               </dd>
             </div>
