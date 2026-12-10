@@ -119,20 +119,21 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(850);
     await assertNoOverlayClipping(page);
 
-    // Verify default pinned inspector displays Qwen2.5-7B 4K (largest model first!) + explainer + forthcoming note.
+    // Verify default pinned inspector displays sealed CF2 Qwen2.5-3B 4K hero + Fenton-Wilkinson explainer.
     const inspector = page.getByTestId('pareto3d-inspector');
-    await expect(inspector).toContainText('Context Folding (Ours)');
-    await expect(page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]')).toHaveAttribute(
+    await expect(inspector).toContainText('CF2 C2-C Calibrated (Ours)');
+    await expect(page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]')).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(page.getByTestId('metric-comp')).toContainText('7.37x');
-    await expect(page.getByTestId('metric-retr')).toContainText('50.0%');
-    await expect(page.getByTestId('metric-agg')).toContainText('77.2%');
-    await expect(page.getByTestId('metric-mem')).toContainText('30.5 MiB');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.34');
-    await expect(page.getByTestId('method-explainer')).toContainText('Pillar 1');
-    await expect(page.getByTestId('method-references')).toContainText('Paper PDF · forthcoming');
+    await expect(page.getByTestId('metric-comp')).toContainText('7.19x');
+    await expect(page.getByTestId('metric-retr')).toContainText('89.6%');
+    await expect(page.getByTestId('metric-agg')).toContainText('82.8%');
+    await expect(page.getByTestId('metric-mem')).toContainText('20.1 MiB');
+    await expect(page.getByTestId('metric-macro')).toContainText('78.0%');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 11.81');
+    await expect(page.getByTestId('method-explainer')).toContainText('Fenton-Wilkinson');
+    await expect(page.getByTestId('method-references')).toContainText('Paper v02 PDF · forthcoming');
 
     // Clicking a floating 3D label (Quest) selects that method and reveals its plain-English explainer + arXiv link.
     const questLabel = page.locator('.p3d-label[data-point-id="quest_query_aware"]');
@@ -207,62 +208,26 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(260);
     await expect(inspector).toContainText('Full KV (100% Oracle)');
     await expect(page.getByTestId('metric-comp')).toContainText('1.00x');
-    await expect(page.getByTestId('metric-mem')).toContainText('225.0 MiB');
+    await expect(page.getByTestId('metric-mem')).toContainText('144.4 MiB');
     await expect(
       page.locator(
-        '[data-testid="method-references"] a[href="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct"]',
+        '[data-testid="method-references"] a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]',
       ),
     ).toBeVisible();
 
-    // Switch to Qwen2.5-7B (16K) tab: preserves Full KV selection, then inspect Context Folding 16K metrics.
-    const qwen7b16kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_16k"]');
-    await qwen7b16kTab.click();
-    await expect(qwen7b16kTab).toHaveAttribute('aria-selected', 'true');
+    // Switch to sealed CF2 Qwen2.5-3B (16K) tab and verify 8.19x metrics + KVMerger arXiv link.
+    const qwen3b16kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]');
+    await qwen3b16kTab.click();
+    await expect(qwen3b16kTab).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(850);
-    await expect(page.getByTestId('metric-mem')).toContainText('897.3 MiB');
-    await page.getByLabel('Inspect method').selectOption('hybrid_novel');
+    await expect(page.getByTestId('metric-mem')).toContainText('576.5 MiB');
+    await page.getByLabel('Inspect method').selectOption('cf2_c2b_unified');
     await page.waitForTimeout(260);
-    await expect(page.getByTestId('metric-comp')).toContainText('8.28x');
-    await expect(page.getByTestId('metric-retr')).toContainText('41.7%');
-    await expect(page.getByTestId('metric-agg')).toContainText('34.2%');
-    await expect(page.getByTestId('metric-mem')).toContainText('108.4 MiB');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.75');
-    await assertNoOverlayClipping(page);
-
-    // Switch to Qwen2.5-7B (8K) tab and verify sealed long-context metrics (8.62x comp, 51.7% agg).
-    const qwen7b8kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_8k"]');
-    await qwen7b8kTab.click();
-    await expect(qwen7b8kTab).toHaveAttribute('aria-selected', 'true');
-    await page.waitForTimeout(850);
-    await expect(page.getByTestId('metric-comp')).toContainText('8.62x');
-    await expect(page.getByTestId('metric-agg')).toContainText('51.7%');
-    await expect(page.getByTestId('metric-mem')).toContainText('52.1 MiB');
-    await assertNoOverlayClipping(page);
-
-    // Switch to Qwen2.5-3B (4K) tab and verify exact sealed metrics.
-    const qwenTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]');
-    await qwenTab.click();
-    await expect(qwenTab).toHaveAttribute('aria-selected', 'true');
-    await page.waitForTimeout(850);
-    await expect(inspector).toContainText('Context Folding (Ours)');
-    await expect(page.getByTestId('metric-comp')).toContainText('7.38x');
-    await expect(page.getByTestId('metric-retr')).toContainText('41.7%');
-    await expect(page.getByTestId('metric-agg')).toContainText('66.4%');
-    await expect(page.getByTestId('metric-mem')).toContainText('19.6 MiB');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 15.40');
-    await assertNoOverlayClipping(page);
-
-    // Switch to Qwen2.5-3B CF2 (4K val preliminary) tab and verify verified 5-method metrics + KVMerger arXiv link.
-    const cf2Tab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b_cf2_val"]');
-    await cf2Tab.click();
-    await expect(cf2Tab).toHaveAttribute('aria-selected', 'true');
-    await page.waitForTimeout(850);
-    await expect(inspector).toContainText('CF2 C2-C Calibrated (Ours)');
-    await expect(page.getByTestId('metric-comp')).toContainText('7.20x');
-    await expect(page.getByTestId('metric-retr')).toContainText('77.1%');
-    await expect(page.getByTestId('metric-agg')).toContainText('72.6%');
-    await expect(page.getByTestId('metric-macro')).toContainText('71.3%');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 8.36');
+    await expect(page.getByTestId('metric-comp')).toContainText('8.19x');
+    await expect(page.getByTestId('metric-retr')).toContainText('79.2%');
+    await expect(page.getByTestId('metric-agg')).toContainText('76.1%');
+    await expect(page.getByTestId('metric-macro')).toContainText('64.9%');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 12.71');
     await page.getByLabel('Inspect method').selectOption('kvmerger_cosine');
     await page.waitForTimeout(260);
     await expect(
@@ -270,7 +235,33 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     ).toBeVisible();
     await assertNoOverlayClipping(page);
 
-    // Switch to SmolLM2-1.7B (4K) cleanly (stays on Context Folding) and verify HF link on Full KV.
+    // Switch to Qwen2.5-7B (4K, 8K, 16K) sealed tabs and verify v1 scaling metrics.
+    const qwen7bTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]');
+    await qwen7bTab.click();
+    await expect(qwen7bTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(inspector).toContainText('Context Folding (Ours)');
+    await expect(page.getByTestId('metric-comp')).toContainText('7.37x');
+    await expect(page.getByTestId('metric-agg')).toContainText('77.2%');
+    await assertNoOverlayClipping(page);
+
+    const qwen7b16kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_16k"]');
+    await qwen7b16kTab.click();
+    await expect(qwen7b16kTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(page.getByTestId('metric-comp')).toContainText('8.28x');
+    await expect(page.getByTestId('metric-mem')).toContainText('108.4 MiB');
+    await assertNoOverlayClipping(page);
+
+    const qwen7b8kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_8k"]');
+    await qwen7b8kTab.click();
+    await expect(qwen7b8kTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(page.getByTestId('metric-comp')).toContainText('8.62x');
+    await expect(page.getByTestId('metric-agg')).toContainText('51.7%');
+    await assertNoOverlayClipping(page);
+
+    // Switch to SmolLM2-1.7B (4K) cleanly and verify HF link on Full KV.
     const smolTab = page.locator('button[role="tab"][data-dataset="smollm2_1_7b"]');
     await smolTab.click();
     await expect(smolTab).toHaveAttribute('aria-selected', 'true');
@@ -284,6 +275,18 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]',
       ),
     ).toBeVisible();
+
+    // Interactive 3-Stage Mechanism Visual switches stages and phase/replay comparison toggles cleanly.
+    const mech = page.getByTestId('mechanism-diagram');
+    await expect(mech).toBeVisible();
+    await mech.locator('button[data-stage="phase-readout"]').click();
+    await expect(mech).toContainText('quenched Fenton-Wilkinson');
+    await mech.getByTestId('phase-mode-naive').click();
+    await expect(mech).toContainText('Naive average cancels opposite phases');
+    await mech.locator('button[data-stage="atoms-replay"]').click();
+    await expect(mech).toContainText('zero double-counting');
+    await mech.getByTestId('replay-mode-off').click();
+    await expect(mech).toContainText('Toggle Query Replay On');
 
     // Concept Guide tabs switch cleanly across all 4 topics (click + keyboard ArrowRight).
     const guide = page.getByTestId('concept-guide');
@@ -347,19 +350,18 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       await page.waitForTimeout(850);
       await assertNoOverlayClipping(page);
 
-      // Select Atomic Spans (P1) (the label that clipped in the earlier dark prototype) and verify strict containment.
+      // Select Atomic Spans Only (P1) on default sealed CF2 3B 4K and verify strict containment.
       await page.getByLabel('Inspect method').selectOption('sparse_only');
       await page.waitForTimeout(260);
-      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (Pillar 1)');
+      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
+      await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
       await assertNoOverlayClipping(page);
 
-      // Switch to Qwen2.5-3B on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
-      await page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]').click();
+      // Switch to sealed CF2 3B 16K on mobile and verify zero clipping or horizontal overflow.
+      await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').click();
       await page.waitForTimeout(850);
-      await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
-      await page.getByLabel('Inspect method').selectOption('hybrid_novel');
-      await page.waitForTimeout(260);
-      await expect(page.getByTestId('metric-agg')).toContainText('66.4%');
+      await expect(page.getByTestId('pareto3d-inspector')).toContainText('CF2 C2-B Unified (Ours)');
+      await expect(page.getByTestId('metric-agg')).toContainText('76.1%');
       await assertNoOverlayClipping(page);
       expect(errors).toEqual([]);
     });
@@ -372,8 +374,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
     await page.getByLabel('Inspect method').selectOption('h2o_age_norm');
     // Immediately settled without decode frames.
-    await expect(page.getByTestId('metric-comp')).toContainText('6.71x');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 11.77');
+    await expect(page.getByTestId('metric-comp')).toContainText('6.70x');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.84');
   });
 });
 
@@ -407,16 +409,18 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('.concept-guide')).toContainText('1D dynamic programming');
     await expect(page.locator('.concept-guide')).toContainText('strict_byte_match=True');
 
-    // Complete 10-row sealed blind_test tables for both models + 5-row CF2 4K val table are readable in SSR HTML without JS.
+    // Complete sealed blind_test tables are readable in SSR HTML without JS.
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(13);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(4);
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);
-    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(10);
-    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_cf2_val"] tbody tr')).toHaveCount(5);
-    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_cf2_val"]')).toContainText(
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
       'CF2 C2-C Calibrated (Ours)',
     );
-    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_cf2_val"]')).toContainText(
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
       'KVMerger (arXiv:2407.08454)',
     );
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('8.19x');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('64.9%');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('Context Folding (Ours)');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('7.80x');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('99.1 MiB');

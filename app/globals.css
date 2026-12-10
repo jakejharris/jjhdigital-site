@@ -2057,6 +2057,264 @@ button.homepage-email-button {
   color: var(--homepage-body);
 }
 
+/* Interactive 3-Stage Mechanism Plate */
+.mechanism-section {
+  margin-top: 64px;
+}
+
+.mechanism-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.mechanism-step-num {
+  display: inline-block;
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.mechanism-plate {
+  margin-top: 12px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 20%, transparent);
+  background: color-mix(in srgb, var(--homepage-background, #f6f4ee) 96%, var(--homepage-ink) 4%);
+  padding: 20px;
+}
+
+.mechanism-plate-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.mechanism-headline {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--homepage-ink);
+}
+
+.mechanism-caption {
+  margin: 6px 0 0;
+  max-width: 62ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--homepage-body);
+}
+
+.mechanism-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mechanism-canvas {
+  margin-top: 18px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 14%, transparent);
+  background: var(--homepage-background, #f6f4ee);
+  padding: 12px;
+  overflow: hidden;
+}
+
+.mechanism-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--homepage-ink);
+}
+
+.msvg-kicker {
+  fill: var(--homepage-body);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.msvg-mono {
+  fill: var(--homepage-ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.msvg-mono-strong {
+  fill: var(--homepage-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.msvg-mono-muted {
+  fill: var(--homepage-body);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.msvg-box {
+  fill: var(--homepage-background, #f6f4ee);
+  stroke: color-mix(in srgb, var(--homepage-ink) 32%, transparent);
+  stroke-width: 1;
+}
+
+.msvg-box.is-accent {
+  stroke: var(--homepage-accent);
+  fill: color-mix(in srgb, var(--homepage-accent) 12%, var(--homepage-background, #f6f4ee));
+}
+
+.msvg-badge {
+  fill: var(--homepage-background, #f6f4ee);
+  stroke: var(--homepage-ink);
+  stroke-width: 1.25;
+}
+
+.msvg-slot {
+  fill: color-mix(in srgb, var(--homepage-ink) 3%, var(--homepage-background, #f6f4ee));
+  stroke: color-mix(in srgb, var(--homepage-ink) 28%, transparent);
+  stroke-width: 1;
+  transition: opacity 220ms ease, stroke-color 220ms ease;
+}
+
+.msvg-slot.is-accent {
+  stroke: var(--homepage-accent);
+  stroke-width: 1.4;
+  fill: color-mix(in srgb, var(--homepage-accent) 8%, var(--homepage-background, #f6f4ee));
+}
+
+.msvg-slot.is-dim {
+  opacity: 0.45;
+  stroke-dasharray: 4 3;
+}
+
+.msvg-chip {
+  fill: color-mix(in srgb, var(--homepage-ink) 8%, var(--homepage-background, #f6f4ee));
+  stroke: color-mix(in srgb, var(--homepage-ink) 26%, transparent);
+  stroke-width: 1;
+}
+
+.msvg-chip.is-accent {
+  fill: color-mix(in srgb, var(--homepage-accent) 18%, var(--homepage-background, #f6f4ee));
+  stroke: var(--homepage-accent);
+}
+
+.msvg-lines path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--homepage-ink) 28%, transparent);
+  stroke-width: 1.2;
+}
+
+.msvg-lines path.is-accent {
+  stroke: var(--homepage-accent);
+  stroke-width: 1.6;
+}
+
+.msvg-arrow-line {
+  stroke: color-mix(in srgb, var(--homepage-ink) 40%, transparent);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.msvg-bar-track {
+  fill: color-mix(in srgb, var(--homepage-ink) 6%, var(--homepage-background, #f6f4ee));
+  stroke: color-mix(in srgb, var(--homepage-ink) 16%, transparent);
+  stroke-width: 1;
+}
+
+.msvg-bar-fill {
+  fill: color-mix(in srgb, var(--homepage-ink) 22%, transparent);
+  transition: width 260ms ease, fill 220ms ease;
+}
+
+.msvg-bar-fill.is-accent {
+  fill: color-mix(in srgb, var(--homepage-accent) 34%, transparent);
+}
+
+.msvg-bar-fill.is-collapsed {
+  fill: color-mix(in srgb, var(--homepage-ink) 16%, transparent);
+}
+
+.msvg-circle {
+  fill: none;
+  stroke: color-mix(in srgb, var(--homepage-ink) 26%, transparent);
+  stroke-width: 1;
+}
+
+.msvg-axis {
+  stroke: color-mix(in srgb, var(--homepage-ink) 14%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.msvg-phase-ray {
+  stroke: color-mix(in srgb, var(--homepage-ink) 42%, transparent);
+  stroke-width: 1.25;
+}
+
+.msvg-phase-dot {
+  fill: var(--homepage-ink);
+}
+
+.msvg-bessel-ring {
+  fill: color-mix(in srgb, var(--homepage-accent) 8%, transparent);
+  stroke: var(--homepage-accent);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 3;
+}
+
+.msvg-result-vec {
+  stroke-width: 2.5;
+}
+
+.msvg-result-vec.is-accent {
+  stroke: var(--homepage-accent);
+}
+
+.msvg-result-vec.is-muted {
+  stroke: var(--homepage-body);
+}
+
+.msvg-result-dot.is-accent {
+  fill: var(--homepage-accent);
+}
+
+.msvg-result-dot.is-muted {
+  fill: var(--homepage-body);
+}
+
+.mechanism-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 14%, transparent);
+}
+
+.mechanism-metric dt {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--homepage-body);
+}
+
+.mechanism-metric dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--homepage-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msvg-slot,
+  .msvg-bar-fill {
+    transition: none;
+  }
+}
+
 /* Editorial Concept Guide Tabs */
 .concept-guide {
   margin-top: 64px;
@@ -2355,11 +2613,19 @@ button.homepage-email-button {
   }
   .specimen-figure,
   .specimen-figure-loading,
+  .mechanism-section,
   .concept-guide,
   .paper-results,
   .paper-index,
   .paper-footer {
     margin-top: 24px;
+  }
+  .mechanism-plate {
+    padding: 14px;
+  }
+  .mechanism-metrics {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
   .concept-guide-summary {
     font-size: 15px;

@@ -33,38 +33,53 @@ describe('context folding sealed blind_test dataset', () => {
       hero: true,
     });
 
-    const cf2Ds = contextFoldingParetoData.datasets.qwen2_5_3b_cf2_val;
-    expect(cf2Ds).toBeDefined();
-    expect(cf2Ds.status).toBe('val_preliminary');
-    expect(cf2Ds.splitDigest).toBe('fadcb987956e89a1');
-    expect(cf2Ds.points).toHaveLength(5);
+    const ds3b = contextFoldingParetoData.datasets.qwen2_5_3b;
+    expect(ds3b).toBeDefined();
+    expect(ds3b.status).toBe('sealed_complete');
+    expect(ds3b.splitDigest).toBe('60918a87c5c51aa3');
+    expect(ds3b.points).toHaveLength(13);
 
-    const cf2Cal = cf2Ds.points.find((p) => p.id === 'cf2_c2c_calibrated');
+    const cf2Cal = ds3b.points.find((p) => p.id === 'cf2_c2c_calibrated');
     expect(cf2Cal).toMatchObject({
       name: 'CF2 C2-C Calibrated (Ours)',
-      comp: 7.2,
-      retr: 77.1,
-      agg: 72.6,
-      memMib: 20.06,
-      macro: 71.3,
-      ppl: 8.36,
-      qaExactContainment: 58.3,
+      comp: 7.19,
+      retr: 89.6,
+      agg: 82.8,
+      memMib: 20.09,
+      macro: 78,
+      ppl: 11.81,
+      qaExactContainment: 50,
+      hero: true,
+    });
+
+    const ds3b16k = contextFoldingParetoData.datasets.qwen2_5_3b_16k;
+    expect(ds3b16k).toBeDefined();
+    expect(ds3b16k.status).toBe('sealed_complete');
+    expect(ds3b16k.splitDigest).toBe('2c2d90fb9e33b087');
+    expect(ds3b16k.points).toHaveLength(4);
+    expect(ds3b16k.points.find((p) => p.id === 'cf2_c2b_unified')).toMatchObject({
+      comp: 8.19,
+      retr: 79.2,
+      agg: 76.1,
+      macro: 64.9,
+      ppl: 12.71,
       hero: true,
     });
   });
 
-  it('computes the exact 3D non-dominated Pareto frontier across all seven datasets in largest-first order', () => {
+  it('computes the exact 3D non-dominated Pareto frontier across all seven sealed datasets', () => {
     const expectedFrontiers: Record<string, string[]> = {
+      qwen2_5_3b: ['full_kv', 'cf2_c2c_calibrated', 'hybrid_novel'],
+      qwen2_5_3b_16k: ['full_kv', 'cf2_c2b_unified'],
       qwen2_5_7b: ['full_kv', 'hybrid_novel'],
       qwen2_5_7b_8k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
       qwen2_5_7b_16k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
-      qwen2_5_3b: ['full_kv', 'hybrid_novel'],
-      qwen2_5_3b_cf2_val: ['full_kv', 'cf2_c2b_unified', 'cf2_c2c_calibrated'],
       smollm2_1_7b: ['full_kv', 'hybrid_novel'],
       smollm2_1_7b_8k: ['full_kv', 'h2o_age_norm', 'hybrid_novel'],
     };
     expect(Object.keys(contextFoldingParetoData.datasets)).toEqual(Object.keys(expectedFrontiers));
     for (const [key, ds] of Object.entries(contextFoldingParetoData.datasets)) {
+      expect(ds.status).toBe('sealed_complete');
       const frontier = computeParetoFrontier(ds.points);
       expect(frontier.map((p) => p.id), `Frontier mismatch for ${key}`).toEqual(
         expectedFrontiers[key],
@@ -140,13 +155,16 @@ describe('context folding sealed blind_test dataset', () => {
       },
     ]);
 
-    expect(getMethodGuide('full_kv', 'qwen2_5_3b_cf2_val')?.references).toEqual([
+    expect(getMethodGuide('full_kv', 'qwen2_5_3b_16k')?.references).toEqual([
       {
         label: MODEL_LINKS.qwen2_5_3b.label,
         href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
         kind: 'model',
       },
     ]);
+    // Verify terminology: quenched Fenton-Wilkinson, never Frank-Wolfe
+    expect(METHOD_GUIDES.cf2_c2c_calibrated.explainer).toContain('Fenton-Wilkinson');
+    expect(METHOD_GUIDES.cf2_c2c_calibrated.explainer).not.toContain('Frank-Wolfe');
     // Verified arXiv links on baseline papers
     expect(METHOD_GUIDES.quest_query_aware.references[0].href).toBe('https://arxiv.org/abs/2406.10774');
     expect(METHOD_GUIDES.h2o_age_norm.references[0].href).toBe('https://arxiv.org/abs/2306.14048');

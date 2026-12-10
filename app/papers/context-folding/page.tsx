@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
 import ConceptGuide from '@/components/papers/ConceptGuide';
+import MechanismDiagram from '@/components/papers/MechanismDiagram';
 import Pareto3DClient from '@/components/papers/Pareto3DClient';
 import {
   MODEL_LINKS,
@@ -15,7 +16,7 @@ import { site } from '@/lib/site';
 
 const pageTitle = `Context Folding | ${site.name}`;
 const pageDescription =
-  'Sealed blind_test 3D Pareto frontier for Context Folding across Qwen2.5-7B GQA 7:1 (7.37x, 77.2% agg at 4K; 8K & 16K sealed), Qwen2.5-3B GQA 8:1 (7.38x, 66.4% agg), and SmolLM2-1.7B MHA (7.80x, 99.1 MiB).';
+  'Sealed blind_test 3D Pareto frontier for Context Folding 2.0 (7.19x 4K: 78.0% macro, 100% S-NIAH; 8.19x 16K: 64.9% macro) and v1 scaling across Qwen2.5-3B, Qwen2.5-7B, and SmolLM2-1.7B.';
 const pageUrl = `${site.url}/papers/context-folding`;
 
 export const metadata: Metadata = {
@@ -117,14 +118,13 @@ export default function ContextFoldingPaperPage() {
           <h1 className={`paper-title ${displayFont.className}`}>Context Folding</h1>
           <p className="paper-subtitle">{contextFoldingParetoData.title}</p>
           <p className="paper-lead">
-            Sealed blind_test results across three model scales (Qwen2.5-7B GQA 7:1,
-            Qwen2.5-3B GQA 8:1, and SmolLM2-1.7B Full MHA) from L=4096 (N=24) to L=8192
-            (N=16) and L=16384 (N=12); full paper draft forthcoming. Under query-blind
-            doc_then_query evaluation with strict_byte_match=True, Context Folding strictly
-            Pareto-dominates every O(1) compressed baseline at 4K while scaling distributed
-            aggregation from 38.5% (1.7B) to 66.4% (3B) to 77.2% (7B, +40.3pp over Atomic
-            Spans Only, p_holm=0.0006), ranks #1 among O(1) methods on 4-task macro at 8K,
-            and holds 50.0% S-NIAH at 7B 16K (vs H2O 0.0%) while staying O(1) flat to 1M tokens.
+            Sealed blind_test results under strict measured bytes and zero-leakage doc_then_query
+            evaluation across L=4096 (N=24), L=8192 (N=16), and L=16384 (N=12); Paper v02 draft
+            forthcoming. Context Folding 2.0 packs 4-bit Hadamard KV mass storage, document-only
+            quenched Fenton-Wilkinson + 4-band Bessel readout, and pinned atoms-win replay with
+            zero learned parameters, lifting sealed 4K macro to 78.0% (7.19x, 2.0x v1, 3.7x
+            KVMerger; p&lt;=0.037 across 5/5 tasks) and 16K macro to 64.9% (8.19x, 2.3x v1, 3.5x
+            KVMerger) while transferring zero-shot to full MHA SmolLM2-1.7B (100% S-NIAH, 5.90 PPL).
           </p>
           <dl className="paper-protocol" aria-label="Evaluation protocol">
             <div>
@@ -196,6 +196,8 @@ export default function ContextFoldingPaperPage() {
         </header>
 
         <Pareto3DClient data={contextFoldingParetoData} />
+
+        <MechanismDiagram headingClassName={displayFont.className} />
 
         <ConceptGuide headingClassName={displayFont.className} />
 
