@@ -303,17 +303,23 @@
 }
 
 .studio-btn-slot {
-  display: inline-grid;
-  place-items: center;
+  position: relative;
+  display: inline-block;
+  white-space: pre;
 }
 
 .studio-btn-measure {
-  grid-area: 1 / 1;
+  display: inline-block;
   visibility: hidden;
+  white-space: pre;
 }
 
 .studio-btn-glyph {
-  grid-area: 1 / 1;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  white-space: pre;
 }
 
 .studio-btn-slot[data-state='head'] .studio-btn-glyph {
@@ -474,15 +480,23 @@
 .studio-btn-fill {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
   background: var(--homepage-ink);
+  color: var(--homepage-background);
   clip-path: inset(0 100% 0 0);
   pointer-events: none;
 }
 
-.studio-btn-curtain:focus-visible {
+.studio-btn-fill .studio-btn-slot[data-state='head'] .studio-btn-glyph {
   color: var(--homepage-background);
+}
+
+.studio-btn-curtain:focus-visible {
   border-color: var(--homepage-ink);
+  outline-color: var(--homepage-ink);
 }
 
 .studio-btn-curtain:focus-visible .studio-btn-fill {
@@ -491,7 +505,6 @@
 
 .studio-btn-curtain[data-pressed='true'],
 .studio-btn-curtain:active {
-  color: var(--homepage-background);
   border-color: var(--homepage-accent);
   transform: translateY(1px) scale(.975);
 }
@@ -500,12 +513,6 @@
 .studio-btn-curtain:active .studio-btn-fill {
   clip-path: inset(0 0 0 0);
   background: var(--homepage-accent);
-}
-
-.studio-btn-curtain:focus-visible .studio-btn-slot[data-state='head'] .studio-btn-glyph,
-.studio-btn-curtain[data-pressed='true'] .studio-btn-slot[data-state='head'] .studio-btn-glyph,
-.studio-btn-curtain:active .studio-btn-slot[data-state='head'] .studio-btn-glyph {
-  color: var(--homepage-background);
 }
 
 .studio-btn:focus-visible .studio-btn-arrow .px-head {
@@ -575,14 +582,10 @@
     color: var(--homepage-accent);
   }
   .studio-btn-curtain:hover {
-    color: var(--homepage-background);
     border-color: var(--homepage-ink);
   }
   .studio-btn-curtain:hover .studio-btn-fill {
     clip-path: inset(0 0 0 0);
-  }
-  .studio-btn-curtain:hover .studio-btn-slot[data-state='head'] .studio-btn-glyph {
-    color: var(--homepage-background);
   }
   .studio-btn-decode[data-pressed='true']:hover,
   .studio-btn-decode:active:hover {

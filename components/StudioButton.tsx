@@ -84,6 +84,11 @@ export default function StudioButton({
     const started = performance.now();
 
     const step = (now: number) => {
+      if (!allowsMotion()) {
+        rafRef.current = 0;
+        setCells(null);
+        return;
+      }
       const elapsed = now - started;
       if (elapsed >= total) {
         rafRef.current = 0;
@@ -158,35 +163,43 @@ export default function StudioButton({
     onPointerLeave: handlePointerLeave,
     onPointerDown: handlePointerDown,
     onPointerUp: handlePointerUp,
-    onPointerCancel: handlePointerUp,
+    onPointerCancel: handlePointerLeave,
     onFocus: handleFocus,
     onClick: handleClick,
   };
 
+  const inner = (
+    <span className="studio-btn-inner">
+      {direction === 'back' && <PixelArrow direction="back" />}
+      {variant === 'stamp' && index && (
+        <span className="studio-btn-index" aria-hidden="true">{index}</span>
+      )}
+      <span className="studio-btn-label">
+        <span className="studio-btn-text">{label}</span>
+        {cells && (
+          <span className="studio-btn-overlay" aria-hidden="true">
+            {cells.map((cell, i) => (
+              <span key={i} className="studio-btn-slot" data-state={cell.state}>
+                <span className="studio-btn-measure">{cell.target}</span>
+                <span className="studio-btn-glyph">{cell.char}</span>
+              </span>
+            ))}
+          </span>
+        )}
+      </span>
+      {direction === 'forward' && <PixelArrow direction="forward" />}
+    </span>
+  );
+
   const content = (
     <>
-      {variant === 'curtain' && <span className="studio-btn-fill" aria-hidden="true" />}
       {variant === 'stamp' && <span className="studio-btn-corners" aria-hidden="true" />}
-      <span className="studio-btn-inner">
-        {direction === 'back' && <PixelArrow direction="back" />}
-        {variant === 'stamp' && index && (
-          <span className="studio-btn-index" aria-hidden="true">{index}</span>
-        )}
-        <span className="studio-btn-label">
-          <span className="studio-btn-text">{label}</span>
-          {cells && (
-            <span className="studio-btn-overlay" aria-hidden="true">
-              {cells.map((cell, i) => (
-                <span key={i} className="studio-btn-slot" data-state={cell.state}>
-                  <span className="studio-btn-measure">{cell.target}</span>
-                  <span className="studio-btn-glyph">{cell.char}</span>
-                </span>
-              ))}
-            </span>
-          )}
+      {inner}
+      {variant === 'curtain' && (
+        <span className="studio-btn-fill" aria-hidden="true">
+          {inner}
         </span>
-        {direction === 'forward' && <PixelArrow direction="forward" />}
-      </span>
+      )}
       {variant === 'decode' && (
         <span className="studio-btn-rule" aria-hidden="true">
           <span className="studio-btn-rule-ink" />
