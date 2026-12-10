@@ -976,8 +976,8 @@ button.homepage-email-button {
 
 /* Phones get the letterhead as one screen, like an app. Type and spacing
    follow the screen's height as well as its width, so nothing scrolls and
-   nothing is cut off. Models and Papers sit side-by-side with the 3D die
-   anchored cleanly at right, and Email below. */
+   nothing is cut off. Portrait phones stack Models, Papers, and Email in one
+   flush-left column with the 3D die anchored bottom-right on the Email row. */
 @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
   .letterhead {
     padding: clamp(12px, 3.5dvh, 24px) 24px;
@@ -1032,7 +1032,7 @@ button.homepage-email-button {
     grid-template-areas:
       'actions die'
       'error error';
-    align-items: start;
+    align-items: end;
     column-gap: 12px;
     row-gap: 0;
   }
@@ -1040,18 +1040,18 @@ button.homepage-email-button {
     grid-area: actions;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: 2px;
   }
   .letterhead-nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 24px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
   .mood-controls {
     grid-area: die;
     justify-self: end;
-    align-self: start;
+    align-self: end;
+    margin-bottom: 20px;
   }
   .mood-error {
     grid-area: error;

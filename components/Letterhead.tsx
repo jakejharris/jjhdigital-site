@@ -470,7 +470,6 @@ export default function Letterhead({
               aria-describedby="shuffle-hint"
               aria-keyshortcuts="Space Shift+Space"
               aria-busy={loadState === 'loading'}
-              title="Roll for another edition · Shift + Space goes back"
             >
               <span className="mood-die-glyph">
                 <Die pips={secret ? 7 : face + 1} rollSignal={rollCount} />

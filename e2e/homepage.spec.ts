@@ -864,7 +864,7 @@ test.describe('Models and Papers studio buttons', () => {
   });
 
   for (const [width, height] of [[402, 874], [390, 844], [320, 460]]) {
-    test(`put Models and Papers side-by-side with the 3D die right and Email below at ${width}×${height}`, async ({ page, context }) => {
+    test(`stacks Models, Papers, and Email in one column with the 3D die aligned bottom-right on Email at ${width}×${height}`, async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -877,23 +877,25 @@ test.describe('Models and Papers studio buttons', () => {
       const email = page.getByRole('button', { name: /Copy jake/ });
       const emailBox = (await email.boundingBox())!;
 
-      // Models, Papers, and the 3D die share row 1 horizontally.
+      // Models, Papers, and Email stack flush-left in one vertical column (M2).
       expect(emailBox.width).toBeGreaterThanOrEqual(44);
       expect(emailBox.height).toBeGreaterThanOrEqual(44);
-      expect(Math.abs(modelsBox.y - papersBox.y)).toBeLessThanOrEqual(2);
-      expect(Math.abs(modelsBox.y - dieBox.y)).toBeLessThanOrEqual(2);
-      expect(modelsBox.x + modelsBox.width).toBeLessThan(papersBox.x);
-      expect(papersBox.x + papersBox.width).toBeLessThan(dieBox.x);
-      // Email sits cleanly flush-left on row 2.
-      expect(Math.abs(emailBox.x - modelsBox.x)).toBeLessThanOrEqual(2);
-      expect(emailBox.y).toBeGreaterThanOrEqual(modelsBox.y + modelsBox.height);
+      expect(Math.abs(modelsBox.x - papersBox.x)).toBeLessThanOrEqual(2);
+      expect(Math.abs(papersBox.x - emailBox.x)).toBeLessThanOrEqual(2);
+      expect(papersBox.y).toBeGreaterThanOrEqual(modelsBox.y + modelsBox.height);
+      expect(emailBox.y).toBeGreaterThanOrEqual(papersBox.y + papersBox.height);
+      // 3D die sits bottom-right aligned with the Email row.
+      expect(Math.abs(emailBox.y - dieBox.y)).toBeLessThanOrEqual(2);
+      expect(emailBox.x + emailBox.width).toBeLessThan(dieBox.x);
       await expectOneScreen(page);
 
-      // Clicking Email reveals the full address and copies cleanly without overflowing one screen.
+      // Clicking Email reveals the full address and copies cleanly without colliding with the die or overflowing one screen.
       await email.click();
       await expect(email).toHaveAttribute('data-expanded', 'true');
       await expect(email).toHaveAttribute('data-copied', 'true');
       await expect(page.getByRole('status', { name: 'Contact' })).toHaveText('Copied to clipboard');
+      const expandedEmailBox = (await email.boundingBox())!;
+      expect(expandedEmailBox.x + expandedEmailBox.width).toBeLessThan(dieBox.x);
       await expectOneScreen(page);
     });
   }
@@ -949,7 +951,7 @@ test.describe('Models and Papers studio buttons', () => {
     await warmFonts(page);
     await settled(page);
 
-    await expect(die(page)).toHaveAttribute('title', 'Roll for another edition · Shift + Space goes back');
+    await expect(die(page)).not.toHaveAttribute('title');
     await expect(page.locator('.die')).toHaveCSS('width', '36px');
     await expect(page.locator('.die')).toHaveCSS('height', '36px');
     await expect(page.locator('.die .die-face')).toHaveCount(6);
@@ -1062,7 +1064,7 @@ test.describe('Models and Papers studio buttons', () => {
     for (const code of ['V1', 'V2', 'V3', 'V4']) {
       await expect(page.locator('.lab-variation-code', { hasText: code })).toBeVisible();
     }
-    await expect(page.locator('.lab-variation-badge', { hasText: 'Selected · Live on /' })).toBeVisible();
+    await expect(page.locator('.lab-variation-badge', { hasText: 'Selected · Live on /' })).toHaveCount(2);
 
     // Section 4 mobile single-column & die placement variations M1..M5 render cleanly.
     await expect(page.getByRole('heading', { name: /4\. Mobile Single-Column/ })).toBeVisible();

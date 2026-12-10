@@ -134,7 +134,7 @@ const MOBILE_COLUMN_VARIATIONS: readonly MobileColumnSpec[] = [
     code: 'M2',
     title: 'Single Column, Die Bottom-Right',
     summary: 'Models, Papers, and Email stacked flush-left, with the 3D die anchored bottom-right on the Email row.',
-    badge: 'Aligned with Email',
+    badge: 'Selected · Live on /',
   },
   {
     id: 'm3',
@@ -153,9 +153,9 @@ const MOBILE_COLUMN_VARIATIONS: readonly MobileColumnSpec[] = [
   {
     id: 'm5',
     code: 'M5',
-    title: 'Side-by-Side Models/Papers + Die Right (Current /)',
-    summary: 'Direct side-by-side comparison with the live homepage phone layout: Models and Papers inline with the 3D die right, Email below.',
-    badge: 'Current /',
+    title: 'Side-by-Side Models/Papers + Die Right',
+    summary: 'Comparison with the earlier side-by-side phone bar: Models and Papers inline with the 3D die right, Email below.',
+    badge: 'Side-by-side',
   },
 ];
 
