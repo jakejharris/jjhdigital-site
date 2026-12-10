@@ -1,0 +1,426 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  groupLabel,
+  percentOfFullKv,
+  shortPointName,
+  type ParetoData,
+  type ParetoPoint,
+} from '@/lib/papers/context-folding-data';
+import { homepagePalettes } from '@/lib/homepage-design/choices';
+import DecodeText from './DecodeText';
+import {
+  mountPareto3DEngine,
+  type CameraPreset,
+  type Pareto3DEngineHandle,
+} from './pareto3d-engine';
+
+const PRESETS: readonly { id: CameraPreset; label: string; short: string }[] = [
+  { id: 'hero', label: 'Hero 3D', short: 'Hero 3D' },
+  { id: 'top', label: 'Top-Down', short: 'Top-Down' },
+  { id: 'side', label: 'Side', short: 'Side' },
+  { id: 'front', label: 'Front', short: 'Front' },
+];
+
+// Curated subset of the site's palettes for inspecting the drafting plate on light and dark papers.
+const PAPER_PREVIEWS = [
+  { index: 0, name: homepagePalettes[0].name }, // Ivory
+  { index: 1, name: homepagePalettes[1].name }, // Blueprint
+  { index: 4, name: homepagePalettes[4].name }, // Carbon
+  { index: 3, name: homepagePalettes[3].name }, // Moss
+] as const;
+
+type Pareto3DFigureProps = {
+  data: ParetoData;
+};
+
+export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
+  const datasetKeys = useMemo(() => Object.keys(data.datasets), [data.datasets]);
+  const [datasetKey, setDatasetKey] = useState(datasetKeys[0]);
+  const activeDataset = data.datasets[datasetKey] ?? data.datasets[datasetKeys[0]];
+  const defaultPoint = useMemo(
+    () => activeDataset.points.find((p) => p.hero) ?? activeDataset.points[0] ?? null,
+    [activeDataset],
+  );
+
+  const [preset, setPreset] = useState<CameraPreset>('hero');
+  const [showVolume, setShowVolume] = useState(true);
+  const [autoOrbit, setAutoOrbit] = useState(false);
+  const [selectedPoint, setSelectedPoint] = useState<ParetoPoint | null>(defaultPoint);
+  const [hoveredPoint, setHoveredPoint] = useState<ParetoPoint | null>(null);
+  const [webglError, setWebglError] = useState(false);
+  const [activePalette, setActivePalette] = useState<number>(0);
+
+  // Deterministic decode sweep counters per control / metric readout
+  const [presetTick, setPresetTick] = useState(0);
+  const [volumeTick, setVolumeTick] = useState(0);
+  const [orbitTick, setOrbitTick] = useState(0);
+  const [datasetTick, setDatasetTick] = useState(0);
+  const [metricTick, setMetricTick] = useState(0);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<Pareto3DEngineHandle | null>(null);
+
+  const displayedPoint = hoveredPoint ?? selectedPoint ?? defaultPoint;
+
+  // Read any palette already active on <html> (for example, if navigated from /#147)
+  useEffect(() => {
+    const raw = document.documentElement.getAttribute('data-palette');
+    const parsed = raw !== null ? Number(raw) : 0;
+    if (Number.isInteger(parsed) && parsed >= 0) {
+      setActivePalette(parsed);
+    }
+  }, []);
+
+  useEffect(() => {
+    const container = stageRef.current;
+    if (!container) return;
+
+    try {
+      const handle = mountPareto3DEngine(container, data, {
+        dataset: datasetKeys[0],
+        initialPreset: 'hero',
+        showDominatedVolume: true,
+        autoOrbit: false,
+        initialSelectedId: defaultPoint?.id ?? null,
+        onSelect: (pt) => {
+          setSelectedPoint(pt);
+          setMetricTick((t) => t + 1);
+        },
+        onHover: (pt) => {
+          setHoveredPoint(pt);
+          setMetricTick((t) => t + 1);
+        },
+      });
+      engineRef.current = handle;
+      setWebglError(false);
+
+      return () => {
+        handle.dispose();
+        engineRef.current = null;
+      };
+    } catch {
+      setWebglError(true);
+      return undefined;
+    }
+  }, [data, datasetKeys, defaultPoint]);
+
+  const handlePreset = useCallback((next: CameraPreset) => {
+    setPreset(next);
+    setPresetTick((t) => t + 1);
+    engineRef.current?.setCameraPreset(next, true);
+  }, []);
+
+  const handleToggleVolume = useCallback(() => {
+    setShowVolume((prev) => {
+      const next = !prev;
+      engineRef.current?.setDominatedVolumeVisible(next);
+      return next;
+    });
+    setVolumeTick((t) => t + 1);
+  }, []);
+
+  const handleToggleOrbit = useCallback(() => {
+    setAutoOrbit((prev) => {
+      const next = !prev;
+      engineRef.current?.setAutoOrbit(next);
+      return next;
+    });
+    setOrbitTick((t) => t + 1);
+  }, []);
+
+  const handleReset = useCallback(() => {
+    setPreset('hero');
+    setShowVolume(true);
+    setAutoOrbit(false);
+    setHoveredPoint(null);
+    setSelectedPoint(defaultPoint);
+    setPresetTick((t) => t + 1);
+    setMetricTick((t) => t + 1);
+    engineRef.current?.resetView();
+  }, [defaultPoint]);
+
+  const handleDatasetSwitch = useCallback(
+    (nextKey: string) => {
+      if (nextKey === datasetKey || !data.datasets[nextKey]) return;
+      setDatasetKey(nextKey);
+      setDatasetTick((t) => t + 1);
+      const nextDs = data.datasets[nextKey];
+      const nextDefault = nextDs.points.find((p) => p.hero) ?? nextDs.points[0] ?? null;
+      setHoveredPoint(null);
+      setSelectedPoint(nextDefault);
+      setMetricTick((t) => t + 1);
+      engineRef.current?.setDataset(nextKey);
+    },
+    [data.datasets, datasetKey],
+  );
+
+  const handleSelectMethod = useCallback(
+    (pointId: string) => {
+      const pt = activeDataset.points.find((p) => p.id === pointId) ?? null;
+      setHoveredPoint(null);
+      setSelectedPoint(pt);
+      setMetricTick((t) => t + 1);
+      engineRef.current?.selectPoint(pointId);
+    },
+    [activeDataset.points],
+  );
+
+  const handlePaperSwitch = useCallback((paletteIndex: number) => {
+    setActivePalette(paletteIndex);
+    document.documentElement.setAttribute('data-palette', String(paletteIndex));
+    engineRef.current?.syncTheme();
+  }, []);
+
+  const pctFull =
+    displayedPoint && activeDataset.fullKvMib
+      ? percentOfFullKv(displayedPoint.memMib, activeDataset.fullKvMib)
+      : '';
+
+  return (
+    <section className="specimen-figure" aria-label="Interactive 3D Pareto Frontier">
+      {/* Top Specimen Bar: Dataset selector (auto-tabs when > 1 dataset) + Paper palette switcher */}
+      <div className="specimen-bar">
+        <div className="specimen-datasets" role={datasetKeys.length > 1 ? 'tablist' : undefined} aria-label="Evaluation datasets">
+          {datasetKeys.length === 1 ? (
+            <span className="specimen-dataset-badge">
+              <span className="voxel-dot" aria-hidden="true" />
+              <span>{activeDataset.label}</span>
+            </span>
+          ) : (
+            datasetKeys.map((key) => {
+              const ds = data.datasets[key];
+              const isActive = key === datasetKey;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
+                  onClick={() => handleDatasetSwitch(key)}
+                >
+                  <DecodeText
+                    text={ds.label}
+                    mode="control"
+                    trigger={isActive ? datasetTick : 0}
+                  />
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        <div className="specimen-papers" role="group" aria-label="Drafting paper palette">
+          <span className="specimen-bar-label">Paper</span>
+          {PAPER_PREVIEWS.map((paper) => {
+            const isActive = activePalette === paper.index;
+            return (
+              <button
+                key={paper.index}
+                type="button"
+                className={isActive ? 'specimen-paper-btn is-active' : 'specimen-paper-btn'}
+                aria-pressed={isActive}
+                onClick={() => handlePaperSwitch(paper.index)}
+              >
+                {paper.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3D Drafting Viewport */}
+      <div className="p3d-frame" data-testid="pareto3d-frame">
+        {webglError ? (
+          <div className="p3d-fallback" role="status">
+            <p>
+              WebGL is unavailable in this browser context. All ten sealed blind_test
+              measurements are listed in the results table below.
+            </p>
+          </div>
+        ) : (
+          <div ref={stageRef} className="p3d-stage-host" />
+        )}
+      </div>
+
+      {/* Controls Bar (all >= 44px touch targets, 1px hairline, tactile press-down) */}
+      <div className="specimen-controls" role="toolbar" aria-label="3D figure controls">
+        <div className="specimen-control-group" role="group" aria-label="Camera presets">
+          {PRESETS.map((item) => {
+            const isActive = preset === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-preset={item.id}
+                aria-pressed={isActive}
+                className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
+                onClick={() => handlePreset(item.id)}
+              >
+                <DecodeText
+                  text={item.label}
+                  mode="control"
+                  trigger={isActive ? presetTick : 0}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="specimen-control-group" role="group" aria-label="Figure options">
+          <button
+            type="button"
+            data-testid="toggle-dominated-volume"
+            aria-pressed={showVolume}
+            className={showVolume ? 'specimen-btn is-active' : 'specimen-btn'}
+            onClick={handleToggleVolume}
+          >
+            <span className="voxel-dot" aria-hidden="true" />
+            <DecodeText
+              text={showVolume ? 'Dominated Volume: On' : 'Dominated Volume: Off'}
+              mode="control"
+              trigger={volumeTick}
+            />
+          </button>
+
+          <button
+            type="button"
+            data-testid="toggle-auto-orbit"
+            aria-pressed={autoOrbit}
+            className={autoOrbit ? 'specimen-btn is-active' : 'specimen-btn'}
+            onClick={handleToggleOrbit}
+          >
+            <DecodeText
+              text={autoOrbit ? 'Orbit: On' : 'Orbit: Off'}
+              mode="control"
+              trigger={orbitTick}
+            />
+          </button>
+
+          <button
+            type="button"
+            data-testid="reset-view"
+            className="specimen-btn"
+            onClick={handleReset}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Pinned Metric Inspector Strip */}
+      {displayedPoint && (
+        <div
+          className="specimen-inspector"
+          data-testid="pareto3d-inspector"
+          aria-live="polite"
+        >
+          <div className="specimen-inspector-head">
+            <div className="specimen-inspector-identity">
+              <span className="specimen-inspector-title">
+                <span
+                  className={displayedPoint.hero ? 'voxel-dot is-hero' : 'voxel-dot'}
+                  aria-hidden="true"
+                />
+                <strong>{displayedPoint.name}</strong>
+              </span>
+              <span className="specimen-inspector-group">
+                {groupLabel(displayedPoint.group)}
+                {pctFull ? ` · ${pctFull} of Full KV RAM` : ''}
+              </span>
+            </div>
+
+            <label className="specimen-method-picker">
+              <span className="specimen-picker-label">Inspect method</span>
+              <select
+                aria-label="Inspect method"
+                value={displayedPoint.id}
+                onChange={(e) => handleSelectMethod(e.target.value)}
+                className="specimen-select"
+              >
+                {activeDataset.points.map((pt) => (
+                  <option key={pt.id} value={pt.id}>
+                    {shortPointName(pt)} ({pt.comp.toFixed(2)}x)
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <dl className="specimen-metrics">
+            <div className="specimen-metric">
+              <dt>Compression</dt>
+              <dd data-testid="metric-comp">
+                <DecodeText
+                  text={`${displayedPoint.comp.toFixed(2)}x`}
+                  mode="metric"
+                  trigger={`${displayedPoint.id}-${metricTick}`}
+                />
+              </dd>
+            </div>
+            <div className="specimen-metric">
+              <dt>Exact Retrieval</dt>
+              <dd data-testid="metric-retr">
+                <DecodeText
+                  text={`${displayedPoint.retr.toFixed(1)}%`}
+                  mode="metric"
+                  trigger={`${displayedPoint.id}-${metricTick}`}
+                />
+              </dd>
+            </div>
+            <div className="specimen-metric">
+              <dt>Aggregation</dt>
+              <dd data-testid="metric-agg">
+                <DecodeText
+                  text={`${displayedPoint.agg.toFixed(1)}%`}
+                  mode="metric"
+                  trigger={`${displayedPoint.id}-${metricTick}`}
+                />
+              </dd>
+            </div>
+            <div className="specimen-metric">
+              <dt>Live KV RAM</dt>
+              <dd data-testid="metric-mem">
+                <DecodeText
+                  text={`${displayedPoint.memMib.toFixed(1)} MiB`}
+                  mode="metric"
+                  trigger={`${displayedPoint.id}-${metricTick}`}
+                />
+              </dd>
+            </div>
+            <div className="specimen-metric">
+              <dt>4-Task Macro</dt>
+              <dd data-testid="metric-macro">
+                <DecodeText
+                  text={`${displayedPoint.macro.toFixed(1)}%`}
+                  mode="metric"
+                  trigger={`${displayedPoint.id}-${metricTick}`}
+                />
+              </dd>
+            </div>
+            <div className="specimen-metric">
+              <dt>Long PPL</dt>
+              <dd data-testid="metric-ppl">
+                <DecodeText
+                  text={`PPL ${displayedPoint.ppl.toFixed(2)}`}
+                  mode="metric"
+                  trigger={`${displayedPoint.id}-${metricTick}`}
+                />
+              </dd>
+            </div>
+          </dl>
+
+          <p className="specimen-inspector-note">{displayedPoint.note}</p>
+        </div>
+      )}
+
+      <p className="specimen-caption">
+        Drag to orbit. Scroll to zoom. Click any voxel pillar or choose a method to inspect its
+        sealed blind_test metrics. The shaded vellum box marks the 3D O(1) subspace strictly
+        dominated by Context Folding (7.80x compression, 41.7% exact retrieval, 38.5% aggregation).
+      </p>
+    </section>
+  );
+}

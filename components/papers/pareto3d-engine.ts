@@ -1,0 +1,1847 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  computeParetoFrontier,
+  shortPointName,
+  type ParetoData,
+  type ParetoPoint,
+} from '@/lib/papers/context-folding-data';
+
+export type CameraPreset = 'hero' | 'top' | 'side' | 'front';
+
+export type Pareto3DEngineOptions = {
+  dataset?: string;
+  initialPreset?: CameraPreset;
+  showDominatedVolume?: boolean;
+  autoOrbit?: boolean;
+  initialSelectedId?: string | null;
+  onSelect?: (point: ParetoPoint | null, datasetKey: string) => void;
+  onHover?: (point: ParetoPoint | null, datasetKey: string) => void;
+  onStateChange?: (state: Pareto3DEngineState) => void;
+};
+
+export type Pareto3DEngineState = {
+  dataset: string;
+  preset: CameraPreset;
+  showDominatedVolume: boolean;
+  autoOrbit: boolean;
+  selectedPointId: string | null;
+  hoveredPointId: string | null;
+};
+
+export type Pareto3DEngineHandle = {
+  setCameraPreset: (preset: CameraPreset, animate?: boolean) => void;
+  setDataset: (datasetKey: string) => void;
+  setDominatedVolumeVisible: (visible: boolean) => void;
+  setAutoOrbit: (enabled: boolean) => void;
+  selectPoint: (pointId: string | null) => void;
+  resetView: () => void;
+  syncTheme: () => void;
+  getState: () => Pareto3DEngineState;
+  dispose: () => void;
+};
+
+const STAGE_W = 10.0;
+const STAGE_D = 10.0;
+const STAGE_H = 8.2;
+
+type ThemeTokens = {
+  background: THREE.Color;
+  ink: THREE.Color;
+  body: THREE.Color;
+  accent: THREE.Color;
+  isDark: boolean;
+  backgroundHex: string;
+  inkHex: string;
+  bodyHex: string;
+  accentHex: string;
+};
+
+// Architectural drafting-ink swatches calibrated for high contrast on light
+// drafting papers (Ivory, Moss, Sand) and dark papers (Blueprint, Carbon).
+const LIGHT_METHOD_COLORS: Record<string, string> = {
+  quest_query_aware: '#2b4c7e',
+  sparse_only: '#1e6262',
+  hybrid_delta: '#8e4b19',
+  h2o_age_norm: '#6a5620',
+  fixed_grid_ablation: '#5a5f64',
+  token_topk_surprise: '#365874',
+  streaming_rerotated: '#415c46',
+  snapkv_maxpool5: '#7c3f2e',
+};
+
+const DARK_METHOD_COLORS: Record<string, string> = {
+  quest_query_aware: '#9ec2ff',
+  sparse_only: '#7ed9cb',
+  hybrid_delta: '#f3aa84',
+  h2o_age_norm: '#e8cd7e',
+  fixed_grid_ablation: '#b5bec9',
+  token_topk_surprise: '#8ec7ea',
+  streaming_rerotated: '#a4d1aa',
+  snapkv_maxpool5: '#eb9d8a',
+};
+
+const FALLBACK_LIGHT_GROUP: Record<string, string> = {
+  ol: '#2b4c7e',
+  ablation: '#2e5d63',
+  baseline: '#7d5022',
+};
+
+const FALLBACK_DARK_GROUP: Record<string, string> = {
+  ol: '#9ec2ff',
+  ablation: '#8ad4d0',
+  baseline: '#e8b67f',
+};
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function colorLuminance(c: THREE.Color): number {
+  // THREE.Color stores linear sRGB channels, so standard luminance weights apply directly.
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+
+function readThemeTokens(): ThemeTokens {
+  const styles =
+    typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const backgroundHex = styles?.getPropertyValue('--homepage-background').trim() || '#f6f4ee';
+  const inkHex = styles?.getPropertyValue('--homepage-ink').trim() || '#292722';
+  const bodyHex = styles?.getPropertyValue('--homepage-body').trim() || '#625e55';
+  const accentHex = styles?.getPropertyValue('--homepage-accent').trim() || '#963e2c';
+
+  const background = new THREE.Color(backgroundHex);
+  const ink = new THREE.Color(inkHex);
+  const body = new THREE.Color(bodyHex);
+  const accent = new THREE.Color(accentHex);
+  const isDark = colorLuminance(background) < 0.28;
+
+  return {
+    background,
+    ink,
+    body,
+    accent,
+    isDark,
+    backgroundHex,
+    inkHex,
+    bodyHex,
+    accentHex,
+  };
+}
+
+export function resolvePointColor(point: ParetoPoint, theme: ThemeTokens): string {
+  if (point.hero || point.group === 'ours') return theme.accentHex;
+  if (point.group === 'oracle') return theme.inkHex;
+  if (theme.isDark) {
+    return DARK_METHOD_COLORS[point.id] ?? FALLBACK_DARK_GROUP[point.group] ?? theme.bodyHex;
+  }
+  return LIGHT_METHOD_COLORS[point.id] ?? FALLBACK_LIGHT_GROUP[point.group] ?? theme.bodyHex;
+}
+
+function generateTicks(min: number, max: number, step: number): number[] {
+  const ticks: number[] = [];
+  const start = Math.ceil(min / step) * step;
+  for (let v = start; v <= max + 1e-6; v += step) {
+    const rounded = Math.round(v * 100) / 100;
+    if (rounded >= min - 1e-6 && rounded <= max + 1e-6) {
+      ticks.push(rounded);
+    }
+  }
+  return ticks;
+}
+
+function computeCameraPreset(preset: CameraPreset, aspect: number) {
+  // Keep the full 3D drafting cube framed with clean margins across wide desktop
+  // and narrow phone canvases (320px-402px).
+  let distScale = 1.0;
+  if (aspect < 0.85) {
+    distScale = clamp(1.26 / Math.pow(aspect, 0.52), 1.32, 1.9);
+  } else if (aspect < 1.15) {
+    distScale = clamp(1.12 / Math.pow(aspect, 0.42), 1.06, 1.32);
+  } else if (aspect < 1.45) {
+    distScale = clamp(1.2 / aspect, 0.96, 1.12);
+  } else {
+    distScale = 0.96;
+  }
+
+  switch (preset) {
+    case 'top':
+      return {
+        pos: new THREE.Vector3(0.0, 29.8 * distScale, 1.6 * distScale),
+        target: new THREE.Vector3(0.0, 0.2, 0.15),
+      };
+    case 'side':
+      return {
+        pos: new THREE.Vector3(0.0, 4.1, 29.0 * distScale),
+        target: new THREE.Vector3(0.0, 3.65, 0.0),
+      };
+    case 'front':
+      return {
+        pos: new THREE.Vector3(29.0 * distScale, 4.1, 0.0),
+        target: new THREE.Vector3(0.0, 3.65, 0.0),
+      };
+    case 'hero':
+    default:
+      return {
+        pos: new THREE.Vector3(18.0 * distScale, 13.6 * distScale, 19.4 * distScale),
+        target: new THREE.Vector3(0.05, aspect < 1.05 ? 2.85 : 3.05, -0.05),
+      };
+  }
+}
+
+type AxisMarker = {
+  el: HTMLDivElement;
+  pos: THREE.Vector3;
+  axis: 'x' | 'y' | 'z';
+  fullText: string;
+  shortText: string;
+  isTitle: boolean;
+  isVertical: boolean;
+};
+
+type PointEntry = {
+  idx: number;
+  point: ParetoPoint;
+  group: THREE.Group;
+  columnGroup: THREE.Group;
+  capGroup: THREE.Group;
+  footPad: THREE.Mesh;
+  hitMesh: THREE.Mesh;
+  labelEl: HTMLButtonElement;
+  leaderLine: SVGLineElement;
+  wx: number;
+  wz: number;
+  targetHeight: number;
+  colWidth: number;
+  capSize: number;
+  isHero: boolean;
+  isOracle: boolean;
+  hoverMix: number;
+  pillarMaterials: THREE.MeshStandardMaterial[];
+  edgeMaterials: THREE.LineBasicMaterial[];
+  swatchEl: HTMLSpanElement;
+};
+
+type FrontierDash = {
+  mesh: THREE.Mesh;
+  edge: THREE.LineSegments;
+  mat: THREE.MeshStandardMaterial;
+  edgeMat: THREE.LineBasicMaterial;
+  frac: number;
+};
+
+function createLineSegments(
+  positions: number[],
+  color: THREE.ColorRepresentation,
+  opacity: number,
+): THREE.LineSegments {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+  return new THREE.LineSegments(geo, mat);
+}
+
+export function mountPareto3DEngine(
+  container: HTMLElement,
+  data: ParetoData,
+  options: Pareto3DEngineOptions = {},
+): Pareto3DEngineHandle {
+  const datasetKeys = Object.keys(data.datasets);
+  if (datasetKeys.length === 0) {
+    throw new Error('mountPareto3DEngine: data.datasets must contain at least one dataset.');
+  }
+
+  const initialDataset =
+    options.dataset && data.datasets[options.dataset] ? options.dataset : datasetKeys[0];
+  const initialPreset: CameraPreset = options.initialPreset ?? 'hero';
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+  let theme = readThemeTokens();
+
+  // --- DOM shell inside the stage container ---
+  const root = document.createElement('div');
+  root.className = 'p3d-stage';
+  root.setAttribute('role', 'img');
+  root.setAttribute(
+    'aria-label',
+    'Interactive 3D voxel Pareto frontier comparing KV compression ratio, exact retrieval, and distributed aggregation.',
+  );
+
+  const canvasWrap = document.createElement('div');
+  canvasWrap.className = 'p3d-canvas-wrap';
+  root.appendChild(canvasWrap);
+
+  const overlay = document.createElement('div');
+  overlay.className = 'p3d-overlay';
+  const leaderSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  leaderSvg.setAttribute('class', 'p3d-leaders');
+  leaderSvg.setAttribute('aria-hidden', 'true');
+  overlay.appendChild(leaderSvg);
+  root.appendChild(overlay);
+
+  container.appendChild(root);
+
+  // --- Three.js renderer (matte drafting aesthetic, transparent paper pass-through) ---
+  const initWidth = Math.max(container.clientWidth || root.clientWidth || 640, 260);
+  const initHeight = Math.max(container.clientHeight || root.clientHeight || 420, 260);
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(initWidth, initHeight, false);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  canvasWrap.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(34, initWidth / initHeight, 0.1, 160);
+  const initCam = computeCameraPreset(initialPreset, initWidth / initHeight);
+  camera.position.copy(initCam.pos);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enablePan = false;
+  controls.minDistance = 10;
+  controls.maxDistance = 54;
+  controls.maxPolarAngle = Math.PI * 0.488;
+  controls.minPolarAngle = 0.05;
+  controls.target.copy(initCam.target);
+  controls.update();
+
+  // --- Architectural Daylight / Drafting Lighting ---
+  const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0xd8d2c5, 1.15);
+  scene.add(hemiLight);
+
+  const keyLight = new THREE.DirectionalLight(0xfff9ee, 1.35);
+  keyLight.position.set(12, 19, 11);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 2;
+  keyLight.shadow.camera.far = 48;
+  keyLight.shadow.camera.left = -9.5;
+  keyLight.shadow.camera.right = 9.5;
+  keyLight.shadow.camera.top = 10.5;
+  keyLight.shadow.camera.bottom = -8.5;
+  keyLight.shadow.bias = -0.0006;
+  keyLight.shadow.normalBias = 0.03;
+  scene.add(keyLight);
+
+  const fillLight = new THREE.DirectionalLight(0xeef2f7, 0.55);
+  fillLight.position.set(-11, 10, -9);
+  scene.add(fillLight);
+
+  // --- Coordinate Mapping ---
+  const axX = data.axes.x;
+  const axY = data.axes.y;
+  const axZ = data.axes.z;
+
+  const mapX = (x: number) => -STAGE_W / 2 + ((x - axX.min) / (axX.max - axX.min)) * STAGE_W;
+  const mapZ = (y: number) => STAGE_D / 2 - ((y - axY.min) / (axY.max - axY.min)) * STAGE_D;
+  const mapY = (z: number) => ((z - axZ.min) / (axZ.max - axZ.min)) * STAGE_H;
+
+  // --- Architectural Drafting Stage (Paper Plinth + Coordinate Planes + Ticks) ---
+  const stageGroup = new THREE.Group();
+  scene.add(stageGroup);
+
+  const floorGeo = new THREE.BoxGeometry(STAGE_W + 0.14, 0.22, STAGE_D + 0.14);
+  const floorMat = new THREE.MeshStandardMaterial({
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.position.set(0, -0.11, 0);
+  floorMesh.receiveShadow = true;
+  stageGroup.add(floorMesh);
+
+  const floorSlabEdgeMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.35 });
+  const floorSlabEdge = new THREE.LineSegments(new THREE.EdgesGeometry(floorGeo), floorSlabEdgeMat);
+  floorSlabEdge.position.copy(floorMesh.position);
+  stageGroup.add(floorSlabEdge);
+
+  // Back-Left Wall (x = axX.min)
+  const wallLeftGroup = new THREE.Group();
+  const wallLeftMat = new THREE.MeshStandardMaterial({
+    roughness: 0.96,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.FrontSide,
+  });
+  const wallLeftMesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_D, STAGE_H), wallLeftMat);
+  wallLeftMesh.position.set(-STAGE_W / 2, STAGE_H / 2, 0);
+  wallLeftMesh.rotation.y = Math.PI / 2;
+  wallLeftMesh.receiveShadow = true;
+  wallLeftGroup.add(wallLeftMesh);
+  stageGroup.add(wallLeftGroup);
+
+  // Back-Right Wall (y = axY.max)
+  const wallRightGroup = new THREE.Group();
+  const wallRightMat = new THREE.MeshStandardMaterial({
+    roughness: 0.96,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.FrontSide,
+  });
+  const wallRightMesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_W, STAGE_H), wallRightMat);
+  wallRightMesh.position.set(0, STAGE_H / 2, -STAGE_D / 2);
+  wallRightMesh.receiveShadow = true;
+  wallRightGroup.add(wallRightMesh);
+  stageGroup.add(wallRightGroup);
+
+  const xTicks = generateTicks(axX.min, axX.max, 1);
+  const yTicks = generateTicks(axY.min, axY.max, 10);
+  const zTicks = generateTicks(axZ.min, axZ.max, 10);
+
+  const yFloor = 0.008;
+  const floorGridPos: number[] = [];
+  const floorTickPos: number[] = [];
+  for (const xv of xTicks) {
+    const wx = mapX(xv);
+    floorGridPos.push(wx, yFloor, -STAGE_D / 2, wx, yFloor, STAGE_D / 2);
+    floorTickPos.push(wx, yFloor, STAGE_D / 2, wx, yFloor, STAGE_D / 2 + 0.22);
+  }
+  for (const yv of yTicks) {
+    const wz = mapZ(yv);
+    floorGridPos.push(-STAGE_W / 2, yFloor, wz, STAGE_W / 2, yFloor, wz);
+    floorTickPos.push(STAGE_W / 2, yFloor, wz, STAGE_W / 2 + 0.22, yFloor, wz);
+  }
+  const floorGridLines = createLineSegments(floorGridPos, 0x292722, 0.14);
+  const floorTickLines = createLineSegments(floorTickPos, 0x292722, 0.52);
+  const floorBorderLines = createLineSegments(
+    [
+      -STAGE_W / 2, yFloor, -STAGE_D / 2, STAGE_W / 2, yFloor, -STAGE_D / 2,
+      STAGE_W / 2, yFloor, -STAGE_D / 2, STAGE_W / 2, yFloor, STAGE_D / 2,
+      STAGE_W / 2, yFloor, STAGE_D / 2, -STAGE_W / 2, yFloor, STAGE_D / 2,
+      -STAGE_W / 2, yFloor, STAGE_D / 2, -STAGE_W / 2, yFloor, -STAGE_D / 2,
+    ],
+    0x292722,
+    0.42,
+  );
+  stageGroup.add(floorGridLines, floorTickLines, floorBorderLines);
+
+  const wxL = -STAGE_W / 2 + 0.012;
+  const wallLeftGridPos: number[] = [];
+  for (const yv of yTicks) {
+    const wz = mapZ(yv);
+    wallLeftGridPos.push(wxL, 0, wz, wxL, STAGE_H, wz);
+  }
+  for (const zv of zTicks) {
+    const wy = mapY(zv);
+    wallLeftGridPos.push(wxL, wy, -STAGE_D / 2, wxL, wy, STAGE_D / 2);
+  }
+  const wallLeftGrid = createLineSegments(wallLeftGridPos, 0x292722, 0.14);
+  const wallLeftBorder = createLineSegments(
+    [
+      wxL, 0, -STAGE_D / 2, wxL, STAGE_H, -STAGE_D / 2,
+      wxL, STAGE_H, -STAGE_D / 2, wxL, STAGE_H, STAGE_D / 2,
+      wxL, STAGE_H, STAGE_D / 2, wxL, 0, STAGE_D / 2,
+    ],
+    0x292722,
+    0.42,
+  );
+  wallLeftGroup.add(wallLeftGrid, wallLeftBorder);
+
+  const wzR = -STAGE_D / 2 + 0.012;
+  const wallRightGridPos: number[] = [];
+  const zTickPos: number[] = [];
+  for (const xv of xTicks) {
+    const wx = mapX(xv);
+    wallRightGridPos.push(wx, 0, wzR, wx, STAGE_H, wzR);
+  }
+  for (const zv of zTicks) {
+    const wy = mapY(zv);
+    wallRightGridPos.push(-STAGE_W / 2, wy, wzR, STAGE_W / 2, wy, wzR);
+    zTickPos.push(STAGE_W / 2, wy, -STAGE_D / 2, STAGE_W / 2 + 0.22, wy, -STAGE_D / 2);
+  }
+  const wallRightGrid = createLineSegments(wallRightGridPos, 0x292722, 0.14);
+  const wallRightBorder = createLineSegments(
+    [
+      -STAGE_W / 2, STAGE_H, wzR, STAGE_W / 2, STAGE_H, wzR,
+      STAGE_W / 2, STAGE_H, wzR, STAGE_W / 2, 0, wzR,
+    ],
+    0x292722,
+    0.42,
+  );
+  wallRightGroup.add(wallRightGrid, wallRightBorder);
+  const zTickLines = createLineSegments(zTickPos, 0x292722, 0.52);
+  stageGroup.add(zTickLines);
+
+  // --- Projected Axis Ticks & Titles ---
+  const axisMarkers: AxisMarker[] = [];
+
+  function addAxisMarker(
+    className: string,
+    text: string,
+    worldPos: THREE.Vector3,
+    axis: 'x' | 'y' | 'z',
+    shortText?: string,
+  ) {
+    const el = document.createElement('div');
+    el.className = className;
+    el.textContent = text;
+    el.setAttribute('aria-hidden', 'true');
+    overlay.appendChild(el);
+    axisMarkers.push({
+      el,
+      pos: worldPos,
+      axis,
+      fullText: text,
+      shortText: shortText ?? text,
+      isTitle: className.includes('p3d-axis-title'),
+      isVertical: className.includes('is-vertical'),
+    });
+    return el;
+  }
+
+  for (const xv of xTicks) {
+    addAxisMarker('p3d-axis-tick', `${xv}`, new THREE.Vector3(mapX(xv), 0, STAGE_D / 2 + 0.5), 'x');
+  }
+  for (const yv of yTicks) {
+    addAxisMarker('p3d-axis-tick', `${yv}`, new THREE.Vector3(STAGE_W / 2 + 0.5, 0, mapZ(yv)), 'y');
+  }
+  for (const zv of zTicks) {
+    addAxisMarker('p3d-axis-tick', `${zv}`, new THREE.Vector3(STAGE_W / 2 + 0.58, mapY(zv), -STAGE_D / 2), 'z');
+  }
+
+  addAxisMarker(
+    'p3d-axis-title',
+    'KV Compression (x, higher = less RAM)',
+    new THREE.Vector3(-0.6, -0.75, STAGE_D / 2 + 2.15),
+    'x',
+    'KV Compression (x)',
+  );
+  addAxisMarker(
+    'p3d-axis-title',
+    'Exact Retrieval Avg (%)',
+    new THREE.Vector3(STAGE_W / 2 + 2.25, -0.75, 0.25),
+    'y',
+    'Retrieval (%)',
+  );
+  addAxisMarker(
+    'p3d-axis-title is-vertical',
+    'Distributed Aggregation (%)',
+    new THREE.Vector3(STAGE_W / 2 + 2.15, STAGE_H * 0.44, -STAGE_D / 2 - 0.1),
+    'z',
+    'Aggregation (%)',
+  );
+
+  const volLabelEl = document.createElement('div');
+  volLabelEl.className = 'p3d-vol-label';
+  volLabelEl.textContent = 'Dominated O(1) Volume';
+  volLabelEl.setAttribute('aria-hidden', 'true');
+  overlay.appendChild(volLabelEl);
+
+  // --- Dynamic Dataset Group & Crosshair ---
+  const dataGroup = new THREE.Group();
+  scene.add(dataGroup);
+
+  const chGeo = new THREE.BufferGeometry();
+  chGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
+  const chMat = new THREE.LineBasicMaterial({ color: theme.accent, transparent: true, opacity: 0.65 });
+  const floorCrosshair = new THREE.LineSegments(chGeo, chMat);
+  floorCrosshair.visible = false;
+  scene.add(floorCrosshair);
+
+  const state = {
+    datasetKey: initialDataset,
+    activePreset: initialPreset,
+    showDominatedVolume: options.showDominatedVolume ?? true,
+    autoOrbitEnabled: options.autoOrbit ?? false,
+    autoOrbitPausedUntil: 0,
+    hoveredId: null as string | null,
+    pinnedId: options.initialSelectedId ?? null as string | null,
+    introStart: performance.now(),
+    introDone: prefersReducedMotion,
+    camAnim: null as null | {
+      startTime: number;
+      duration: number;
+      fromPos: THREE.Vector3;
+      toPos: THREE.Vector3;
+      fromTarget: THREE.Vector3;
+      toTarget: THREE.Vector3;
+    },
+    isVisible: true,
+    isIntersecting: true,
+    disposed: false,
+    width: initWidth,
+    height: initHeight,
+    orbitPhase: 0,
+    needsRender: true,
+    dampingFrames: 0,
+  };
+
+  let pointEntries: PointEntry[] = [];
+  let hitMeshes: THREE.Mesh[] = [];
+  let dominatedGroup: THREE.Group | null = null;
+  let dominatedFillMat: THREE.MeshBasicMaterial | null = null;
+  let dominatedTopMat: THREE.MeshBasicMaterial | null = null;
+  let dominatedEdgeMat: THREE.LineBasicMaterial | null = null;
+  let dominatedCornerMat: THREE.MeshBasicMaterial | null = null;
+  const dominatedTopCenter = new THREE.Vector3();
+  let frontierDashes: FrontierDash[] = [];
+  let heroGuideLines: THREE.LineSegments | null = null;
+
+  function emitState() {
+    options.onStateChange?.({
+      dataset: state.datasetKey,
+      preset: state.activePreset,
+      showDominatedVolume: state.showDominatedVolume,
+      autoOrbit: state.autoOrbitEnabled,
+      selectedPointId: state.pinnedId,
+      hoveredPointId: state.hoveredId,
+    });
+  }
+
+  function applyThemeToStage() {
+    const paperTint = theme.background.clone().lerp(theme.ink, theme.isDark ? 0.08 : 0.045);
+    const wallTint = theme.background.clone().lerp(theme.ink, theme.isDark ? 0.05 : 0.024);
+
+    floorMat.color.copy(paperTint);
+    wallLeftMat.color.copy(wallTint);
+    wallRightMat.color.copy(wallTint);
+
+    floorSlabEdgeMat.color.copy(theme.ink);
+    (floorGridLines.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (floorGridLines.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.2 : 0.14;
+    (floorTickLines.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (floorTickLines.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.58 : 0.5;
+    (floorBorderLines.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (floorBorderLines.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.5 : 0.4;
+    (wallLeftGrid.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (wallRightGrid.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (wallLeftBorder.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (wallRightBorder.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (zTickLines.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (zTickLines.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.58 : 0.5;
+
+    hemiLight.color.setHex(theme.isDark ? 0xf3f6ff : 0xfffdf8);
+    hemiLight.groundColor.copy(paperTint);
+    hemiLight.intensity = theme.isDark ? 1.25 : 1.12;
+    keyLight.intensity = theme.isDark ? 1.2 : 1.35;
+
+    if (dominatedFillMat) {
+      dominatedFillMat.color.copy(theme.accent);
+      dominatedFillMat.opacity = theme.isDark ? 0.11 : 0.085;
+    }
+    if (dominatedTopMat) {
+      dominatedTopMat.color.copy(theme.accent);
+      dominatedTopMat.opacity = theme.isDark ? 0.08 : 0.055;
+    }
+    if (dominatedEdgeMat) {
+      dominatedEdgeMat.color.copy(theme.accent);
+      dominatedEdgeMat.opacity = theme.isDark ? 0.78 : 0.72;
+    }
+    if (dominatedCornerMat) {
+      dominatedCornerMat.color.copy(theme.accent);
+    }
+    if (heroGuideLines) {
+      (heroGuideLines.material as THREE.LineBasicMaterial).color.copy(theme.accent);
+    }
+    for (const fd of frontierDashes) {
+      fd.mat.color.copy(theme.accent);
+      fd.edgeMat.color.copy(theme.ink);
+    }
+
+    for (const entry of pointEntries) {
+      const hex = resolvePointColor(entry.point, theme);
+      const col = new THREE.Color(hex);
+      for (const mat of entry.pillarMaterials) {
+        mat.color.copy(col);
+      }
+      const outlineCol = entry.isHero
+        ? theme.ink
+        : col.clone().lerp(theme.isDark ? new THREE.Color(0x0b0c0e) : theme.ink, 0.35);
+      for (const em of entry.edgeMaterials) {
+        em.color.copy(outlineCol);
+      }
+      (entry.footPad.material as THREE.MeshBasicMaterial).color.copy(col);
+      entry.swatchEl.style.background = hex;
+      entry.leaderLine.setAttribute('stroke', entry.isHero ? theme.accentHex : hex);
+    }
+    updateCrosshair();
+  }
+
+  function clearDatasetScene() {
+    for (const entry of pointEntries) {
+      entry.labelEl.remove();
+      entry.leaderLine.remove();
+    }
+    pointEntries = [];
+    hitMeshes = [];
+    frontierDashes = [];
+    dominatedGroup = null;
+    dominatedFillMat = null;
+    dominatedTopMat = null;
+    dominatedEdgeMat = null;
+    dominatedCornerMat = null;
+    heroGuideLines = null;
+
+    while (dataGroup.children.length > 0) {
+      const child = dataGroup.children[0];
+      dataGroup.remove(child);
+      child.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.material) {
+          if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose());
+          else mesh.material.dispose();
+        }
+      });
+    }
+  }
+
+  function updateCrosshair() {
+    const activeId = state.hoveredId || state.pinnedId;
+    const entry = pointEntries.find((e) => e.point.id === activeId);
+    for (const e of pointEntries) {
+      const isSelected = e.point.id === activeId;
+      e.labelEl.classList.toggle('is-active', isSelected);
+      e.labelEl.setAttribute('aria-pressed', String(e.point.id === state.pinnedId));
+    }
+    if (!entry) {
+      floorCrosshair.visible = false;
+      return;
+    }
+    const posArr = floorCrosshair.geometry.attributes.position.array as Float32Array;
+    const yCh = 0.022;
+    posArr[0] = entry.wx; posArr[1] = yCh; posArr[2] = STAGE_D / 2;
+    posArr[3] = entry.wx; posArr[4] = yCh; posArr[5] = -STAGE_D / 2;
+    posArr[6] = -STAGE_W / 2; posArr[7] = yCh; posArr[8] = entry.wz;
+    posArr[9] = STAGE_W / 2; posArr[10] = yCh; posArr[11] = entry.wz;
+    floorCrosshair.geometry.attributes.position.needsUpdate = true;
+    chMat.color.set(resolvePointColor(entry.point, theme));
+    floorCrosshair.visible = true;
+  }
+
+  function buildDatasetScene(datasetKey: string) {
+    clearDatasetScene();
+    state.datasetKey = datasetKey;
+    state.hoveredId = null;
+
+    const ds = data.datasets[datasetKey];
+    const points = ds.points || [];
+
+    // Keep default selection on the hero point if previous selection isn't in this dataset.
+    if (!state.pinnedId || !points.some((p) => p.id === state.pinnedId)) {
+      const heroPt = points.find((p) => p.hero) ?? points[0] ?? null;
+      state.pinnedId = heroPt ? heroPt.id : null;
+    }
+
+    // 1. Translucent Vellum + Wireframe Dominated O(1) Volume Cube
+    if (ds.dominatedBox) {
+      const b = ds.dominatedBox;
+      const x0 = mapX(b.xMin);
+      const x1 = mapX(b.xMax);
+      const z0 = mapZ(b.yMax);
+      const z1 = mapZ(b.yMin);
+      const y0 = mapY(b.zMin);
+      const y1 = mapY(b.zMax);
+
+      const bw = Math.max(0.05, Math.abs(x1 - x0));
+      const bd = Math.max(0.05, Math.abs(z1 - z0));
+      const bh = Math.max(0.05, Math.abs(y1 - y0));
+
+      dominatedGroup = new THREE.Group();
+      dominatedGroup.position.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
+
+      const boxGeo = new THREE.BoxGeometry(bw, bh, bd);
+      boxGeo.translate(0, bh / 2, 0);
+
+      dominatedFillMat = new THREE.MeshBasicMaterial({
+        color: theme.accent,
+        transparent: true,
+        opacity: theme.isDark ? 0.11 : 0.085,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const vellumMesh = new THREE.Mesh(boxGeo, dominatedFillMat);
+      vellumMesh.renderOrder = 2;
+      dominatedGroup.add(vellumMesh);
+
+      const topSheetGeo = new THREE.PlaneGeometry(bw, bd);
+      dominatedTopMat = new THREE.MeshBasicMaterial({
+        color: theme.accent,
+        transparent: true,
+        opacity: theme.isDark ? 0.08 : 0.055,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const topSheet = new THREE.Mesh(topSheetGeo, dominatedTopMat);
+      topSheet.rotation.x = -Math.PI / 2;
+      topSheet.position.y = bh + 0.004;
+      topSheet.renderOrder = 3;
+      dominatedGroup.add(topSheet);
+
+      const edgesGeo = new THREE.EdgesGeometry(boxGeo);
+      dominatedEdgeMat = new THREE.LineBasicMaterial({
+        color: theme.accent,
+        transparent: true,
+        opacity: 0.72,
+      });
+      const edgesLines = new THREE.LineSegments(edgesGeo, dominatedEdgeMat);
+      edgesLines.renderOrder = 4;
+      dominatedGroup.add(edgesLines);
+
+      // Subtle architectural corner voxel ticks at the 4 top vertices of the dominated box
+      const cornerGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+      dominatedCornerMat = new THREE.MeshBasicMaterial({ color: theme.accent });
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const corner = new THREE.Mesh(cornerGeo, dominatedCornerMat);
+          corner.position.set((sx * bw) / 2, bh, (sz * bd) / 2);
+          dominatedGroup.add(corner);
+        }
+      }
+
+      dominatedGroup.visible = state.showDominatedVolume;
+      dominatedTopCenter.set((x0 + x1) / 2, y1 + 0.22, (z0 + z1) / 2);
+      dataGroup.add(dominatedGroup);
+    }
+
+    // 2. Stepped Voxel Monolith Pillars + Cubic Voxel Heads
+    let heroPointPos: THREE.Vector3 | null = null;
+    const voxelUnit = 0.28;
+
+    for (let idx = 0; idx < points.length; idx++) {
+      const p = points[idx];
+      const wx = mapX(p.comp);
+      const wz = mapZ(p.retr);
+      const wy = Math.max(0.16, mapY(p.agg));
+      const isHero = Boolean(p.hero);
+      const isOracle = p.group === 'oracle';
+
+      const colorHex = resolvePointColor(p, theme);
+      const baseColor = new THREE.Color(colorHex);
+      const outlineColor = isHero
+        ? theme.ink.clone()
+        : baseColor.clone().lerp(theme.ink, 0.35);
+
+      const colWidth = isHero ? 0.23 : isOracle ? 0.19 : 0.145;
+      const capSize = isHero ? 0.42 : isOracle ? 0.34 : 0.25;
+
+      const pGroup = new THREE.Group();
+      pGroup.position.set(wx, 0, wz);
+
+      // Architectural square voxel footprint pad on drafting floor
+      const padSize = colWidth * 2.15;
+      const footGeo = new THREE.BoxGeometry(padSize, 0.025, padSize);
+      const footMat = new THREE.MeshBasicMaterial({
+        color: baseColor,
+        transparent: true,
+        opacity: isHero ? 0.34 : 0.22,
+      });
+      const footPad = new THREE.Mesh(footGeo, footMat);
+      footPad.position.y = 0.014;
+      pGroup.add(footPad);
+
+      const pillarMaterials: THREE.MeshStandardMaterial[] = [];
+      const edgeMaterials: THREE.LineBasicMaterial[] = [];
+
+      // Stepped voxel monolith column: discrete architectural voxel blocks stacked cleanly
+      const columnGroup = new THREE.Group();
+      const bodyHeight = Math.max(0.08, wy - capSize * 0.5);
+      const segCount = Math.max(1, Math.min(26, Math.round(bodyHeight / voxelUnit)));
+      const segGap = segCount > 1 ? 0.024 : 0;
+      const segHeight = Math.max(0.04, (bodyHeight - segGap * (segCount - 1)) / segCount);
+
+      const segGeo = new THREE.BoxGeometry(colWidth, segHeight, colWidth);
+      const segEdgeGeo = new THREE.EdgesGeometry(segGeo);
+      const colMat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        roughness: 0.78,
+        metalness: 0.04,
+      });
+      const colEdgeMat = new THREE.LineBasicMaterial({
+        color: outlineColor,
+        transparent: true,
+        opacity: isHero ? 0.55 : 0.32,
+      });
+      pillarMaterials.push(colMat);
+      edgeMaterials.push(colEdgeMat);
+
+      for (let s = 0; s < segCount; s++) {
+        const cy = s * (segHeight + segGap) + segHeight / 2;
+        const segMesh = new THREE.Mesh(segGeo, colMat);
+        segMesh.position.y = cy;
+        segMesh.castShadow = true;
+        segMesh.receiveShadow = true;
+        columnGroup.add(segMesh);
+
+        // Add subtle hairline edge seam on every second voxel block (and top block) to keep lines crisp
+        if (s === 0 || s === segCount - 1 || s % 2 === 0) {
+          const edge = new THREE.LineSegments(segEdgeGeo, colEdgeMat);
+          edge.position.y = cy;
+          columnGroup.add(edge);
+        }
+      }
+      pGroup.add(columnGroup);
+
+      // Crisp cubic voxel cap at exact data vertex
+      const capGroup = new THREE.Group();
+      capGroup.position.y = wy;
+
+      const capGeo = new THREE.BoxGeometry(capSize, capSize, capSize);
+      const capMat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        roughness: 0.62,
+        metalness: 0.05,
+      });
+      pillarMaterials.push(capMat);
+      const capMesh = new THREE.Mesh(capGeo, capMat);
+      capMesh.castShadow = true;
+      capMesh.receiveShadow = true;
+      capGroup.add(capMesh);
+
+      const capEdgeMat = new THREE.LineBasicMaterial({
+        color: outlineColor,
+        transparent: true,
+        opacity: isHero ? 0.85 : 0.58,
+      });
+      edgeMaterials.push(capEdgeMat);
+      capGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(capGeo), capEdgeMat));
+
+      // Hero architectural outer registration wireframe cube (crisp drafting mark, zero glow)
+      if (isHero) {
+        const cageGeo = new THREE.BoxGeometry(capSize * 1.44, capSize * 1.44, capSize * 1.44);
+        const cageMat = new THREE.LineBasicMaterial({
+          color: theme.accent,
+          transparent: true,
+          opacity: 0.72,
+        });
+        edgeMaterials.push(cageMat);
+        capGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(cageGeo), cageMat));
+        heroPointPos = new THREE.Vector3(wx, wy, wz);
+      }
+
+      pGroup.add(capGroup);
+
+      // Invisible generous picking collider box
+      const hitW = Math.max(0.56, capSize * 1.8);
+      const hitH = wy + capSize;
+      const hitGeo = new THREE.BoxGeometry(hitW, hitH, hitW);
+      hitGeo.translate(0, hitH / 2, 0);
+      const hitMesh = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ visible: false }));
+      hitMesh.userData.pointId = p.id;
+      pGroup.add(hitMesh);
+      hitMeshes.push(hitMesh);
+
+      dataGroup.add(pGroup);
+
+      // Projected 2D drafting callout (semantic button so keyboard + click work cleanly)
+      const labelEl = document.createElement('button');
+      labelEl.type = 'button';
+      labelEl.className = 'p3d-label' + (isHero ? ' is-hero' : isOracle ? ' is-oracle' : '');
+      labelEl.dataset.pointId = p.id;
+      labelEl.setAttribute('aria-pressed', String(p.id === state.pinnedId));
+
+      const rowEl = document.createElement('span');
+      rowEl.className = 'p3d-label-row';
+      const swatchEl = document.createElement('span');
+      swatchEl.className = 'p3d-label-swatch';
+      swatchEl.style.background = colorHex;
+      const nameEl = document.createElement('span');
+      nameEl.className = 'p3d-label-name';
+      nameEl.textContent = isHero ? p.name : isOracle ? p.name : shortPointName(p);
+      rowEl.append(swatchEl, nameEl);
+
+      const metaEl = document.createElement('span');
+      metaEl.className = 'p3d-label-meta';
+      if (isHero || isOracle) {
+        metaEl.textContent = `${p.comp.toFixed(2)}× · ${p.retr.toFixed(1)}% R · ${p.agg.toFixed(1)}% A`;
+      } else {
+        metaEl.textContent = `${p.comp.toFixed(1)}× · ${p.retr.toFixed(1)}% · ${p.agg.toFixed(1)}%`;
+      }
+      labelEl.append(rowEl, metaEl);
+
+      labelEl.addEventListener('pointerenter', () => setHovered(p.id));
+      labelEl.addEventListener('pointerleave', () => {
+        if (state.hoveredId === p.id) setHovered(null);
+      });
+      labelEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectPoint(p.id);
+      });
+      overlay.appendChild(labelEl);
+
+      // Crisp drafting leader line
+      const leaderLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      leaderLine.setAttribute('stroke', isHero ? theme.accentHex : colorHex);
+      leaderLine.setAttribute('stroke-width', isHero ? '1.5' : '1');
+      leaderLine.setAttribute('stroke-opacity', isHero ? '0.85' : '0.45');
+      if (!isHero) leaderLine.setAttribute('stroke-dasharray', '2 2');
+      leaderSvg.appendChild(leaderLine);
+
+      pointEntries.push({
+        idx,
+        point: p,
+        group: pGroup,
+        columnGroup,
+        capGroup,
+        footPad,
+        hitMesh,
+        labelEl,
+        leaderLine,
+        wx,
+        wz,
+        targetHeight: wy,
+        colWidth,
+        capSize,
+        isHero,
+        isOracle,
+        hoverMix: 0,
+        pillarMaterials,
+        edgeMaterials,
+        swatchEl,
+      });
+    }
+
+    // 3. Dashed architectural projection guides from Hero to both back walls
+    if (heroPointPos) {
+      const guidePts: number[] = [];
+      const steps = 24;
+      for (let i = 0; i < steps; i += 2) {
+        const t0 = i / steps;
+        const t1 = Math.min(1, (i + 0.65) / steps);
+        guidePts.push(
+          THREE.MathUtils.lerp(heroPointPos.x, -STAGE_W / 2 + 0.02, t0),
+          heroPointPos.y,
+          heroPointPos.z,
+          THREE.MathUtils.lerp(heroPointPos.x, -STAGE_W / 2 + 0.02, t1),
+          heroPointPos.y,
+          heroPointPos.z,
+        );
+        guidePts.push(
+          heroPointPos.x,
+          heroPointPos.y,
+          THREE.MathUtils.lerp(heroPointPos.z, -STAGE_D / 2 + 0.02, t0),
+          heroPointPos.x,
+          heroPointPos.y,
+          THREE.MathUtils.lerp(heroPointPos.z, -STAGE_D / 2 + 0.02, t1),
+        );
+      }
+      heroGuideLines = createLineSegments(guidePts, theme.accent, 0.45);
+      dataGroup.add(heroGuideLines);
+    }
+
+    // 4. Stepped Voxel 3D Pareto Frontier Ridge (non-dominated set)
+    const frontier = computeParetoFrontier(points);
+    if (frontier.length >= 2) {
+      const ridgeGroup = new THREE.Group();
+      const dashGeo = new THREE.BoxGeometry(0.085, 1, 0.085);
+      const dashEdgeGeo = new THREE.EdgesGeometry(dashGeo);
+
+      for (let s = 0; s < frontier.length - 1; s++) {
+        const a = frontier[s];
+        const b = frontier[s + 1];
+        const pA = new THREE.Vector3(mapX(a.comp), mapY(a.agg), mapZ(a.retr));
+        const pB = new THREE.Vector3(mapX(b.comp), mapY(b.agg), mapZ(b.retr));
+        const dir = pB.clone().sub(pA);
+        const dist = dir.length();
+        const dirNorm = dir.clone().normalize();
+        const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirNorm);
+
+        const dashLen = 0.36;
+        const gapLen = 0.28;
+        const stride = dashLen + gapLen;
+        const startOffset = 0.34;
+        const count = Math.max(2, Math.floor((dist - 0.68) / stride));
+
+        for (let i = 0; i < count; i++) {
+          const d0 = startOffset + i * stride;
+          const d1 = Math.min(dist - 0.34, d0 + dashLen);
+          const len = d1 - d0;
+          if (len < 0.08) continue;
+
+          const mid = pA.clone().addScaledVector(dirNorm, d0 + len / 2);
+          const frac = (d0 + len / 2) / dist;
+
+          const mat = new THREE.MeshStandardMaterial({
+            color: theme.accent,
+            roughness: 0.65,
+            metalness: 0.04,
+            transparent: true,
+            opacity: 0.94,
+          });
+          const mesh = new THREE.Mesh(dashGeo, mat);
+          mesh.position.copy(mid);
+          mesh.quaternion.copy(quat);
+          mesh.scale.set(1, len, 1);
+
+          const edgeMat = new THREE.LineBasicMaterial({
+            color: theme.ink,
+            transparent: true,
+            opacity: 0.35,
+          });
+          const edge = new THREE.LineSegments(dashEdgeGeo, edgeMat);
+          edge.position.copy(mid);
+          edge.quaternion.copy(quat);
+          edge.scale.set(1, len, 1);
+
+          ridgeGroup.add(mesh, edge);
+          frontierDashes.push({ mesh, edge, mat, edgeMat, frac });
+        }
+      }
+      dataGroup.add(ridgeGroup);
+    }
+
+    state.introStart = performance.now();
+    state.introDone = prefersReducedMotion;
+    applyIntroProgress(prefersReducedMotion ? 10 : 0);
+    updateCrosshair();
+    emitState();
+    scheduleRender();
+  }
+
+  function applyIntroProgress(elapsedSec: number) {
+    const duration = 0.68;
+    let allDone = true;
+
+    for (let i = 0; i < pointEntries.length; i++) {
+      const e = pointEntries[i];
+      const stagger = e.isHero ? 0.1 : e.isOracle ? 0.02 : 0.04 + (i % 5) * 0.03;
+      const raw = prefersReducedMotion ? 1 : clamp((elapsedSec - stagger) / (duration * 0.76), 0, 1);
+      if (raw < 1) allDone = false;
+      const eased = easeOutCubic(raw);
+      const scaleY = Math.max(0.01, eased);
+      e.columnGroup.scale.set(1, scaleY, 1);
+      e.capGroup.position.y = e.targetHeight * scaleY;
+      e.capGroup.scale.setScalar(0.35 + 0.65 * eased);
+    }
+
+    if (dominatedGroup) {
+      const raw = prefersReducedMotion ? 1 : clamp((elapsedSec - 0.08) / 0.56, 0, 1);
+      if (raw < 1) allDone = false;
+      dominatedGroup.scale.set(1, Math.max(0.01, easeOutCubic(raw)), 1);
+    }
+
+    for (const fd of frontierDashes) {
+      const raw = prefersReducedMotion ? 1 : clamp((elapsedSec - 0.24 - fd.frac * 0.3) / 0.2, 0, 1);
+      if (raw < 1) allDone = false;
+      const vis = easeOutCubic(raw);
+      fd.mesh.visible = vis > 0.01;
+      fd.edge.visible = vis > 0.01;
+      fd.mat.opacity = 0.94 * vis;
+      fd.edgeMat.opacity = 0.35 * vis;
+    }
+
+    if (allDone) state.introDone = true;
+  }
+
+  function setHovered(pointId: string | null) {
+    if (state.hoveredId === pointId) return;
+    state.hoveredId = pointId;
+    canvasWrap.classList.toggle('p3d-hovering', Boolean(pointId));
+    if (pointId) pauseAutoOrbit(5500);
+    updateCrosshair();
+    const ds = data.datasets[state.datasetKey];
+    const pt = pointId ? ds.points.find((p) => p.id === pointId) ?? null : null;
+    options.onHover?.(pt, state.datasetKey);
+    emitState();
+    scheduleRender();
+  }
+
+  function selectPoint(pointId: string | null) {
+    const ds = data.datasets[state.datasetKey];
+    const resolved = pointId && ds.points.some((p) => p.id === pointId) ? pointId : null;
+    state.pinnedId = resolved;
+    if (resolved) pauseAutoOrbit(9000);
+    updateCrosshair();
+    const pt = resolved ? ds.points.find((p) => p.id === resolved) ?? null : null;
+    options.onSelect?.(pt, state.datasetKey);
+    emitState();
+    scheduleRender();
+  }
+
+  function pauseAutoOrbit(ms = 6000) {
+    state.autoOrbitPausedUntil = performance.now() + ms;
+  }
+
+  function setCameraPreset(preset: CameraPreset, animate = true) {
+    state.activePreset = preset;
+    const goal = computeCameraPreset(preset, state.width / Math.max(1, state.height));
+    pauseAutoOrbit(7000);
+
+    if (!animate || prefersReducedMotion) {
+      state.camAnim = null;
+      camera.position.copy(goal.pos);
+      controls.target.copy(goal.target);
+      controls.update();
+      emitState();
+      scheduleRender();
+      return;
+    }
+
+    state.camAnim = {
+      startTime: performance.now(),
+      duration: 540,
+      fromPos: camera.position.clone(),
+      toPos: goal.pos,
+      fromTarget: controls.target.clone(),
+      toTarget: goal.target,
+    };
+    emitState();
+    scheduleRender();
+  }
+
+  function setDominatedVolumeVisible(visible: boolean) {
+    state.showDominatedVolume = Boolean(visible);
+    if (dominatedGroup) dominatedGroup.visible = state.showDominatedVolume;
+    volLabelEl.style.display = state.showDominatedVolume ? '' : 'none';
+    emitState();
+    scheduleRender();
+  }
+
+  function setAutoOrbit(enabled: boolean) {
+    state.autoOrbitEnabled = Boolean(enabled) && !prefersReducedMotion;
+    if (state.autoOrbitEnabled) state.autoOrbitPausedUntil = 0;
+    emitState();
+    scheduleRender();
+  }
+
+  function resetView() {
+    const ds = data.datasets[state.datasetKey];
+    const heroPt = ds.points.find((p) => p.hero) ?? ds.points[0] ?? null;
+    state.hoveredId = null;
+    state.pinnedId = heroPt ? heroPt.id : null;
+    state.autoOrbitEnabled = false;
+    setDominatedVolumeVisible(true);
+    setCameraPreset('hero', true);
+    updateCrosshair();
+    options.onSelect?.(heroPt, state.datasetKey);
+    emitState();
+  }
+
+  function setDataset(key: string) {
+    if (!data.datasets[key] || key === state.datasetKey) return;
+    buildDatasetScene(key);
+    const ds = data.datasets[key];
+    const pt = ds.points.find((p) => p.id === state.pinnedId) ?? null;
+    options.onSelect?.(pt, key);
+  }
+
+  function syncTheme() {
+    theme = readThemeTokens();
+    applyThemeToStage();
+    scheduleRender();
+  }
+
+  // --- Pointer Picking ---
+  const raycaster = new THREE.Raycaster();
+  const pointerNDC = new THREE.Vector2();
+  let pointerDownPos = { x: 0, y: 0 };
+  let isDragging = false;
+
+  function pickAtEvent(e: PointerEvent): string | null {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hits = raycaster.intersectObjects(hitMeshes, false);
+    return hits.length > 0 ? (hits[0].object.userData.pointId as string) : null;
+  }
+
+  const onPointerDown = (e: PointerEvent) => {
+    isDragging = true;
+    pointerDownPos = { x: e.clientX, y: e.clientY };
+    state.camAnim = null;
+    pauseAutoOrbit(6500);
+    scheduleRender();
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (isDragging) {
+      pauseAutoOrbit(6500);
+      state.dampingFrames = 18;
+      scheduleRender();
+      return;
+    }
+    if (e.pointerType === 'touch') return;
+    setHovered(pickAtEvent(e));
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    const dx = e.clientX - pointerDownPos.x;
+    const dy = e.clientY - pointerDownPos.y;
+    const wasDragging = isDragging;
+    isDragging = false;
+    if (wasDragging) {
+      state.dampingFrames = 24;
+      scheduleRender();
+    }
+    if (Math.hypot(dx, dy) < 6 && canvasWrap.contains(e.target as Node)) {
+      const hitId = pickAtEvent(e);
+      if (hitId) {
+        selectPoint(hitId);
+      }
+    }
+  };
+
+  const onPointerLeave = () => {
+    isDragging = false;
+    if (state.hoveredId) setHovered(null);
+  };
+
+  const onWheel = () => {
+    state.camAnim = null;
+    pauseAutoOrbit(6000);
+    state.dampingFrames = 24;
+    scheduleRender();
+  };
+
+  const onControlStart = () => {
+    state.camAnim = null;
+    pauseAutoOrbit(6500);
+    state.dampingFrames = 24;
+    scheduleRender();
+  };
+
+  const onControlChange = () => {
+    state.needsRender = true;
+  };
+
+  canvasWrap.addEventListener('pointerdown', onPointerDown);
+  canvasWrap.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  canvasWrap.addEventListener('pointerleave', onPointerLeave);
+  canvasWrap.addEventListener('wheel', onWheel, { passive: true });
+  controls.addEventListener('start', onControlStart);
+  controls.addEventListener('change', onControlChange);
+
+  // --- 3D-to-2D Projection & Strict Zero-Clipping Overlap Solver ---
+  const tmpVec = new THREE.Vector3();
+  const capWorldTmp = new THREE.Vector3();
+  const wallNormalLeft = new THREE.Vector3(1, 0, 0);
+  const wallNormalRight = new THREE.Vector3(0, 0, 1);
+  const wallCenterLeft = new THREE.Vector3(-STAGE_W / 2, STAGE_H / 2, 0);
+  const wallCenterRight = new THREE.Vector3(0, STAGE_H / 2, -STAGE_D / 2);
+  const camToCenter = new THREE.Vector3();
+  const orbitOffsetTmp = new THREE.Vector3();
+  const orbitSphericalTmp = new THREE.Spherical();
+  const zTitlePosFront = new THREE.Vector3(-STAGE_W / 2 - 0.15, STAGE_H * 0.48, STAGE_D / 2 + 1.85);
+  const zTitlePosSide = new THREE.Vector3(STAGE_W / 2 + 2.25, STAGE_H * 0.44, -STAGE_D / 2);
+  const zTitlePosMobile = new THREE.Vector3(STAGE_W / 2 + 0.65, STAGE_H + 1.25, -STAGE_D / 2);
+  const yTitlePosTop = new THREE.Vector3(STAGE_W / 2 + 2.95, 0, 0.25);
+
+  function projectToScreen(vec3: THREE.Vector3) {
+    tmpVec.copy(vec3).project(camera);
+    return {
+      x: (tmpVec.x * 0.5 + 0.5) * state.width,
+      y: (-tmpVec.y * 0.5 + 0.5) * state.height,
+      z: tmpVec.z,
+      inFront: tmpVec.z < 1.0,
+    };
+  }
+
+  function updateDynamicWalls() {
+    camToCenter.copy(camera.position).sub(wallCenterLeft).normalize();
+    const visL = clamp((camToCenter.dot(wallNormalLeft) - 0.02) / 0.16, 0, 1);
+    wallLeftGroup.visible = visL > 0.01;
+    wallLeftMat.opacity = 0.72 * visL;
+    (wallLeftGrid.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.2 : 0.14) * visL;
+    (wallLeftBorder.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.5 : 0.42) * visL;
+
+    camToCenter.copy(camera.position).sub(wallCenterRight).normalize();
+    const visR = clamp((camToCenter.dot(wallNormalRight) - 0.02) / 0.16, 0, 1);
+    wallRightGroup.visible = visR > 0.01;
+    wallRightMat.opacity = 0.72 * visR;
+    (wallRightGrid.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.2 : 0.14) * visR;
+    (wallRightBorder.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.5 : 0.42) * visR;
+  }
+
+  function updateProjectedOverlays() {
+    const W = state.width;
+    const H = state.height;
+    const isMobile = W < 640;
+    const padX = isMobile ? 8 : 12;
+    const padY = isMobile ? 8 : 12;
+
+    const hiddenAxis =
+      state.activePreset === 'top'
+        ? 'z'
+        : state.activePreset === 'side'
+          ? 'y'
+          : state.activePreset === 'front'
+            ? 'x'
+            : null;
+
+    type FixedBox = { x: number; y: number; w: number; h: number };
+    const fixedObstacles: FixedBox[] = [];
+
+    // 1. Axis ticks & titles strictly clamped inside canvas bounds
+    for (const m of axisMarkers) {
+      if (m.axis === hiddenAxis) {
+        m.el.style.opacity = '0';
+        continue;
+      }
+      if (m.isTitle) {
+        const wantText = isMobile ? m.shortText : m.fullText;
+        if (m.el.textContent !== wantText) m.el.textContent = wantText;
+      }
+      if (m.isTitle && m.axis === 'z') {
+        m.el.classList.toggle('is-vertical', !isMobile);
+      } else if (m.isTitle && m.axis === 'y') {
+        m.el.classList.toggle('is-vertical', !isMobile && state.activePreset === 'top');
+      }
+
+      let worldPos = m.pos;
+      if (m.isTitle && m.axis === 'z') {
+        if (isMobile) worldPos = zTitlePosMobile;
+        else if (state.activePreset === 'front') worldPos = zTitlePosFront;
+        else if (state.activePreset === 'side') worldPos = zTitlePosSide;
+      } else if (m.isTitle && m.axis === 'y' && state.activePreset === 'top' && !isMobile) {
+        worldPos = yTitlePosTop;
+      }
+
+      const p = projectToScreen(worldPos);
+      if (!p.inFront || p.x < -40 || p.x > W + 40 || p.y < -30 || p.y > H + 30) {
+        m.el.style.opacity = '0';
+        continue;
+      }
+
+      const ew = m.el.offsetWidth || (m.isTitle ? 100 : 18);
+      const eh = m.el.offsetHeight || 16;
+      const left = clamp(p.x - ew / 2, 6, Math.max(6, W - 6 - ew));
+      const top = clamp(p.y - eh / 2, 6, Math.max(6, H - 6 - eh));
+
+      m.el.style.opacity = '1';
+      m.el.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+
+      if (m.isTitle) {
+        fixedObstacles.push({ x: left + ew / 2, y: top + eh / 2, w: ew + 6, h: eh + 6 });
+      }
+    }
+
+    // 2. Dominated Volume label clamped strictly inside bounds
+    if (dominatedGroup && state.showDominatedVolume) {
+      const vp = projectToScreen(dominatedTopCenter);
+      if (vp.inFront) {
+        const vw = volLabelEl.offsetWidth || 132;
+        const vh = volLabelEl.offsetHeight || 18;
+        const vl = clamp(vp.x - vw / 2, padX, Math.max(padX, W - padX - vw));
+        const vt = clamp(vp.y - vh / 2, padY, Math.max(padY, H - padY - vh));
+        volLabelEl.style.opacity = '1';
+        volLabelEl.style.transform = `translate3d(${Math.round(vl)}px, ${Math.round(vt)}px, 0)`;
+        fixedObstacles.push({ x: vl + vw / 2, y: vt + vh / 2, w: vw + 6, h: vh + 6 });
+      } else {
+        volLabelEl.style.opacity = '0';
+      }
+    } else {
+      volLabelEl.style.opacity = '0';
+    }
+
+    // 3. Method labels: on mobile (< 640px) show Hero + Oracle + currently active/pinned
+    // so callouts never crowd or clip, while all 10 voxel pillars remain directly tappable.
+    const activeId = state.hoveredId || state.pinnedId;
+    const topSafe = padY + (isMobile ? 4 : 6);
+    const bottomSafe = H - padY - (isMobile ? 28 : 26);
+
+    type LayoutItem = {
+      entry: PointEntry;
+      ax: number;
+      ay: number;
+      x: number;
+      y: number;
+      prefX: number;
+      prefY: number;
+      w: number;
+      h: number;
+      priority: number;
+    };
+
+    const items: LayoutItem[] = [];
+    for (const e of pointEntries) {
+      const isSelected = e.point.id === activeId;
+      if (isMobile && !e.isHero && !e.isOracle && !isSelected) {
+        e.labelEl.style.opacity = '0';
+        e.labelEl.style.pointerEvents = 'none';
+        e.labelEl.tabIndex = -1;
+        e.leaderLine.setAttribute('opacity', '0');
+        continue;
+      }
+
+      capWorldTmp.set(e.wx, e.capGroup.position.y + e.capSize * 0.65, e.wz);
+      const sp = projectToScreen(capWorldTmp);
+      if (!sp.inFront) {
+        e.labelEl.style.opacity = '0';
+        e.labelEl.style.pointerEvents = 'none';
+        e.labelEl.tabIndex = -1;
+        e.leaderLine.setAttribute('opacity', '0');
+        continue;
+      }
+
+      e.labelEl.style.pointerEvents = 'auto';
+      e.labelEl.tabIndex = 0;
+      const lw = Math.min(e.labelEl.offsetWidth || 124, W - padX * 2);
+      const lh = e.labelEl.offsetHeight || 32;
+
+      let ox = 0;
+      let oy = -lh * 0.85 - 14;
+      if (e.isHero) {
+        ox = isMobile ? 22 : state.activePreset === 'side' ? -28 : 14;
+        oy = isMobile ? -lh - 28 : -lh - 38;
+      } else if (e.isOracle) {
+        ox = isMobile ? -18 : 38;
+        oy = isMobile ? -lh - 16 : -lh * 0.5 - 10;
+      } else if (e.point.id === 'sparse_only') {
+        ox = isMobile ? -10 : lw * 0.45 + 16;
+        oy = isMobile ? 26 : -18;
+      } else if (e.point.id === 'hybrid_delta') {
+        ox = lw * 0.36 + 14;
+        oy = 18;
+      } else if (e.point.id === 'quest_query_aware') {
+        ox = 26;
+        oy = -lh * 0.65 - 12;
+      } else if (e.point.id === 'h2o_age_norm') {
+        ox = -lw * 0.48 - 18;
+        oy = -lh * 0.65 - 14;
+      } else if (e.point.id === 'streaming_rerotated') {
+        ox = -lw * 0.62 - 22;
+        oy = -18;
+      } else if (e.point.id === 'snapkv_maxpool5') {
+        ox = -lw * 0.62 - 22;
+        oy = -10;
+      } else if (e.point.id === 'token_topk_surprise') {
+        ox = -lw * 0.16;
+        oy = 26;
+      } else if (e.point.id === 'fixed_grid_ablation') {
+        ox = 0;
+        oy = -lh - 22;
+      }
+
+      const priority = e.isHero ? 100 : isSelected ? 96 : e.isOracle ? 90 : 40 + e.point.agg * 0.3;
+      const minCX = padX + lw / 2;
+      const maxCX = Math.max(minCX, W - padX - lw / 2);
+      const minCY = topSafe + lh / 2;
+      const maxCY = Math.max(minCY, bottomSafe - lh / 2);
+
+      items.push({
+        entry: e,
+        ax: sp.x,
+        ay: sp.y,
+        x: clamp(sp.x + ox, minCX, maxCX),
+        y: clamp(sp.y + oy, minCY, maxCY),
+        prefX: sp.x + ox,
+        prefY: sp.y + oy,
+        w: lw,
+        h: lh,
+        priority,
+      });
+    }
+
+    // 18-iteration 2D overlap repulsion solver (label-vs-label AND label-vs-fixed obstacles)
+    const gapX = isMobile ? 8 : 8;
+    const gapY = isMobile ? 8 : 7;
+    for (let iter = 0; iter < 18; iter++) {
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i];
+          const b = items[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const minX = (a.w + b.w) / 2 + gapX;
+          const minY = (a.h + b.h) / 2 + gapY;
+          const overlapX = minX - Math.abs(dx);
+          const overlapY = minY - Math.abs(dy);
+
+          if (overlapX > 0 && overlapY > 0) {
+            const aWeight = a.priority >= 90 ? 0.2 : 0.5;
+            const bWeight = b.priority >= 90 ? 0.2 : 0.5;
+            const sum = aWeight + bWeight;
+            const wa = aWeight / sum;
+            const wb = bWeight / sum;
+
+            if (overlapY <= overlapX * 1.15) {
+              const dir = dy >= 0 ? 1 : -1;
+              const push = overlapY + 1.5;
+              a.y -= dir * push * wa;
+              b.y += dir * push * wb;
+            } else {
+              const dir = dx >= 0 ? 1 : -1;
+              const push = overlapX + 1.5;
+              a.x -= dir * push * wa;
+              b.x += dir * push * wb;
+            }
+          }
+        }
+
+        // Push method callouts cleanly away from axis titles and the Dominated Volume tag
+        const it = items[i];
+        for (const obs of fixedObstacles) {
+          const dx = it.x - obs.x;
+          const dy = it.y - obs.y;
+          const minX = (it.w + obs.w) / 2 + 4;
+          const minY = (it.h + obs.h) / 2 + 4;
+          const overlapX = minX - Math.abs(dx);
+          const overlapY = minY - Math.abs(dy);
+          if (overlapX > 0 && overlapY > 0) {
+            if (overlapY <= overlapX * 1.1) {
+              const dir = dy >= 0 ? 1 : -1;
+              it.y += dir * (overlapY + 2);
+            } else {
+              const dir = dx >= 0 ? 1 : -1;
+              it.x += dir * (overlapX + 2);
+            }
+          }
+        }
+      }
+
+      for (const it of items) {
+        it.x += (it.prefX - it.x) * 0.04;
+        it.y += (it.prefY - it.y) * 0.04;
+        const minCX = padX + it.w / 2;
+        const maxCX = Math.max(minCX, W - padX - it.w / 2);
+        const minCY = topSafe + it.h / 2;
+        const maxCY = Math.max(minCY, bottomSafe - it.h / 2);
+        it.x = clamp(it.x, minCX, maxCX);
+        it.y = clamp(it.y, minCY, maxCY);
+      }
+    }
+
+    for (const it of items) {
+      const e = it.entry;
+      // Final hard clamp in integer pixel coordinates so left >= padX and right <= W - padX
+      const left = Math.round(clamp(it.x - it.w / 2, padX, Math.max(padX, W - padX - it.w)));
+      const top = Math.round(clamp(it.y - it.h / 2, topSafe, Math.max(topSafe, bottomSafe - it.h)));
+
+      e.labelEl.style.opacity = '1';
+      e.labelEl.style.zIndex = e.isHero ? '8' : e.point.id === activeId ? '9' : e.isOracle ? '7' : '6';
+      e.labelEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+
+      const right = left + it.w;
+      const bottom = top + it.h;
+      const cx = clamp(it.ax, left + 8, Math.max(left + 8, right - 8));
+      const cy = clamp(it.ay, top, bottom);
+      const dist = Math.hypot(cx - it.ax, cy - it.ay);
+
+      if (e.isHero || e.point.id === activeId || dist > 14) {
+        e.leaderLine.setAttribute('x1', cx.toFixed(1));
+        e.leaderLine.setAttribute('y1', cy.toFixed(1));
+        e.leaderLine.setAttribute('x2', it.ax.toFixed(1));
+        e.leaderLine.setAttribute('y2', it.ay.toFixed(1));
+        e.leaderLine.setAttribute('opacity', e.isHero || e.point.id === activeId ? '0.85' : '0.45');
+      } else {
+        e.leaderLine.setAttribute('opacity', '0');
+      }
+    }
+  }
+
+  // --- On-Demand Render Loop (Zero Idle Burn) ---
+  let rafId: number | null = null;
+  let lastFrameTime = performance.now();
+
+  function scheduleRender() {
+    if (state.disposed) return;
+    state.needsRender = true;
+    if (state.isVisible && state.isIntersecting && rafId === null) {
+      lastFrameTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  function tick(now: number) {
+    rafId = null;
+    if (state.disposed || !state.isVisible || !state.isIntersecting) return;
+
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+
+    let keepGoing = false;
+
+    if (!state.introDone) {
+      applyIntroProgress((now - state.introStart) / 1000);
+      keepGoing = true;
+    }
+
+    if (state.camAnim) {
+      const t = clamp((now - state.camAnim.startTime) / state.camAnim.duration, 0, 1);
+      const e = easeInOutCubic(t);
+      camera.position.lerpVectors(state.camAnim.fromPos, state.camAnim.toPos, e);
+      controls.target.lerpVectors(state.camAnim.fromTarget, state.camAnim.toTarget, e);
+      if (t >= 1) state.camAnim = null;
+      keepGoing = true;
+    } else if (
+      state.autoOrbitEnabled &&
+      !prefersReducedMotion &&
+      !isDragging &&
+      !state.hoveredId &&
+      now > state.autoOrbitPausedUntil &&
+      state.activePreset === 'hero'
+    ) {
+      state.orbitPhase += dt * 0.22;
+      orbitOffsetTmp.copy(camera.position).sub(controls.target);
+      orbitSphericalTmp.setFromVector3(orbitOffsetTmp);
+      const baseTheta = Math.atan2(18.2, 19.6);
+      const desiredTheta = baseTheta + Math.sin(state.orbitPhase) * 0.24;
+      orbitSphericalTmp.theta += (desiredTheta - orbitSphericalTmp.theta) * Math.min(1, dt * 1.4);
+      orbitOffsetTmp.setFromSpherical(orbitSphericalTmp);
+      camera.position.copy(controls.target).add(orbitOffsetTmp);
+      keepGoing = true;
+    } else if (state.autoOrbitEnabled && !prefersReducedMotion && state.activePreset === 'hero') {
+      keepGoing = true;
+    }
+
+    const activeId = state.hoveredId || state.pinnedId;
+    for (const e of pointEntries) {
+      const targetHover = e.point.id === activeId ? 1 : 0;
+      const diff = targetHover - e.hoverMix;
+      if (Math.abs(diff) > 0.004) {
+        e.hoverMix += prefersReducedMotion ? diff : diff * Math.min(1, dt * 14);
+        keepGoing = !prefersReducedMotion;
+      } else {
+        e.hoverMix = targetHover;
+      }
+      if (state.introDone) {
+        const s = 1 + e.hoverMix * 0.18;
+        e.capGroup.scale.setScalar(s);
+      }
+    }
+
+    if (state.dampingFrames > 0) {
+      state.dampingFrames -= 1;
+      keepGoing = true;
+    }
+
+    const controlsChanged = controls.update();
+    if (controlsChanged) keepGoing = true;
+
+    updateDynamicWalls();
+    renderer.render(scene, camera);
+    updateProjectedOverlays();
+    state.needsRender = false;
+
+    if (keepGoing) {
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  // --- Observers (Resize, Intersection, Visibility, Palette Mutations) ---
+  function handleResize() {
+    if (state.disposed) return;
+    const w = Math.max(container.clientWidth || root.clientWidth || 260, 260);
+    const h = Math.max(container.clientHeight || root.clientHeight || 260, 260);
+    if (w === state.width && h === state.height) return;
+    state.width = w;
+    state.height = h;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    const goal = computeCameraPreset(state.activePreset, w / h);
+    if (!state.camAnim) {
+      camera.position.copy(goal.pos);
+      controls.target.copy(goal.target);
+      controls.update();
+    }
+    scheduleRender();
+  }
+
+  const resizeObserver = new ResizeObserver(() => handleResize());
+  resizeObserver.observe(container);
+
+  const intersectionObserver = new IntersectionObserver(
+    (entries) => {
+      state.isIntersecting = entries.some((en) => en.isIntersecting);
+      if (state.isIntersecting && state.isVisible && (state.needsRender || !state.introDone || state.autoOrbitEnabled)) {
+        scheduleRender();
+      }
+    },
+    { threshold: 0.02 },
+  );
+  intersectionObserver.observe(root);
+
+  const onVisibilityChange = () => {
+    state.isVisible = document.visibilityState !== 'hidden';
+    if (state.isVisible && state.isIntersecting && (state.needsRender || !state.introDone || state.autoOrbitEnabled)) {
+      scheduleRender();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  const themeObserver = new MutationObserver(() => syncTheme());
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-palette', 'data-surface'],
+  });
+
+  // Initial build + synchronous first paint
+  applyThemeToStage();
+  buildDatasetScene(state.datasetKey);
+  updateDynamicWalls();
+  renderer.render(scene, camera);
+  updateProjectedOverlays();
+  if (!prefersReducedMotion) {
+    scheduleRender();
+  }
+
+  function dispose() {
+    if (state.disposed) return;
+    state.disposed = true;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    resizeObserver.disconnect();
+    intersectionObserver.disconnect();
+    themeObserver.disconnect();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    canvasWrap.removeEventListener('pointerdown', onPointerDown);
+    canvasWrap.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    canvasWrap.removeEventListener('pointerleave', onPointerLeave);
+    canvasWrap.removeEventListener('wheel', onWheel);
+    controls.removeEventListener('start', onControlStart);
+    controls.removeEventListener('change', onControlChange);
+    controls.dispose();
+    clearDatasetScene();
+
+    scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      if (mesh.material) {
+        if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose());
+        else mesh.material.dispose();
+      }
+    });
+
+    renderer.dispose();
+    root.remove();
+  }
+
+  return {
+    setCameraPreset,
+    setDataset,
+    setDominatedVolumeVisible,
+    setAutoOrbit,
+    selectPoint,
+    resetView,
+    syncTheme,
+    getState: () => ({
+      dataset: state.datasetKey,
+      preset: state.activePreset,
+      showDominatedVolume: state.showDominatedVolume,
+      autoOrbit: state.autoOrbitEnabled,
+      selectedPointId: state.pinnedId,
+      hoveredPointId: state.hoveredId,
+    }),
+    dispose,
+  };
+}

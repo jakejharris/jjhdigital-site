@@ -3,9 +3,9 @@
 JJH DIGITAL looks like letterhead and turns out to be made of pixels. The page
 is calm, classic, and easy to read. The name is the toy: poke it and it breaks
 into pixels, re-sets itself in a new face on new paper, and settles back into
-crisp type. Paper outside, pixels inside.
+crisp type. Paper outside, pixels, voxels, and decode inside.
 
-Scope: the public site. Developer controls are exempt.
+Scope: the public site (`/`, `/papers`, `/models`, and interactive figures). Developer controls are exempt.
 
 ## Space
 
@@ -79,6 +79,46 @@ the name's one print pass on arrival.
   spreading paper; moods swap at once.
 - The text is always the source of truth. The canvas only draws over it
   while letters move, and without scripts the page is plain letterhead.
+- Decode passes: interactive controls, figure presets, dataset switches, and
+  metric readouts use short, deterministic dot-matrix or character-decode
+  sweeps drawn only from verified glyphs in the bundled Latin font subset.
+  Every slot stays locked to its target width (tabular numerals and reserved
+  character width) so nothing shifts during a pass. Decode never loops at
+  idle, and `prefers-reduced-motion: reduce` bypasses it at once.
+
+## Voxel craft and specimen figures
+
+The same paper-and-ink grammar governs `/`, `/papers`, `/models`, and every
+interactive figure. Paper outside, voxels and decode inside.
+
+- Drafting surfaces: figures sit on the active palette's paper, ink, body,
+  accent, and quiet grid tokens (`--homepage-background`, `--homepage-ink`,
+  `--homepage-body`, `--homepage-accent`, `--homepage-grid`), using the same
+  1:3:8 spacing, flush-left type, 1px hairline rules, and square architectural
+  corners.
+- Voxel geometry: 3D plots, icons, arrows, and callout markers use crisp,
+  grid-snapped or stepped-voxel geometry (monolith pillars, cubic caps,
+  drafting coordinate planes, translucent vellum volumes with hairline edges)
+  rather than glossy gradients, blurred glassmorphism, or neon glow.
+- Legibility over spectacle: every label, tick, and badge clears 4.5:1
+  contrast and stays strictly inside its figure frame with collision
+  resolution. On narrow screens, figures prioritize the focal result, upper
+  bound, and active selection so callouts never crowd or clip while every
+  data point remains directly inspectable.
+- Zero idle burn: interactive scenes render on demand after arrival settles,
+  pause when offscreen or hidden, and skip entrance or orbit motion when
+  reduced motion is requested.
+
+## Subpages
+
+- Unlike the one-screen homepage on phones, subpages (`/papers`, `/models`,
+  and specimen pages) scroll naturally while keeping the 24px phone margins,
+  flush-left type, 1:3:8 spacing, and 44px touch targets.
+- Every subpage stays readable and crawlable without JavaScript or WebGL:
+  prose, metadata, and full tabular data render directly in server HTML
+  beside or beneath any interactive figure.
+- Isolate heavy interactive modules (such as WebGL scenes) behind lazy client
+  boundaries so `/` never loads them and stays light.
 
 ## Phones
 
@@ -103,6 +143,7 @@ not the words. No em dashes, no slogans, no claims the company cannot back.
 - One focal element per viewport: the name. Everything else recedes.
 - When something feels off, remove before resizing and resize before adding.
 
-Anchors: a letterpress specimen sheet, a dot-matrix printer, a book's colophon.
-Never: dashboard density, a SaaS landing page, cards, ambient particles, or
-decoration that encodes nothing.
+Anchors: a letterpress specimen sheet, a dot-matrix printer, an architectural
+drafting plate, a book's colophon.
+Never: dashboard density, a SaaS landing page, cards, blurred glassmorphism,
+neon glow, ambient particles, or decoration that encodes nothing.
