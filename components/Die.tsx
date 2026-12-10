@@ -76,7 +76,26 @@ export default function Die({
     const shadow = shadowRef.current;
     if (!root || !cube || !shadow) return;
 
-    // Cancel any in-flight roll so rapid spam-clicks relaunch cleanly mid-air.
+    // Capture any in-flight mid-air pose before canceling so rapid rerolls
+    // launch smoothly from where the cube actually is rather than snapping back.
+    let startCubeTransform: string | null = null;
+    let startShadowTransform: string | null = null;
+    let startShadowOpacity: number | null = null;
+    if (cubeAnimRef.current?.playState === 'running') {
+      const cubeStyle = getComputedStyle(cube);
+      if (cubeStyle.transform && cubeStyle.transform !== 'none') {
+        startCubeTransform = cubeStyle.transform;
+      }
+      const shadowStyle = getComputedStyle(shadow);
+      if (shadowStyle.transform && shadowStyle.transform !== 'none') {
+        startShadowTransform = shadowStyle.transform;
+      }
+      const parsedOpacity = Number.parseFloat(shadowStyle.opacity);
+      if (Number.isFinite(parsedOpacity)) {
+        startShadowOpacity = parsedOpacity;
+      }
+    }
+
     cubeAnimRef.current?.cancel();
     shadowAnimRef.current?.cancel();
     cubeAnimRef.current = null;
@@ -98,6 +117,18 @@ export default function Die({
       half,
     );
 
+    if (startCubeTransform && cubeKeyframes.length > 0) {
+      cubeKeyframes[0] = { ...cubeKeyframes[0], transform: startCubeTransform };
+    }
+    if (shadowKeyframes.length > 0) {
+      if (startShadowTransform) {
+        shadowKeyframes[0] = { ...shadowKeyframes[0], transform: startShadowTransform };
+      }
+      if (startShadowOpacity !== null) {
+        shadowKeyframes[0] = { ...shadowKeyframes[0], opacity: startShadowOpacity };
+      }
+    }
+
     const gen = ++animGenRef.current;
     root.dataset.rolling = 'true';
     root.dataset.bounce = chosen;
@@ -117,6 +148,24 @@ export default function Die({
     cubeAnim.addEventListener('finish', settle, { once: true });
     cubeAnim.addEventListener('cancel', settle, { once: true });
   }, [rollSignal, pips, bounceId, half, onBounceStart]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotionChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) return;
+      animGenRef.current += 1;
+      cubeAnimRef.current?.cancel();
+      shadowAnimRef.current?.cancel();
+      cubeAnimRef.current = null;
+      shadowAnimRef.current = null;
+      if (rootRef.current) delete rootRef.current.dataset.rolling;
+    };
+    mq.addEventListener('change', onMotionChange);
+    return () => {
+      mq.removeEventListener('change', onMotionChange);
+    };
+  }, []);
 
   useEffect(() => () => {
     cubeAnimRef.current?.cancel();

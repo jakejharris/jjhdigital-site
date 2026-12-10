@@ -86,13 +86,14 @@ export default function EmailCopy({
 
   async function copyEmail() {
     clearTimeout(timeout.current);
-    runDecode(email, 'reveal');
     try {
       await navigator.clipboard.writeText(email);
       setState('copied');
+      runDecode(email, 'reveal');
       timeout.current = setTimeout(() => setState('idle'), 2400);
     } catch {
       setState('failed');
+      stopDecode();
     }
   }
 
@@ -124,6 +125,7 @@ export default function EmailCopy({
 
   const showDecodeOnShort = !expanded && variant === 'monogram' && cells !== null;
   const showDecodeOnFull = expanded && cells !== null;
+  const hasVisibleDecode = showDecodeOnShort || showDecodeOnFull;
 
   return (
     <div className="email-copy-wrap" data-variant={variant}>
@@ -134,7 +136,7 @@ export default function EmailCopy({
           data-variant={variant}
           data-expanded={expanded ? 'true' : undefined}
           data-copied={state === 'copied'}
-          data-decoding={cells ? 'true' : undefined}
+          data-decoding={hasVisibleDecode ? 'true' : undefined}
           onPointerEnter={handlePointerEnter}
           onPointerLeave={handlePointerLeave}
           onFocus={handleFocus}
@@ -144,7 +146,7 @@ export default function EmailCopy({
         >
           {isFullAlways ? (
             <span className="email-full-static">
-              <span className="studio-btn-label">
+              <span className="studio-btn-label" data-decoding={showDecodeOnFull ? 'true' : undefined}>
                 <span className="studio-btn-text">{email}</span>
                 {showDecodeOnFull && (
                   <span className="studio-btn-overlay" aria-hidden="true">
@@ -166,7 +168,7 @@ export default function EmailCopy({
             <span className="email-reveal-track" data-expanded={expanded ? 'true' : undefined}>
               <span className="email-label-short" aria-hidden={expanded}>
                 <span className="email-label-short-inner">
-                  <span className="studio-btn-label">
+                  <span className="studio-btn-label" data-decoding={showDecodeOnShort ? 'true' : undefined}>
                     <span className="studio-btn-text">{restLabel}</span>
                     {showDecodeOnShort && (
                       <span className="studio-btn-overlay" aria-hidden="true">
@@ -183,7 +185,7 @@ export default function EmailCopy({
               </span>
               <span className="email-label-full" aria-hidden={!expanded}>
                 <span className="email-label-full-inner">
-                  <span className="studio-btn-label">
+                  <span className="studio-btn-label" data-decoding={showDecodeOnFull ? 'true' : undefined}>
                     <span className="studio-btn-text">{email}</span>
                     {showDecodeOnFull && (
                       <span className="studio-btn-overlay" aria-hidden="true">

@@ -873,6 +873,8 @@ test.describe('Models and Papers studio buttons', () => {
       const emailBox = (await email.boundingBox())!;
 
       // Models, Papers, and the 3D die share row 1 horizontally.
+      expect(emailBox.width).toBeGreaterThanOrEqual(44);
+      expect(emailBox.height).toBeGreaterThanOrEqual(44);
       expect(Math.abs(modelsBox.y - papersBox.y)).toBeLessThanOrEqual(2);
       expect(Math.abs(modelsBox.y - dieBox.y)).toBeLessThanOrEqual(2);
       expect(modelsBox.x + modelsBox.width).toBeLessThan(papersBox.x);
@@ -974,15 +976,78 @@ test.describe('Models and Papers studio buttons', () => {
     expect(errors).toEqual([]);
   });
 
-  test('reduced motion disables button decode passes and transforms', async ({ page }) => {
+  test('reduced motion disables button decode passes and transforms, and cancels an in-flight die roll live', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
+    await warmFonts(page);
     await settled(page);
+
+    // Start a live 3D die roll, then toggle reduced motion mid-flight: animations must cancel immediately.
+    await die(page).click();
+    await expect(page.locator('.die')).toHaveAttribute('data-rolling', 'true');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('.die')).not.toHaveAttribute('data-rolling', 'true');
+    await page.waitForFunction(() => document.getAnimations().length === 0);
 
     const models = page.getByRole('link', { name: 'Models' });
     await models.hover();
     await expect(models).not.toHaveAttribute('data-decoding', 'true');
     await expect(models).toHaveCSS('transform', 'none');
+  });
+
+  test('pending clipboard write keeps collapsed Email label visible on touch', async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 874 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: () => new Promise<void>((resolve) => {
+            (window as unknown as { __resolveCopy?: () => void }).__resolveCopy = resolve;
+          }),
+        },
+      });
+    });
+    await page.goto('/');
+    await settled(page);
+
+    const email = page.getByRole('button', { name: /Copy jake/ });
+    await email.click();
+    // While clipboard promise is pending, the idle Email text must remain opacity 1 (never blanked).
+    const shortTextOpacity = await email.locator('.email-label-short .studio-btn-text').evaluate(
+      (el) => Number.parseFloat(getComputedStyle(el).opacity),
+    );
+    expect(shortTextOpacity).toBe(1);
+    await page.evaluate(() => (window as unknown as { __resolveCopy?: () => void }).__resolveCopy?.());
+    await expect(email).toHaveAttribute('data-copied', 'true');
+    await expect(email).toHaveAttribute('data-expanded', 'true');
+  });
+
+  test('font error and clipboard fallback do not overlap at 568×276 landscape', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 276 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+      });
+    });
+    await page.route('**/*.woff2', (route) => route.abort());
+    await page.goto('/');
+    await settled(page);
+
+    await page.getByRole('button', { name: /Copy jake/ }).click();
+    await die(page).click();
+
+    const fallback = page.getByRole('link', { name: 'Open your email app instead' });
+    const moodErr = page.locator('.mood-error');
+    await expect(fallback).toBeVisible();
+    await expect(moodErr).toBeVisible();
+
+    const [fbBox, errBox] = await Promise.all([fallback.boundingBox(), moodErr.boundingBox()]);
+    const overlaps =
+      fbBox!.x < errBox!.x + errBox!.width &&
+      fbBox!.x + fbBox!.width > errBox!.x &&
+      fbBox!.y < errBox!.y + errBox!.height &&
+      fbBox!.y + fbBox!.height > errBox!.y;
+    expect(overlaps).toBe(false);
   });
 });

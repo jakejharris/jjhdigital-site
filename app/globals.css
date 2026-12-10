@@ -621,6 +621,8 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
+  min-width: 44px;
   min-height: 44px;
   padding: 8px 0;
   color: var(--homepage-ink);
@@ -641,7 +643,7 @@ button.homepage-email-button {
   user-select: none;
 }
 
-.homepage-email-button[data-decoding='true'] .studio-btn-text {
+.homepage-email-button .studio-btn-label[data-decoding='true'] .studio-btn-text {
   opacity: 0;
 }
 
@@ -934,7 +936,7 @@ button.homepage-email-button {
   .mood-error {
     grid-area: error;
     position: static;
-    margin-top: 4px;
+    margin-top: 10px;
     text-align: left;
     white-space: normal;
   }
@@ -966,13 +968,17 @@ button.homepage-email-button {
   }
   .letterhead-contact {
     grid-area: contact;
-    display: flex;
-    flex-direction: row;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'actions die'
+      'error error';
+    align-items: start;
+    column-gap: 16px;
+    row-gap: 0;
   }
   .letterhead-actions {
+    grid-area: actions;
     flex-direction: row;
     align-items: flex-start;
     gap: 20px;
@@ -982,13 +988,18 @@ button.homepage-email-button {
     align-items: center;
     gap: 20px;
   }
+  .mood-controls {
+    grid-area: die;
+    justify-self: end;
+    align-self: start;
+  }
   .mood-error {
-    position: absolute;
-    top: 52px;
-    right: 0;
-    margin-top: 0;
+    grid-area: error;
+    justify-self: end;
+    position: static;
+    margin-top: 10px;
     text-align: right;
-    white-space: nowrap;
+    white-space: normal;
   }
 }
 
@@ -1023,7 +1034,7 @@ button.homepage-email-button {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .mood-controls, .wordmark-pixels, .letterhead-note, .letterhead-nav, .colophon-progress {
+  .mood-controls, .wordmark-pixels, .letterhead-note, .letterhead-nav, .letterhead-contact, .colophon-progress {
     display: none !important;
   }
   .letterhead-footer {

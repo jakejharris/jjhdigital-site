@@ -39,7 +39,7 @@ const PLACEMENTS: readonly { id: PlacementId; label: string; title: string; note
   {
     id: 'p1',
     label: 'P1 · Action-Row Right',
-    title: 'Action-Row Right (Jake’s Red Arrow · Live on /)',
+    title: 'Action-Row Right (Default · Live on /)',
     note: 'Anchored directly beneath the right edge of DIGITAL on the exact horizontal baseline of Models, Papers, and Email.',
   },
   {
@@ -70,8 +70,8 @@ const VARIATIONS: readonly VariationSpec[] = [
   {
     id: 'v1',
     code: 'V1',
-    title: 'Inline Reveal (Email → jake@jjhdigital.com)',
-    summary: 'Models › Papers › Email all inline. Desktop hover decodes & expands Email smoothly to jake@jjhdigital.com; tap copies and reveals the full address.',
+    title: `Inline Reveal (Email → ${site.email})`,
+    summary: `Models › Papers › Email all inline. Desktop hover decodes & expands Email smoothly to ${site.email}; tap copies and reveals the full address.`,
     emailVariant: 'inline-reveal',
     mobileLayout: 'inline-all',
     badge: 'Inline hover + tap',
@@ -79,8 +79,8 @@ const VARIATIONS: readonly VariationSpec[] = [
   {
     id: 'v2',
     code: 'V2',
-    title: 'Click-to-Reveal (Email → jake@jjhdigital.com + Copied)',
-    summary: 'Calm Email label at rest with zero hover jump. Clicking or tapping decodes in-place into jake@jjhdigital.com ✓ with Copied to clipboard beneath.',
+    title: `Click-to-Reveal (Email → ${site.email} + Copied)`,
+    summary: `Calm Email label at rest with zero hover jump. Clicking or tapping decodes in-place into ${site.email} ✓ with Copied to clipboard beneath.`,
     emailVariant: 'click-reveal',
     mobileLayout: 'two-beat',
     badge: 'Zero hover jump',
@@ -89,7 +89,7 @@ const VARIATIONS: readonly VariationSpec[] = [
     id: 'v3',
     code: 'V3',
     title: 'Two-Beat Mobile + Full Address',
-    summary: 'Models › Papers › side-by-side on row 1 with the 3D die anchored right; full jake@jjhdigital.com calm below on row 2. Desktop keeps all inline.',
+    summary: `Models › Papers › side-by-side on row 1 with the 3D die anchored right; full ${site.email} calm below on row 2. Desktop keeps all inline.`,
     emailVariant: 'full',
     mobileLayout: 'two-beat',
     badge: 'Full address at rest',
@@ -304,7 +304,7 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
           <div className="lab-section-head">
             <h2 id="die-placement-heading" className="lab-section-title">2. Die Placement Variations</h2>
             <p className="lab-section-note">
-              Toggle between Jake’s bottom-right arrow placement and two quieter alternatives. Click the die inside the sheet to test it in place.
+              Toggle between the bottom-right action-row placement and two quieter alternatives. Click the die inside the sheet to test it in place.
             </p>
           </div>
           <div className="lab-controls-bar" role="group" aria-label="Die placement variations">
