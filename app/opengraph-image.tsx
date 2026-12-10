@@ -1,37 +1,52 @@
-import { ImageResponse } from 'next/og';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { carbonOgPalette, renderEditorialOgCard } from '@/lib/og-card';
 import { site } from '@/lib/site';
-import { homepagePalettes } from '@/lib/homepage-design/choices';
 
 export const alt = site.title;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
 export default async function OpenGraphImage() {
-  const [displayFont, bodyFont] = await Promise.all([
-    readFile(join(process.cwd(), 'app/fonts/cormorant-garamond.ttf')),
-    readFile(join(process.cwd(), 'app/fonts/inter-regular.ttf')),
-  ]);
-  const palette = homepagePalettes[4]; // Carbon keeps the share card dark in every mood.
+  const p = carbonOgPalette;
 
-  return new ImageResponse(
-    <div style={{
-      display: 'flex', flexDirection: 'column', justifyContent: 'center',
-      width: '100%', height: '100%', padding: 64,
-      background: palette.background, color: palette.ink, fontFamily: 'Cormorant',
-    }}>
-      <div style={{ display: 'flex', fontSize: 180, letterSpacing: '-0.045em', lineHeight: 1 }}>
-        {site.name}
+  return renderEditorialOgCard({
+    kicker: 'AI STUDIO',
+    footerLeft: 'jjhdigital.com',
+    footerRight: site.twitterHandle,
+    children: (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            fontFamily: 'Cormorant',
+            fontWeight: 600,
+            fontSize: 148,
+            letterSpacing: '-0.04em',
+            lineHeight: 0.92,
+            color: p.ink,
+          }}
+        >
+          {site.name}
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            marginTop: 36,
+            maxWidth: 780,
+            fontFamily: 'Inter',
+            fontWeight: 400,
+            fontSize: 30,
+            lineHeight: 1.42,
+            color: p.body,
+          }}
+        >
+          We design and build AI systems and the products around them.
+        </div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 64, fontFamily: 'Inter', fontSize: 28, color: palette.body }}>
-        <span>{site.tagline}</span>
-        <span>jjhdigital.com</span>
-      </div>
-    </div>,
-    { ...size, fonts: [
-      { name: 'Cormorant', data: displayFont, weight: 400, style: 'normal' },
-      { name: 'Inter', data: bodyFont, weight: 400, style: 'normal' },
-    ] }
-  );
+    ),
+  });
 }

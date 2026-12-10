@@ -1619,7 +1619,13 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     expect(schema['@context']).toBe('https://schema.org');
     expect(schema['@graph'].some((n: { '@type': string }) => n['@type'] === 'ScholarlyArticle')).toBe(true);
     expect(schema['@graph'].some((n: { '@type': string }) => n['@type'] === 'Dataset')).toBe(true);
-    expect(schema['@graph'].some((n: { '@type': string }) => n['@type'] === 'Person')).toBe(false);
+    expect(schema['@graph'].some((n: { '@type': string }) => n['@type'] === 'BreadcrumbList')).toBe(true);
+    const founder = schema['@graph'].find((n: { '@type': string }) => n['@type'] === 'Person');
+    expect(founder).toMatchObject({
+      '@id': 'https://jjhdigital.com/#founder',
+      name: 'Jake Harris',
+      identifier: 'https://orcid.org/0009-0004-4292-7223',
+    });
 
     const sitemap = await request.get('/sitemap.xml');
     expect(sitemap.status()).toBe(200);

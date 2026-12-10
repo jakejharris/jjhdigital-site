@@ -2,6 +2,49 @@ import { expect, test } from '@playwright/test';
 
 test.use({ javaScriptEnabled: false });
 
+const ROUTES = [
+  {
+    path: '/',
+    title: 'JJH DIGITAL | AI Studio',
+    description:
+      'JJH DIGITAL is an AI studio. We design and build AI systems and the products around them.',
+    canonical: 'https://jjhdigital.com',
+    ogType: 'website',
+    ogImagePattern: /^https:\/\/jjhdigital\.com\/opengraph-image/,
+    ogAlt: 'JJH DIGITAL | AI Studio',
+  },
+  {
+    path: '/models',
+    title: 'Models | JJH DIGITAL',
+    description:
+      'Model releases, open-weights evaluations, and custom inference systems from JJH DIGITAL.',
+    canonical: 'https://jjhdigital.com/models',
+    ogType: 'website',
+    ogImagePattern: /^https:\/\/jjhdigital\.com\/models\/opengraph-image/,
+    ogAlt: 'Models | JJH DIGITAL',
+  },
+  {
+    path: '/papers',
+    title: 'Papers | JJH DIGITAL',
+    description:
+      'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across SmolLM2-1.7B, Qwen2.5-3B, and Qwen2.5-7B.',
+    canonical: 'https://jjhdigital.com/papers',
+    ogType: 'website',
+    ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/opengraph-image/,
+    ogAlt: 'Research Papers | JJH DIGITAL',
+  },
+  {
+    path: '/papers/context-folding',
+    title: 'Context Folding | JJH DIGITAL',
+    description:
+      'Sealed blind_test 3D Pareto frontier for Context Folding across SmolLM2-1.7B MHA (7.80x, 99.1 MiB), Qwen2.5-3B GQA 8:1 (7.38x, 66.4% agg), and Qwen2.5-7B GQA 7:1 (7.37x, 77.2% agg at 4K; #1 O(1) macro at 8K).',
+    canonical: 'https://jjhdigital.com/papers/context-folding',
+    ogType: 'article',
+    ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,
+    ogAlt: 'Context Folding: Breaking the 3-Way KV Compression Tradeoff | JJH DIGITAL',
+  },
+] as const;
+
 test('company identity is crawlable with consistent search and share metadata', async ({ page, request }) => {
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
@@ -30,38 +73,168 @@ test('company identity is crawlable with consistent search and share metadata', 
   await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'JJH DIGITAL');
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://jjhdigital.com');
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
-  const image = await page.locator('meta[property="og:image"]').getAttribute('content');
-  expect(image).toMatch(/^https:\/\/jjhdigital\.com\/opengraph-image/);
-  await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', image!);
-  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', 'JJH DIGITAL | AI Studio');
-  await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute('content', 'JJH DIGITAL | AI Studio');
+  await expect(page.locator('meta[name="twitter:site"]')).toHaveAttribute('content', '@jakeharrisdev');
+  await expect(page.locator('meta[name="twitter:creator"]')).toHaveAttribute('content', '@jakeharrisdev');
 
   const schema = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
   expect(schema['@context']).toBe('https://schema.org');
   const organization = schema['@graph'].find((node: { '@type': string }) => node['@type'] === 'Organization');
   const website = schema['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebSite');
+  const person = schema['@graph'].find((node: { '@type': string }) => node['@type'] === 'Person');
+
   expect(organization.description).toBe(description);
-  expect(organization.founder).toBeUndefined();
-  expect(schema['@graph'].some((node: { '@type': string }) => node['@type'] === 'Person')).toBe(false);
   expect(organization).toMatchObject({
-    name: 'JJH DIGITAL', legalName: 'JJH DIGITAL LLC', alternateName: 'JJH DIGITAL LLC',
-    url: 'https://jjhdigital.com', email: 'jake@jjhdigital.com',
+    '@id': 'https://jjhdigital.com/#organization',
+    name: 'JJH DIGITAL',
+    legalName: 'JJH DIGITAL LLC',
+    alternateName: 'JJH DIGITAL LLC',
+    url: 'https://jjhdigital.com',
+    email: 'jake@jjhdigital.com',
+    sameAs: ['https://github.com/jakejharris', 'https://x.com/jakeharrisdev'],
+    founder: { '@id': 'https://jjhdigital.com/#founder' },
+  });
+  expect(person).toMatchObject({
+    '@id': 'https://jjhdigital.com/#founder',
+    name: 'Jake Harris',
+    identifier: 'https://orcid.org/0009-0004-4292-7223',
+    sameAs: [
+      'https://orcid.org/0009-0004-4292-7223',
+      'https://github.com/jakejharris',
+      'https://x.com/jakeharrisdev',
+    ],
+    worksFor: { '@id': 'https://jjhdigital.com/#organization' },
   });
   expect(website).toMatchObject({
-    name: 'JJH DIGITAL', alternateName: 'JJH DIGITAL LLC', url: 'https://jjhdigital.com',
+    '@id': 'https://jjhdigital.com/#website',
+    name: 'JJH DIGITAL',
+    alternateName: 'JJH DIGITAL LLC',
+    url: 'https://jjhdigital.com',
     publisher: { '@id': organization['@id'] },
   });
+
   const robots = await request.get('/robots.txt');
   expect(robots.status()).toBe(200);
   expect(await robots.text()).toContain('Allow: /');
   expect(await robots.text()).toContain('Sitemap: https://jjhdigital.com/sitemap.xml');
+
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.status()).toBe(200);
   const sitemapXml = await sitemap.text();
   expect(sitemapXml).toContain('<loc>https://jjhdigital.com</loc>');
   expect(sitemapXml).toContain('<loc>https://jjhdigital.com/models</loc>');
   expect(sitemapXml).toContain('<loc>https://jjhdigital.com/papers</loc>');
+  expect(sitemapXml).toContain('<loc>https://jjhdigital.com/papers/context-folding</loc>');
+  expect(sitemapXml.match(/<lastmod>[^<]+<\/lastmod>/g)?.length).toBe(4);
   expect(sitemapXml).not.toContain('/design-lab/buttons');
   expect(sitemapXml).not.toContain('/design-lab/home-layout');
   expect(sitemapXml).not.toContain('vercel.app');
+});
+
+test('all public routes serve distinct editorial OG cards, Twitter metadata, and valid structured data', async ({
+  page,
+  request,
+}) => {
+  const seenOgImageUrls = new Set<string>();
+  const seenAlts = new Set<string>();
+
+  for (const route of ROUTES) {
+    const response = await page.goto(route.path);
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveTitle(route.title);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', route.canonical);
+
+    const description = await page.locator('meta[name="description"]').getAttribute('content');
+    expect(description).toBe(route.description);
+    expect(description).not.toContain('—');
+
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', route.title);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', route.description);
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'JJH DIGITAL');
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', route.canonical);
+    await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', route.ogType);
+
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+    await expect(page.locator('meta[name="twitter:site"]')).toHaveAttribute('content', '@jakeharrisdev');
+    await expect(page.locator('meta[name="twitter:creator"]')).toHaveAttribute('content', '@jakeharrisdev');
+    await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', route.title);
+    await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content', route.description);
+
+    const ogImage = await page.locator('meta[property="og:image"]').getAttribute('content');
+    const twitterImage = await page.locator('meta[name="twitter:image"]').getAttribute('content');
+    expect(ogImage).toMatch(route.ogImagePattern);
+    expect(twitterImage).toMatch(route.ogImagePattern);
+
+    const ogAlt = await page.locator('meta[property="og:image:alt"]').getAttribute('content');
+    const twitterAlt = await page.locator('meta[name="twitter:image:alt"]').getAttribute('content');
+    expect(ogAlt).toBe(route.ogAlt);
+    expect(twitterAlt).toBe(route.ogAlt);
+    expect(ogAlt).not.toContain('—');
+
+    seenOgImageUrls.add(ogImage!);
+    seenAlts.add(ogAlt!);
+
+    // Fetch the rendered PNG endpoint directly on the local server.
+    const parsed = new URL(ogImage!);
+    const imageRes = await request.get(`${parsed.pathname}${parsed.search}`);
+    expect(imageRes.status(), `OG image status for ${route.path}`).toBe(200);
+    expect(imageRes.headers()['content-type']).toContain('image/png');
+    const body = await imageRes.body();
+    expect(body.byteLength, `OG image byte size for ${route.path}`).toBeGreaterThan(8_000);
+    // PNG magic bytes: 89 50 4E 47 0D 0A 1A 0A
+    expect(body.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+
+    // Verify subpage JSON-LD BreadcrumbList and schema types.
+    const schema = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+    expect(schema['@context']).toBe('https://schema.org');
+    const graph = schema['@graph'] as Array<Record<string, unknown>>;
+
+    if (route.path === '/models') {
+      expect(graph.some((n) => n['@type'] === 'CollectionPage')).toBe(true);
+      const breadcrumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
+      expect(breadcrumb).toMatchObject({
+        itemListElement: [
+          { position: 1, name: 'JJH DIGITAL', item: 'https://jjhdigital.com' },
+          { position: 2, name: 'Models', item: 'https://jjhdigital.com/models' },
+        ],
+      });
+    }
+
+    if (route.path === '/papers') {
+      expect(graph.some((n) => n['@type'] === 'CollectionPage')).toBe(true);
+      const breadcrumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
+      expect(breadcrumb).toMatchObject({
+        itemListElement: [
+          { position: 1, name: 'JJH DIGITAL', item: 'https://jjhdigital.com' },
+          { position: 2, name: 'Papers', item: 'https://jjhdigital.com/papers' },
+        ],
+      });
+    }
+
+    if (route.path === '/papers/context-folding') {
+      const article = graph.find((n) => n['@type'] === 'ScholarlyArticle');
+      const person = graph.find((n) => n['@type'] === 'Person');
+      const breadcrumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
+      expect(article).toMatchObject({
+        author: [
+          { '@id': 'https://jjhdigital.com/#founder' },
+          { '@id': 'https://jjhdigital.com/#organization' },
+        ],
+      });
+      expect(person).toMatchObject({
+        '@id': 'https://jjhdigital.com/#founder',
+        name: 'Jake Harris',
+        identifier: 'https://orcid.org/0009-0004-4292-7223',
+      });
+      expect(breadcrumb).toMatchObject({
+        itemListElement: [
+          { position: 1, name: 'JJH DIGITAL', item: 'https://jjhdigital.com' },
+          { position: 2, name: 'Papers', item: 'https://jjhdigital.com/papers' },
+          { position: 3, name: 'Context Folding', item: 'https://jjhdigital.com/papers/context-folding' },
+        ],
+      });
+    }
+  }
+
+  expect(seenOgImageUrls.size).toBe(ROUTES.length);
+  expect(seenAlts.size).toBe(ROUTES.length);
 });
