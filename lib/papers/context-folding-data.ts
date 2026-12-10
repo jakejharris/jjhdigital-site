@@ -21,6 +21,7 @@ export type ParetoPoint = {
   memMib: number;
   macro: number | null;
   ppl: number;
+  qaExactContainment?: number;
   hero: boolean;
   note: string;
 };
@@ -106,15 +107,46 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
       : [],
     forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
   },
-  cf2_c2b_unified: {
+  cf2_c2c_calibrated: {
     explainer:
-      'Context Folding 2.0 (CF2, zero learned parameters) advances the unified zero-retraining architecture under strict 15.0% KV byte accounting (6.67x compression). On Qwen2.5-3B 4K val (N=24), it reaches 100.0% S-NIAH (24/24), 58.3% MK-NIAH overflow (79.2% exact retrieval avg), 69.7% distributed aggregation, and 8.41 PPL (+0.48 vs val Full KV 7.94), with cross-architecture calibration confirmed on both Qwen2.5-3B and SmolLM2-1.7B.',
+      'CF2 C2-C Calibrated combines zero-parameter RHT-Q4 quantization with document-only 2x2 Gauss-Newton quenched Frank-Wolfe merging and Bessel calibration under strict 15.0% KV byte accounting (7.20x compression). On Qwen2.5-3B 4K val (N=24 core, N=12 long_qa), it reaches 71.3% 4-task macro (82.7% of val Full KV), 77.1% exact retrieval, 72.6% aggregation, 58.3% long_qa exact containment, and 8.36 PPL.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
     forthcomingNote: PAPER_PDF_URL
       ? undefined
-      : 'Preliminary 4K val split (N=24) · calibrated & 16K runs in progress',
+      : 'Preliminary 4K val split (N=24) · sealed 4K & 16K blind_test runs in progress',
+  },
+  cf2_c2b_unified: {
+    explainer:
+      'CF2 C2-B Unified pairs zero-parameter RHT-Q4 quantization with spectral-RoPE Ward merging and replay under strict 15.0% KV byte accounting (7.19x compression). On Qwen2.5-3B 4K val (N=24 core, N=12 long_qa), it leads exact retrieval at 79.2% (100% S-NIAH) with 69.7% aggregation, 33.3% long_qa exact containment, 65.3% 4-task macro, and 8.41 PPL.',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL
+      ? undefined
+      : 'Preliminary 4K val split (N=24) · sealed 4K & 16K blind_test runs in progress',
+  },
+  cf2_c2c_surp: {
+    explainer:
+      'CF2 C2-C + Surprisal adds causal surprisal span scoring on top of the calibrated C2-C folded cache (7.20x compression, zero learned parameters). On Qwen2.5-3B 4K val (N=24 core, N=12 long_qa), it achieves the highest long_qa exact containment among compressed methods (66.7%), with 77.1% exact retrieval, 57.8% aggregation, 69.7% 4-task macro, and 8.38 PPL.',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL
+      ? undefined
+      : 'Preliminary 4K val split (N=24) · sealed 4K & 16K blind_test runs in progress',
+  },
+  kvmerger_cosine: {
+    explainer:
+      'KVMerger groups consecutive tokens whose key cosine similarity exceeds a threshold and merges them with Gaussian kernel weights into a fixed KV budget. Under strict 15.0% query-blind byte matching on Qwen2.5-3B 4K val (6.69x), cosine-only merging blurs rotary phase and distinct facts, falling to 14.6% retrieval, 25.1% aggregation, 0.0% long_qa, 13.6% macro, and 11.05 PPL.',
+    references: [
+      {
+        label: 'KVMerger paper (arXiv:2407.08454)',
+        href: 'https://arxiv.org/abs/2407.08454',
+        kind: 'paper',
+      },
+    ],
   },
   full_kv: {
     explainer:
@@ -223,6 +255,7 @@ const DATASET_MODEL_MAP: Record<string, keyof typeof MODEL_LINKS> = {
   qwen2_5_7b_8k: 'qwen2_5_7b',
   qwen2_5_7b_16k: 'qwen2_5_7b',
   qwen2_5_3b: 'qwen2_5_3b',
+  qwen2_5_3b_cf2_val: 'qwen2_5_3b',
   smollm2_1_7b: 'smollm2_1_7b',
   smollm2_1_7b_8k: 'smollm2_1_7b',
 };
@@ -282,7 +315,7 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
       'Distributed aggregation scales cleanly with model size at 4K: 38.5% on SmolLM2-1.7B, 66.4% on Qwen2.5-3B, and 77.2% on Qwen2.5-7B (+40.3pp over Atomic Spans Only, p_holm=0.0006).',
       'At 7B 4K and 8K, Context Folding preserves exact S-NIAH retrieval (54.2% at 4K, 37.5% at 8K) where H2O and SnapKV collapse to 0.0%.',
       'At L=8192 (8.6x to 8.8x compression), Context Folding ranks #1 among O(1) methods on 4-task macro on both Qwen2.5-7B (31.6%) and SmolLM2-1.7B (16.8%); at 7B L=16384 (8.28x), it holds 50.0% S-NIAH vs H2O 0.0% and StreamingLLM 16.7% (with lower 16K aggregation due to fixed-N_coh RoPE dephasing).',
-      'Preliminary Context Folding 2.0 (CF2, 4K val, N=24, 15.0% strict KV bytes, 0 learned params) lifts Qwen2.5-3B exact retrieval to 79.2% (100% S-NIAH 24/24, 58.3% MK-NIAH) and 69.7% aggregation at 8.41 PPL (+0.48 vs val Full KV 7.94), with cross-architecture calibration confirmed on Qwen2.5-3B (D1=0.961) and SmolLM2-1.7B (D1=1.017).',
+      'Preliminary Context Folding 2.0 (CF2, Qwen2.5-3B 4K val, N=24 core / N=12 long_qa, 15.0% strict KV bytes, 0 learned params): CF2 C2-C Calibrated reaches 71.3% 4-task macro (82.7% of val Full KV) at 7.20x compression (77.1% retr, 72.6% agg, 58.3% QA, 8.36 PPL), while CF2 C2-B Unified hits 79.2% retr and CF2 C2-C + Surprisal hits 66.7% QA, versus KVMerger at 13.6% macro and 0.0% QA. Sealed 4K and 16K blind_test runs are in progress.',
     ],
   },
   {
@@ -308,7 +341,10 @@ export const GROUP_LABELS: Record<ParetoGroup, string> = {
 
 export const SHORT_POINT_NAMES: Record<string, string> = {
   hybrid_novel: 'Context Folding',
-  cf2_c2b_unified: 'CF2 (4K val)',
+  cf2_c2c_calibrated: 'CF2 C2-C Calibrated',
+  cf2_c2b_unified: 'CF2 C2-B Unified',
+  cf2_c2c_surp: 'CF2 C2-C + Surp',
+  kvmerger_cosine: 'KVMerger',
   full_kv: 'Full KV (Oracle)',
   quest_query_aware: 'Quest (106% KV)',
   sparse_only: 'Atomic Spans (P1)',

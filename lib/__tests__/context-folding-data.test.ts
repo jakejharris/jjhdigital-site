@@ -33,26 +33,33 @@ describe('context folding sealed blind_test dataset', () => {
       hero: true,
     });
 
-    const cf2 = contextFoldingParetoData.datasets.qwen2_5_3b.points.find(
-      (p) => p.id === 'cf2_c2b_unified',
-    );
-    expect(cf2).toMatchObject({
-      name: 'CF2 (4K val, N=24, 15% strict bytes)',
-      comp: 6.67,
-      retr: 79.2,
-      agg: 69.7,
-      memMib: 21.58,
-      macro: null,
-      ppl: 8.41,
+    const cf2Ds = contextFoldingParetoData.datasets.qwen2_5_3b_cf2_val;
+    expect(cf2Ds).toBeDefined();
+    expect(cf2Ds.status).toBe('val_preliminary');
+    expect(cf2Ds.splitDigest).toBe('fadcb987956e89a1');
+    expect(cf2Ds.points).toHaveLength(5);
+
+    const cf2Cal = cf2Ds.points.find((p) => p.id === 'cf2_c2c_calibrated');
+    expect(cf2Cal).toMatchObject({
+      name: 'CF2 C2-C Calibrated (Ours)',
+      comp: 7.2,
+      retr: 77.1,
+      agg: 72.6,
+      memMib: 20.06,
+      macro: 71.3,
+      ppl: 8.36,
+      qaExactContainment: 58.3,
+      hero: true,
     });
   });
 
-  it('computes the exact 3D non-dominated Pareto frontier across all six datasets in largest-first order', () => {
+  it('computes the exact 3D non-dominated Pareto frontier across all seven datasets in largest-first order', () => {
     const expectedFrontiers: Record<string, string[]> = {
       qwen2_5_7b: ['full_kv', 'hybrid_novel'],
       qwen2_5_7b_8k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
       qwen2_5_7b_16k: ['full_kv', 'streaming_rerotated', 'hybrid_novel'],
-      qwen2_5_3b: ['full_kv', 'cf2_c2b_unified', 'hybrid_novel'],
+      qwen2_5_3b: ['full_kv', 'hybrid_novel'],
+      qwen2_5_3b_cf2_val: ['full_kv', 'cf2_c2b_unified', 'cf2_c2c_calibrated'],
       smollm2_1_7b: ['full_kv', 'hybrid_novel'],
       smollm2_1_7b_8k: ['full_kv', 'h2o_age_norm', 'hybrid_novel'],
     };
@@ -133,12 +140,20 @@ describe('context folding sealed blind_test dataset', () => {
       },
     ]);
 
+    expect(getMethodGuide('full_kv', 'qwen2_5_3b_cf2_val')?.references).toEqual([
+      {
+        label: MODEL_LINKS.qwen2_5_3b.label,
+        href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
+        kind: 'model',
+      },
+    ]);
     // Verified arXiv links on baseline papers
     expect(METHOD_GUIDES.quest_query_aware.references[0].href).toBe('https://arxiv.org/abs/2406.10774');
     expect(METHOD_GUIDES.h2o_age_norm.references[0].href).toBe('https://arxiv.org/abs/2306.14048');
     expect(METHOD_GUIDES.snapkv_maxpool5.references[0].href).toBe('https://arxiv.org/abs/2404.14469');
     expect(METHOD_GUIDES.streaming_rerotated.references[0].href).toBe('https://arxiv.org/abs/2309.17453');
     expect(METHOD_GUIDES.hybrid_delta.references[0].href).toBe('https://arxiv.org/abs/2406.06484');
+    expect(METHOD_GUIDES.kvmerger_cosine.references[0].href).toBe('https://arxiv.org/abs/2407.08454');
   });
 
   it('ships four plain-English Concept Guide topics with zero em dashes', () => {

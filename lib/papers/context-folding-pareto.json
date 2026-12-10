@@ -330,20 +330,6 @@
           "note": "Strictly Pareto-dominant on GQA 8:1 too: 66.4% fwe_agg (86% of Full KV, 2.06x vs Sparse-Only p_holm=0.0007), 41.7% retrieval, 41.5% macro at 7.38x compression (19.6 MiB vs 144.5 MiB Full KV)."
         },
         {
-          "id": "cf2_c2b_unified",
-          "name": "CF2 (4K val, N=24, 15% strict bytes)",
-          "group": "ours",
-          "color": "#E1523D",
-          "comp": 6.67,
-          "retr": 79.2,
-          "agg": 69.7,
-          "memMib": 21.58,
-          "macro": null,
-          "ppl": 8.41,
-          "hero": false,
-          "note": "Context Folding 2.0 (preliminary 4K val split, N=24, 0 learned params, 15.0% strict KV bytes): 100.0% S-NIAH (24/24, 100% of val Full KV), 58.3% MK-NIAH overflow (14/24, 70.0% of val Full KV), 69.7% fwe_agg (89.0% of val Full KV), PPL 8.41 (+0.48 vs val Full KV 7.94). Val-split point shown alongside sealed blind_test baselines for comparison (matched val Full KV: 91.7% retr, 78.3% agg, 7.94 PPL; long_qa pending)."
-        },
-        {
           "id": "full_kv",
           "name": "Full KV (100% Oracle)",
           "group": "oracle",
@@ -472,6 +458,99 @@
       ],
       "length": 4096,
       "sampleCount": 24
+    },
+    "qwen2_5_3b_cf2_val": {
+      "label": "Qwen2.5-3B CF2 (GQA 8:1, 4K val preliminary, N=24 core / N=12 QA, 15.0% strict bytes)",
+      "status": "val_preliminary",
+      "length": 4096,
+      "sampleCount": 24,
+      "splitDigest": "fadcb987956e89a1",
+      "fullKvMib": 144.36,
+      "dominatedBox": {
+        "xMin": 6.4,
+        "xMax": 7.2,
+        "yMin": 12,
+        "yMax": 77.1,
+        "zMin": 0,
+        "zMax": 72.6
+      },
+      "points": [
+        {
+          "id": "cf2_c2c_calibrated",
+          "name": "CF2 C2-C Calibrated (Ours)",
+          "group": "ours",
+          "color": "#E1523D",
+          "comp": 7.2,
+          "retr": 77.1,
+          "agg": 72.6,
+          "memMib": 20.06,
+          "macro": 71.3,
+          "ppl": 8.36,
+          "qaExactContainment": 58.3,
+          "hero": true,
+          "note": "Document-only 2x2 Gauss-Newton quenched FW + Bessel calibration (0 learned params): 71.3% 4-task macro (82.7% of val Full KV), 77.1% retr, 72.6% agg, 58.3% long_qa exact containment, 8.36 PPL at 7.20x (20.1 MiB)."
+        },
+        {
+          "id": "cf2_c2b_unified",
+          "name": "CF2 C2-B Unified (Ours)",
+          "group": "ours",
+          "color": "#0D9488",
+          "comp": 7.19,
+          "retr": 79.2,
+          "agg": 69.7,
+          "memMib": 20.07,
+          "macro": 65.3,
+          "ppl": 8.41,
+          "qaExactContainment": 33.3,
+          "hero": false,
+          "note": "Zero-param RHT-Q4 + spectral-RoPE Ward + replay: highest exact retrieval at 79.2% (100% S-NIAH), 69.7% agg, 33.3% long_qa exact containment, 65.3% macro, 8.41 PPL at 7.19x (20.1 MiB)."
+        },
+        {
+          "id": "cf2_c2c_surp",
+          "name": "CF2 C2-C + Surprisal (Ours)",
+          "group": "ours",
+          "color": "#2563EB",
+          "comp": 7.2,
+          "retr": 77.1,
+          "agg": 57.8,
+          "memMib": 20.06,
+          "macro": 69.7,
+          "ppl": 8.38,
+          "qaExactContainment": 66.7,
+          "hero": false,
+          "note": "C2-C calibrated + causal surprisal span scoring: strongest long_qa exact containment among compressed methods (66.7%), 77.1% retr, 57.8% agg, 69.7% macro, 8.38 PPL at 7.20x (20.1 MiB)."
+        },
+        {
+          "id": "full_kv",
+          "name": "Full KV (100% Oracle)",
+          "group": "oracle",
+          "color": "#1F2937",
+          "comp": 1,
+          "retr": 91.7,
+          "agg": 78.3,
+          "memMib": 144.36,
+          "macro": 86.2,
+          "ppl": 7.94,
+          "qaExactContainment": 83.3,
+          "hero": false,
+          "note": "Uncompressed BF16 KV cache (100% bytes) on the matched 4K val split: 91.7% retr, 78.3% agg, 83.3% long_qa exact containment, 86.2% macro, 7.94 PPL."
+        },
+        {
+          "id": "kvmerger_cosine",
+          "name": "KVMerger (arXiv:2407.08454)",
+          "group": "baseline",
+          "color": "#EA580C",
+          "comp": 6.69,
+          "retr": 14.6,
+          "agg": 25.1,
+          "memMib": 21.58,
+          "macro": 13.6,
+          "ppl": 11.05,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Cosine-thresholded Gaussian KV merging at matched 15.0% bytes (21.6 MiB): drops to 14.6% retr, 25.1% agg, 0.0% long_qa exact containment, 13.6% macro, and 11.05 PPL."
+        }
+      ]
     },
     "smollm2_1_7b": {
       "label": "SmolLM2-1.7B (Full MHA, Sealed blind_test, N=24, L=4096)",

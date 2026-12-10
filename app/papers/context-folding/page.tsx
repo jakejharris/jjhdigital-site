@@ -76,7 +76,9 @@ const structuredData = {
       '@id': `${pageUrl}#dataset-${key}`,
       name: ds.label,
       description:
-        'Sealed blind_test benchmark results comparing Context Folding against O(1) and O(L) KV compression baselines under strict_byte_match=True and query-blind doc_then_query evaluation.',
+        ds.status === 'val_preliminary'
+          ? 'Preliminary 4K validation benchmark results comparing Context Folding 2.0 (CF2) variants against Full KV and KVMerger under strict 15.0% KV byte accounting and query-blind doc_then_query evaluation.'
+          : 'Sealed blind_test benchmark results comparing Context Folding against O(1) and O(L) KV compression baselines under strict_byte_match=True and query-blind doc_then_query evaluation.',
       url: pageUrl,
       identifier: ds.splitDigest,
       creator: {
@@ -211,11 +213,13 @@ export default function ContextFoldingPaperPage() {
               >
                 {index === 0
                   ? 'Sealed blind_test results'
-                  : (ds.length ?? 4096) >= 16384
-                    ? 'Long-context (16K) sealed blind_test results'
-                    : (ds.length ?? 4096) >= 8192
-                      ? 'Long-context (8K) sealed blind_test results'
-                      : 'Confirmatory sealed blind_test results'}
+                  : ds.status === 'val_preliminary'
+                    ? 'Preliminary Context Folding 2.0 (val split) results'
+                    : (ds.length ?? 4096) >= 16384
+                      ? 'Long-context (16K) sealed blind_test results'
+                      : (ds.length ?? 4096) >= 8192
+                        ? 'Long-context (8K) sealed blind_test results'
+                        : 'Confirmatory sealed blind_test results'}
               </h2>
               <p className="paper-section-note">
                 {ds.label}. Higher is better for Compression, Retrieval, Aggregation,
@@ -275,7 +279,10 @@ export default function ContextFoldingPaperPage() {
             </div>
 
             <p className="paper-digest-full">
-              Sealed split digest (SHA-256): <code>{ds.splitDigest}</code>
+              {ds.status === 'val_preliminary'
+                ? 'Validation split digest (SHA-256 prefix): '
+                : 'Sealed split digest (SHA-256): '}
+              <code>{ds.splitDigest}</code>
             </p>
           </section>
         ))}
