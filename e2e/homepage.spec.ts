@@ -950,10 +950,20 @@ test.describe('Models and Papers studio buttons', () => {
     await settled(page);
 
     await expect(die(page)).toHaveAttribute('title', 'Roll for another edition · Shift + Space goes back');
+    await expect(page.locator('.die')).toHaveCSS('width', '36px');
+    await expect(page.locator('.die')).toHaveCSS('height', '36px');
     await expect(page.locator('.die .die-face')).toHaveCount(6);
     await expect(page.locator('.die .die-shadow')).toHaveCount(1);
     await expect(page.locator('.die .die-voxel')).toHaveCount(8);
-    await expect(page.locator('.die .die-face-front')).toHaveCSS('border-top-width', '2px');
+    await expect(page.locator('.die .die-ascii-back .die-ascii-char')).toHaveCount(3);
+    await expect(page.locator('.die .die-ascii-front .die-ascii-char')).toHaveCount(3);
+    await expect(page.locator('.die .die-ascii-back')).toHaveCSS('z-index', '0');
+    await expect(page.locator('.die .die-stage')).toHaveCSS('z-index', '2');
+    await expect(page.locator('.die .die-ascii-front')).toHaveCSS('z-index', '3');
+    expect(await page.locator('.die').evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2.5px');
+    // Chromium floors fractional border widths to whole device pixels at dpr=1.
+    const expectedBorder = await page.evaluate(() => `${Math.floor(2.5 * devicePixelRatio) / devicePixelRatio}px`);
+    await expect(page.locator('.die .die-face-front')).toHaveCSS('border-top-width', expectedBorder);
 
     // Hovering .mood-die tilts the 3D cube around its true geometric center (z = -half)
     // so the cube stays centered within <= 1.5px of .mood-die on both X and Y.
@@ -985,11 +995,15 @@ test.describe('Models and Papers studio buttons', () => {
       expect(bounce).toBeTruthy();
       expect(['tl', 'tr', 'br', 'bl']).toContain(corner);
       if (i === 0) {
-        // Voxel corner-corruption burst animates via WAAPI while rolling.
-        const voxelAnims = await page.locator('.die-voxels').evaluate(
-          (el) => el.getAnimations({ subtree: true }).length,
-        );
+        // Voxel + layered back/front ASCII corner bursts animate via WAAPI while rolling.
+        const [voxelAnims, asciiBackAnims, asciiFrontAnims] = await Promise.all([
+          page.locator('.die-voxels').evaluate((el) => el.getAnimations({ subtree: true }).length),
+          page.locator('.die-ascii-back').evaluate((el) => el.getAnimations({ subtree: true }).length),
+          page.locator('.die-ascii-front').evaluate((el) => el.getAnimations({ subtree: true }).length),
+        ]);
         expect(voxelAnims).toBe(8);
+        expect(asciiBackAnims).toBe(3);
+        expect(asciiFrontAnims).toBe(3);
       }
       bounces.push(bounce);
       corners.push(corner);
@@ -1011,11 +1025,12 @@ test.describe('Models and Papers studio buttons', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/i);
     await expect(page.getByRole('heading', { name: /3D Craps-Table Die/ })).toBeVisible();
 
-    // Test stroke weight chips on both 1x and 1.6x loupes.
+    // Test stroke weight chips on both 36px 1x and 48px loupe dice.
     const die1x = page.locator('.lab-tester-die:not(.lab-tester-die-lg) .die');
     const die1xFace = die1x.locator('.die-face-front');
     const dieLoupeFace = page.locator('.lab-tester-die-lg .die-face-front');
-    await expect(die1xFace).toHaveCSS('border-top-width', '2px');
+    await expect(die1x).toHaveCSS('width', '36px');
+    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2.5px');
     const defaultLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
 
     await page.getByRole('button', { name: '1.5px', exact: true }).click();
@@ -1023,14 +1038,17 @@ test.describe('Models and Papers studio buttons', () => {
     const thinLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
     expect(thinLoupeStroke).toBeLessThan(defaultLoupeStroke);
 
-    await page.getByRole('button', { name: '2.5px', exact: true }).click();
-    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2.5px');
+    await page.getByRole('button', { name: '2px', exact: true }).click();
+    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2px');
+
+    await page.getByRole('button', { name: '3px', exact: true }).click();
+    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('3px');
+    await expect(die1xFace).toHaveCSS('border-top-width', '3px');
     const boldLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
     expect(boldLoupeStroke).toBeGreaterThan(defaultLoupeStroke);
 
-    await page.getByRole('button', { name: '2px (Default)', exact: true }).click();
-    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('');
-    await expect(die1xFace).toHaveCSS('border-top-width', '2px');
+    await page.getByRole('button', { name: '2.5px (Default)', exact: true }).click();
+    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2.5px');
 
     // Test all 6 bounce trigger buttons.
     for (const label of ['1 · High Toss', '2 · Rail Carom', '3 · Low Skim', '4 · Corner Pitch', '5 · Corkscrew', '6 · Table Roll']) {
@@ -1131,5 +1149,153 @@ test.describe('Models and Papers studio buttons', () => {
       fbBox!.y < errBox!.y + errBox!.height &&
       fbBox!.y + fbBox!.height > errBox!.y;
     expect(overlaps).toBe(false);
+  });
+
+  test('V1 Inline Reveal phone specimen stays stable under desktop hover at 402px, 390px, and 320px and copies on click', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/design-lab/home-layout');
+
+    const widthGroup = page.getByRole('group', { name: 'Phone frame width', exact: true });
+    const v1Card = page.locator('.lab-variation-card').first();
+    const phoneFrame = v1Card.locator('.lab-phone-frame');
+    const emailBtn = phoneFrame.locator('.homepage-email-button');
+    const dieBtn = phoneFrame.locator('.mood-die');
+
+    for (const width of [402, 390, 320]) {
+      await widthGroup.getByRole('button', { name: `${width}px`, exact: true }).click();
+      await page.mouse.move(10, 10);
+      await emailBtn.scrollIntoViewIfNeeded();
+      await expect(emailBtn).not.toHaveAttribute('data-expanded', 'true');
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+
+      const beforeBox = (await emailBtn.boundingBox())!;
+      const leavesPromise = emailBtn.evaluate((el) => new Promise<number>((resolve) => {
+        let leaves = 0;
+        const onLeave = () => { leaves += 1; };
+        el.addEventListener('pointerleave', onLeave);
+        setTimeout(() => {
+          el.removeEventListener('pointerleave', onLeave);
+          resolve(leaves);
+        }, 260);
+      }));
+
+      await page.mouse.move(beforeBox.x + beforeBox.width / 2, beforeBox.y + beforeBox.height / 2);
+      await page.waitForTimeout(220);
+      await expect(emailBtn).toHaveAttribute('data-expanded', 'true');
+      expect(await leavesPromise).toBe(0);
+
+      const [expandedBox, dieBox, frameBox] = await Promise.all([
+        emailBtn.boundingBox(),
+        dieBtn.boundingBox(),
+        phoneFrame.boundingBox(),
+      ]);
+      expect(Math.abs(expandedBox!.x - beforeBox.x)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(expandedBox!.y - beforeBox.y)).toBeLessThanOrEqual(0.5);
+      expect(expandedBox!.width).toBeGreaterThan(beforeBox.width + 60);
+      expect(expandedBox!.x + expandedBox!.width).toBeLessThanOrEqual(frameBox!.x + frameBox!.width);
+      const overlapsDie =
+        expandedBox!.x < dieBox!.x + dieBox!.width &&
+        expandedBox!.x + expandedBox!.width > dieBox!.x &&
+        expandedBox!.y < dieBox!.y + dieBox!.height &&
+        expandedBox!.y + expandedBox!.height > dieBox!.y;
+      expect(overlapsDie).toBe(false);
+
+      // Clicking at the stationary pointer position copies reliably.
+      if (width === 402) {
+        await page.mouse.click(beforeBox.x + beforeBox.width / 2, beforeBox.y + beforeBox.height / 2);
+        await expect(emailBtn).toHaveAttribute('data-copied', 'true');
+        await expect(phoneFrame.getByRole('status', { name: 'Contact' })).toHaveText('Copied to clipboard');
+      }
+    }
+  });
+
+  test('V2 click-to-reveal Email collapses monotonically with underline locked to right edge (zero snap-back)', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await settled(page);
+
+    const emailBtn = page.getByRole('button', { name: /Copy jake/ });
+    const restWidth = (await emailBtn.boundingBox())!.width;
+
+    await emailBtn.click();
+    await page.mouse.move(10, 10);
+    await expect(emailBtn).toHaveAttribute('data-expanded', 'true');
+    await expect(emailBtn).toHaveAttribute('data-copied', 'true');
+    await expect.poll(async () => (await emailBtn.boundingBox())!.width).toBeGreaterThan(restWidth + 60);
+    const fullWidth = (await emailBtn.boundingBox())!.width;
+
+    // Wait until just before the 2400ms collapse timer fires, then record every rAF frame.
+    await page.waitForTimeout(1900);
+    const samples = await emailBtn.evaluate((btn) => new Promise<{
+      t: number;
+      btnW: number;
+      ruleR: number;
+      inkR: number;
+      inkOp: number;
+    }[]>((resolve) => {
+      const rule = btn.querySelector('.studio-btn-rule')!;
+      const ink = btn.querySelector('.studio-btn-rule-ink')!;
+      const out: { t: number; btnW: number; ruleR: number; inkR: number; inkOp: number }[] = [];
+      let collapseStart: number | null = null;
+      const started = performance.now();
+
+      const tick = () => {
+        const now = performance.now();
+        if (collapseStart === null && !btn.hasAttribute('data-expanded')) {
+          collapseStart = now;
+        }
+        if (collapseStart !== null) {
+          const bR = btn.getBoundingClientRect();
+          const rR = rule.getBoundingClientRect();
+          const iR = ink.getBoundingClientRect();
+          const inkOp = Number.parseFloat(getComputedStyle(ink).opacity);
+          out.push({
+            t: Math.round(now - collapseStart),
+            btnW: Number(bR.width.toFixed(1)),
+            ruleR: Number(rR.right.toFixed(1)),
+            inkR: Number(iR.right.toFixed(1)),
+            inkOp: Number(inkOp.toFixed(3)),
+          });
+          if (now - collapseStart >= 460) {
+            resolve(out);
+            return;
+          }
+        }
+        if (now - started >= 1500) {
+          resolve(out);
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }));
+
+    expect(samples.length).toBeGreaterThanOrEqual(10);
+
+    // Width must decrease monotonically (tolerance 0.5px for subpixel rounding).
+    for (let i = 1; i < samples.length; i++) {
+      expect(samples[i].btnW).toBeLessThanOrEqual(samples[i - 1].btnW + 0.5);
+    }
+
+    // At least 6 distinct intermediate widths strictly between restWidth and fullWidth (never a 1-frame snap!).
+    const intermediateWidths = new Set(
+      samples
+        .map((s) => Math.round(s.btnW))
+        .filter((w) => w > restWidth + 2 && w < fullWidth - 2),
+    );
+    expect(intermediateWidths.size).toBeGreaterThanOrEqual(6);
+
+    // Accent underline's visible right edge stays locked to the base rule right edge within <= 2px.
+    const visibleInkFrames = samples.filter((s) => s.inkOp > 0.01);
+    expect(visibleInkFrames.length).toBeGreaterThanOrEqual(4);
+    for (const frame of visibleInkFrames) {
+      expect(Math.abs(frame.inkR - frame.ruleR)).toBeLessThanOrEqual(2);
+    }
+
+    // Final width settles cleanly back to restWidth with zero active animations.
+    expect(Math.abs(samples[samples.length - 1].btnW - restWidth)).toBeLessThanOrEqual(1);
+    await page.waitForFunction(() => document.getAnimations().length === 0);
   });
 });

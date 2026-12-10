@@ -145,8 +145,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   color: inherit;
   touch-action: manipulation;
@@ -156,11 +156,11 @@
 .mood-die::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -5px;
   border: 1px solid currentColor;
   border-radius: inherit;
   opacity: 0;
-  transform: scale(.82);
+  transform: scale(.84);
   pointer-events: none;
 }
 
@@ -172,22 +172,25 @@
 
 /* Genuine 6-faced paper-and-ink 3D CSS die with grounded contact shadow. */
 .die {
+  --die-stroke: 2.5px;
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--die-size, 22px);
-  height: var(--die-size, 22px);
+  width: var(--die-size, 36px);
+  height: var(--die-size, 36px);
   overflow: visible;
+  isolation: isolate;
   pointer-events: none;
 }
 
 .die-shadow {
   position: absolute;
   left: 50%;
-  bottom: -5px;
-  width: calc(var(--die-size, 22px) * 0.96);
-  height: 5px;
-  margin-left: calc(var(--die-size, 22px) * -0.48);
+  bottom: calc(var(--die-size, 36px) * -0.18);
+  z-index: 0;
+  width: calc(var(--die-size, 36px) * 0.96);
+  height: calc(var(--die-size, 36px) * 0.19);
+  margin-left: calc(var(--die-size, 36px) * -0.48);
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
@@ -201,9 +204,11 @@
 }
 
 .die-stage {
-  width: var(--die-size, 22px);
-  height: var(--die-size, 22px);
-  perspective: calc(var(--die-size, 22px) * 9);
+  position: relative;
+  z-index: 2;
+  width: var(--die-size, 36px);
+  height: var(--die-size, 36px);
+  perspective: calc(var(--die-size, 36px) * 9);
   perspective-origin: 50% 50%;
 }
 
@@ -211,7 +216,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  transform-origin: 50% 50% calc(var(--die-half, 11px) * -1);
+  transform-origin: 50% 50% calc(var(--die-half, 18px) * -1);
   transform-style: preserve-3d;
 }
 
@@ -230,39 +235,39 @@
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  padding: max(1.5px, calc(var(--die-size, 22px) * 0.095));
+  padding: max(1.5px, calc(var(--die-size, 36px) * 0.1));
   background-color: var(--homepage-background);
-  border: var(--die-stroke, max(2px, calc(var(--die-size, 22px) * 0.09))) solid currentColor;
-  border-radius: 2px;
+  border: var(--die-stroke, 2.5px) solid currentColor;
+  border-radius: max(2px, calc(var(--die-size, 36px) * 0.075));
   backface-visibility: hidden;
 }
 
 .die-face-front {
-  transform: rotateY(0deg) translateZ(var(--die-half, 11px));
+  transform: rotateY(0deg) translateZ(var(--die-half, 18px));
 }
 
 .die-face-back {
-  transform: rotateY(180deg) translateZ(var(--die-half, 11px));
+  transform: rotateY(180deg) translateZ(var(--die-half, 18px));
   background-color: color-mix(in srgb, var(--homepage-ink) 5%, var(--homepage-background));
 }
 
 .die-face-right {
-  transform: rotateY(90deg) translateZ(var(--die-half, 11px));
+  transform: rotateY(90deg) translateZ(var(--die-half, 18px));
   background-color: color-mix(in srgb, var(--homepage-ink) 7%, var(--homepage-background));
 }
 
 .die-face-left {
-  transform: rotateY(-90deg) translateZ(var(--die-half, 11px));
+  transform: rotateY(-90deg) translateZ(var(--die-half, 18px));
   background-color: color-mix(in srgb, var(--homepage-ink) 4%, var(--homepage-background));
 }
 
 .die-face-top {
-  transform: rotateX(90deg) translateZ(var(--die-half, 11px));
+  transform: rotateX(90deg) translateZ(var(--die-half, 18px));
   background-color: color-mix(in srgb, var(--homepage-background) 93%, #ffffff);
 }
 
 .die-face-bottom {
-  transform: rotateX(-90deg) translateZ(var(--die-half, 11px));
+  transform: rotateX(-90deg) translateZ(var(--die-half, 18px));
   background-color: color-mix(in srgb, var(--homepage-ink) 9%, var(--homepage-background));
 }
 
@@ -276,8 +281,8 @@
 }
 
 .die-pip {
-  width: max(2.75px, calc(var(--die-size, 22px) * 0.132));
-  height: max(2.75px, calc(var(--die-size, 22px) * 0.132));
+  width: max(2.75px, calc(var(--die-size, 36px) * 0.14));
+  height: max(2.75px, calc(var(--die-size, 36px) * 0.14));
   background: currentColor;
 }
 
@@ -307,6 +312,47 @@
   background: var(--homepage-accent, currentColor);
 }
 
+/* Minimal layered ASCII bursts: 3 characters behind the 3D cube (z-index 0)
+   and 3 characters above it (z-index 3) for tactile depth on every roll. */
+.die-ascii-back,
+.die-ascii-front {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.die-ascii-back {
+  z-index: 0;
+}
+
+.die-ascii-front {
+  z-index: 3;
+}
+
+.die-ascii-char {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: calc(var(--die-size, 36px) * 0.28);
+  height: calc(var(--die-size, 36px) * 0.28);
+  font-size: calc(var(--die-size, 36px) * 0.25);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+.die-ascii-char[data-tone='accent'] {
+  color: var(--homepage-accent, currentColor);
+}
+
 /* No. 217 Gold Foil: metallic 7-pip face and gilded cube edges. */
 .die[data-foil='true'] .die-face {
   border-color: #e8c470;
@@ -330,6 +376,14 @@
   background: #fff1c4;
 }
 
+.die[data-foil='true'] .die-ascii-char {
+  color: #f3d48a;
+}
+
+.die[data-foil='true'] .die-ascii-char[data-tone='accent'] {
+  color: #fff1c4;
+}
+
 .mood-die:focus-visible::before {
   opacity: .22;
   transform: scale(1);
@@ -350,7 +404,7 @@
 
 .mood-error {
   position: absolute;
-  top: 52px;
+  top: 62px;
   right: 0;
   font-size: 13px;
   line-height: 1.6;
@@ -690,43 +744,59 @@ button.homepage-email-button {
 }
 
 .email-reveal-track {
-  display: inline-grid;
-  grid-template-columns: 1fr 0fr;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-}
-
-.email-reveal-track[data-expanded='true'] {
-  grid-template-columns: 0fr 1fr;
+  overflow: hidden;
+  vertical-align: middle;
 }
 
 .email-label-short,
 .email-label-full {
-  overflow: hidden;
   white-space: nowrap;
-  min-width: 0;
+  width: max-content;
   display: inline-flex;
   align-items: center;
+}
+
+.email-label-short {
+  position: relative;
+  opacity: 1;
+}
+
+.email-label-full {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.email-reveal-track[data-expanded='true'] .email-label-short {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.email-reveal-track[data-expanded='true'] .email-label-full {
+  position: relative;
+  inset-block: auto;
+  left: auto;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .email-label-short-inner {
   display: inline-flex;
   align-items: center;
-  opacity: 1;
 }
 
 .email-label-full-inner {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  opacity: 0;
-}
-
-.email-reveal-track[data-expanded='true'] .email-label-short-inner {
-  opacity: 0;
-}
-
-.email-reveal-track[data-expanded='true'] .email-label-full-inner {
-  opacity: 1;
 }
 
 .homepage-email-button:focus-visible,
@@ -758,31 +828,16 @@ button.homepage-email-button {
   transform: scale(1);
 }
 
-/* While collapsing from the expanded address back to Email, keep the accent
-   rule locked to 100% of the shrinking track width as it crossfades smoothly
-   into the resting base hairline. */
-:where(.homepage-email-button[data-collapsing='true']:not(:focus-visible):not(:active)) .studio-btn-rule-ink {
-  transform: scaleX(1);
-  opacity: 0;
-}
-
-:where(.homepage-email-button[data-collapsing='true']:not(:focus-visible):not(:active)) .studio-btn-rule-head {
-  transform: scale(.65);
-  opacity: 0;
-}
-
 @media (hover: hover) {
   .homepage-email-button:hover,
   .homepage-email-button[data-variant='full']:hover {
     color: var(--homepage-accent);
   }
-  .homepage-email-button:hover .studio-btn-rule-ink,
-  .homepage-email-button[data-collapsing='true']:hover .studio-btn-rule-ink {
+  .homepage-email-button:hover .studio-btn-rule-ink {
     opacity: 1;
     transform: scaleX(1);
   }
-  .homepage-email-button:hover .studio-btn-rule-head,
-  .homepage-email-button[data-collapsing='true']:hover .studio-btn-rule-head {
+  .homepage-email-button:hover .studio-btn-rule-head {
     opacity: 1;
     transform: scale(1);
     transition-delay: 140ms;
@@ -1130,21 +1185,26 @@ button.homepage-email-button {
   .homepage-email-button:active {
     transition: transform 55ms cubic-bezier(.2,0,0,1), color 80ms ease-out;
   }
-  .email-reveal-track {
-    transition: grid-template-columns 340ms cubic-bezier(.22,1,.36,1);
+  .email-label-short {
+    transition: opacity 160ms ease-out 60ms;
   }
-  .email-label-short-inner,
-  .email-label-full-inner {
-    transition: opacity 260ms ease-out;
+  .email-label-full {
+    transition: opacity 110ms ease-out;
+  }
+  .email-reveal-track[data-expanded='true'] .email-label-short {
+    transition: opacity 100ms ease-out;
+  }
+  .email-reveal-track[data-expanded='true'] .email-label-full {
+    transition: opacity 180ms ease-out 40ms;
   }
   .homepage-email-button .studio-btn-rule::before {
-    transition: opacity 280ms ease-out;
+    transition: opacity 240ms ease-out;
   }
   .homepage-email-button .studio-btn-rule-ink {
-    transition: transform 340ms cubic-bezier(.22,1,.36,1), opacity 280ms ease-out;
+    transition: transform 280ms cubic-bezier(.22,1,.36,1), opacity 240ms ease-out;
   }
   .homepage-email-button .studio-btn-rule-head {
-    transition: transform 340ms cubic-bezier(.22,1,.36,1), opacity 280ms ease-out;
+    transition: transform 220ms cubic-bezier(.22,1,.36,1), opacity 200ms ease-out;
   }
   .studio-btn {
     transition:
@@ -1212,7 +1272,9 @@ button.homepage-email-button {
   .studio-btn-arrow-back {
     transform: scaleX(-1) !important;
   }
-  .die-voxels {
+  .die-voxels,
+  .die-ascii-back,
+  .die-ascii-front {
     display: none !important;
   }
 }
@@ -1378,8 +1440,8 @@ button.homepage-email-button {
 }
 
 .lab-tester-die-lg {
-  width: 68px;
-  height: 68px;
+  width: 76px;
+  height: 76px;
 }
 
 .lab-bounce-readout {
@@ -1655,7 +1717,7 @@ button.homepage-email-button {
 .lab-phone-foot-die .mood-controls {
   grid-area: auto;
   justify-self: start;
-  margin-left: -11px;
+  margin-left: -10px;
 }
 
 .lab-phone-nav {
@@ -1666,17 +1728,27 @@ button.homepage-email-button {
 }
 
 .lab-phone-bar-inline-all {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'nav die'
+    'email email';
+  align-items: start;
+  column-gap: 12px;
+  row-gap: 6px;
 }
 
-.lab-phone-inline-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 4px 16px;
+.lab-phone-bar-inline-all .lab-phone-nav {
+  grid-area: nav;
+}
+
+.lab-phone-bar-inline-all .lab-phone-die {
+  grid-area: die;
+  justify-self: end;
+}
+
+.lab-phone-inline-email {
+  grid-area: email;
   min-width: 0;
 }
 

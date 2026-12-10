@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildAsciiBurstKeyframes,
   buildBounceKeyframes,
   buildVoxelBurstKeyframes,
   createBounceBag,
   createCornerBag,
+  DIE_ASCII_BACK_COUNT,
+  DIE_ASCII_COUNT,
+  DIE_ASCII_FRONT_COUNT,
+  DIE_ASCII_GLYPHS,
   DIE_BOUNCE_PROFILES,
   DIE_CORNERS,
   DIE_VOXEL_COUNT,
@@ -170,10 +175,60 @@ describe('3D die physics', () => {
     }
   });
 
-  it('produces crisp resting transforms aligned to z = -halfSize', () => {
+  it('produces crisp resting transforms aligned to z = -halfSize (default 18px for 36px die)', () => {
+    expect(restingCubeTransform(1)).toBe('translate3d(0px, 0px, -18px) rotateX(0deg) rotateY(0deg) rotateZ(0deg)');
     expect(restingCubeTransform(1, 11)).toBe('translate3d(0px, 0px, -11px) rotateX(0deg) rotateY(0deg) rotateZ(0deg)');
     expect(restingCubeTransform(7, 11)).toBe('translate3d(0px, 0px, -11px) rotateX(0deg) rotateY(0deg) rotateZ(0deg)');
-    expect(restingCubeTransform(4, 11)).toContain('rotateX(90deg) rotateY(0deg)');
-    expect(restingCubeTransform(6, 11)).toContain('rotateX(0deg) rotateY(180deg)');
+    expect(restingCubeTransform(4, 18)).toContain('rotateX(90deg) rotateY(0deg)');
+    expect(restingCubeTransform(6, 18)).toContain('rotateX(0deg) rotateY(180deg)');
+  });
+
+  it('builds layered back+front ASCII burst keyframes using verified Inter glyphs without Math.random', () => {
+    const mathRandomSpy = vi.spyOn(Math, 'random');
+    try {
+      expect(DIE_ASCII_BACK_COUNT).toBe(3);
+      expect(DIE_ASCII_FRONT_COUNT).toBe(3);
+      expect(DIE_ASCII_COUNT).toBe(6);
+
+      for (const corner of DIE_CORNERS) {
+        const ascii = buildAsciiBurstKeyframes(corner, 36, 760, 'high-toss', 3);
+        expect(ascii.corner).toBe(corner);
+        expect(ascii.duration).toBeLessThanOrEqual(760);
+        expect(ascii.chars).toHaveLength(6);
+
+        const back = ascii.chars.filter((c) => c.layer === 'back');
+        const front = ascii.chars.filter((c) => c.layer === 'front');
+        expect(back).toHaveLength(3);
+        expect(front).toHaveLength(3);
+        expect(back.map((c) => c.layerIndex)).toEqual([0, 1, 2]);
+        expect(front.map((c) => c.layerIndex)).toEqual([0, 1, 2]);
+
+        const glyphs = new Set(ascii.chars.map((c) => c.glyph));
+        expect(glyphs.size).toBe(6);
+        for (const spec of ascii.chars) {
+          expect(DIE_ASCII_GLYPHS).toContain(spec.glyph);
+          expect(spec.keyframes[0].offset).toBe(0);
+          expect(spec.keyframes[0].opacity).toBe(0);
+          expect(spec.keyframes[spec.keyframes.length - 1].offset).toBe(1);
+          expect(spec.keyframes[spec.keyframes.length - 1].opacity).toBe(0);
+          for (let i = 0; i < spec.keyframes.length - 1; i++) {
+            expect(spec.keyframes[i].easing).toBe('steps(1, end)');
+          }
+          for (const frame of spec.keyframes) {
+            expect(String(frame.transform)).toMatch(/^translate3d\(-?\d+px, -?\d+px, 0px\)$/);
+          }
+        }
+      }
+
+      // Deterministic across repeated calls, varies across rolls.
+      const roll1 = buildAsciiBurstKeyframes('tr', 36, 740, 'rail-carom', 1).chars.map((c) => c.glyph).join('');
+      const roll1Again = buildAsciiBurstKeyframes('tr', 36, 740, 'rail-carom', 1).chars.map((c) => c.glyph).join('');
+      const roll2 = buildAsciiBurstKeyframes('tr', 36, 740, 'rail-carom', 2).chars.map((c) => c.glyph).join('');
+      expect(roll1).toBe(roll1Again);
+      expect(roll1).not.toBe(roll2);
+      expect(mathRandomSpy).not.toHaveBeenCalled();
+    } finally {
+      mathRandomSpy.mockRestore();
+    }
   });
 });

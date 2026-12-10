@@ -5,6 +5,7 @@ import {
   type FocusEvent, type PointerEvent,
 } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { useIsomorphicLayoutEffect } from '@/components/wordmark-shared';
 import { decodeAt, decodeLength, type DecodedCell, type DecodeMode } from '@/lib/button-decode';
 
 export type EmailCopyVariant = 'inline-reveal' | 'click-reveal' | 'full' | 'monogram';
@@ -28,11 +29,16 @@ export default function EmailCopy({
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [collapsing, setCollapsing] = useState(false);
   const [cells, setCells] = useState<DecodedCell[] | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const collapseTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const prevExpandedRef = useRef(false);
+  const trackRef = useRef<HTMLSpanElement>(null);
+  const shortRef = useRef<HTMLSpanElement>(null);
+  const fullRef = useRef<HTMLSpanElement>(null);
+  const ruleInkRef = useRef<HTMLSpanElement>(null);
+  const ruleHeadRef = useRef<HTMLSpanElement>(null);
+  const trackAnimRef = useRef<Animation | null>(null);
+  const ruleAnimsRef = useRef<Animation[]>([]);
   const rafRef = useRef(0);
   const passCountRef = useRef(0);
   const copyReqRef = useRef(0);
@@ -46,6 +52,17 @@ export default function EmailCopy({
     state === 'copied' ||
     state === 'failed' ||
     (expandOnHover && (hovered || focused));
+
+  const cancelRuleAnims = useCallback(() => {
+    for (const anim of ruleAnimsRef.current) anim.cancel();
+    ruleAnimsRef.current = [];
+  }, []);
+
+  const cancelMotionAnims = useCallback(() => {
+    trackAnimRef.current?.cancel();
+    trackAnimRef.current = null;
+    cancelRuleAnims();
+  }, [cancelRuleAnims]);
 
   const stopDecode = useCallback(() => {
     if (rafRef.current) {
@@ -84,38 +101,115 @@ export default function EmailCopy({
     rafRef.current = requestAnimationFrame(step);
   }, []);
 
-  useEffect(() => {
+  // Animate concrete pixel width via WAAPI synchronously before paint so
+  // button width and both underline layers glide in exact lockstep with zero
+  // Frame-0 race and zero Chromium inline-grid 1fr/0fr snap-back.
+  useIsomorphicLayoutEffect(() => {
     const wasExpanded = prevExpandedRef.current;
     prevExpandedRef.current = expanded;
 
-    if (expanded) {
-      clearTimeout(collapseTimeout.current);
-      setCollapsing(false);
-      return;
+    if (isFullAlways || wasExpanded === expanded) return;
+
+    const track = trackRef.current;
+    const shortEl = shortRef.current;
+    const fullEl = fullRef.current;
+    if (!track || !shortEl || !fullEl) return;
+
+    const liveWidth = trackAnimRef.current?.playState === 'running'
+      ? track.getBoundingClientRect().width
+      : null;
+
+    cancelMotionAnims();
+
+    if (!allowsMotion() || typeof track.animate !== 'function') return;
+
+    const shortWidth = Math.max(44, Math.ceil(shortEl.getBoundingClientRect().width));
+    const fullWidth = Math.max(44, Math.ceil(fullEl.getBoundingClientRect().width));
+    const fromWidth = Math.max(44, liveWidth ?? (wasExpanded ? fullWidth : shortWidth));
+    const toWidth = expanded ? fullWidth : shortWidth;
+
+    if (Math.abs(fromWidth - toWidth) > 0.5) {
+      const anim = track.animate(
+        [{ width: `${fromWidth}px` }, { width: `${toWidth}px` }],
+        { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' },
+      );
+      trackAnimRef.current = anim;
+      const clearTrack = () => {
+        if (trackAnimRef.current === anim) trackAnimRef.current = null;
+      };
+      anim.addEventListener('finish', clearTrack, { once: true });
+      anim.addEventListener('cancel', clearTrack, { once: true });
     }
 
-    if (wasExpanded && allowsMotion()) {
-      clearTimeout(collapseTimeout.current);
-      setCollapsing(true);
-      collapseTimeout.current = setTimeout(() => setCollapsing(false), 360);
+    // On collapse back to resting idle (not hovered/focused), keep the accent
+    // rule locked 100% flush with the shrinking right edge while gently fading
+    // out into the base hairline.
+    if (wasExpanded && !expanded && !hovered && !focused) {
+      const activeRuleAnims: Animation[] = [];
+      const ink = ruleInkRef.current;
+      const head = ruleHeadRef.current;
+      if (ink && typeof ink.animate === 'function') {
+        activeRuleAnims.push(
+          ink.animate(
+            [
+              { transform: 'scaleX(1)', opacity: 1 },
+              { transform: 'scaleX(1)', opacity: 0 },
+            ],
+            { duration: 340, easing: 'ease-out', fill: 'none' },
+          ),
+        );
+      }
+      if (head && typeof head.animate === 'function') {
+        activeRuleAnims.push(
+          head.animate(
+            [
+              { transform: 'scale(1)', opacity: 1 },
+              { transform: 'scale(0.6)', opacity: 0 },
+            ],
+            { duration: 220, easing: 'ease-out', fill: 'none' },
+          ),
+        );
+      }
+      ruleAnimsRef.current = activeRuleAnims;
+      const lead = activeRuleAnims[0];
+      if (lead) {
+        const clearRules = () => {
+          if (ruleAnimsRef.current === activeRuleAnims) ruleAnimsRef.current = [];
+        };
+        lead.addEventListener('finish', clearRules, { once: true });
+        lead.addEventListener('cancel', clearRules, { once: true });
+      }
     }
-  }, [expanded]);
+  }, [expanded, isFullAlways, hovered, focused, cancelMotionAnims]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotionChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) return;
+      cancelMotionAnims();
+      stopDecode();
+    };
+    mq.addEventListener('change', onMotionChange);
+    return () => {
+      mq.removeEventListener('change', onMotionChange);
+    };
+  }, [cancelMotionAnims, stopDecode]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       clearTimeout(timeout.current);
-      clearTimeout(collapseTimeout.current);
+      cancelMotionAnims();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, []);
+  }, [cancelMotionAnims]);
 
   async function copyEmail() {
     const reqId = ++copyReqRef.current;
     clearTimeout(timeout.current);
-    clearTimeout(collapseTimeout.current);
-    setCollapsing(false);
+    cancelRuleAnims();
     try {
       await navigator.clipboard.writeText(email);
       if (!mountedRef.current || reqId !== copyReqRef.current) return;
@@ -136,6 +230,7 @@ export default function EmailCopy({
 
   function handlePointerEnter(event: PointerEvent<HTMLButtonElement>) {
     if (event.pointerType === 'touch') return;
+    cancelRuleAnims();
     setHovered(true);
     if (expandOnHover && !expanded) {
       runDecode(email, 'reveal');
@@ -151,6 +246,7 @@ export default function EmailCopy({
 
   function handleFocus(event: FocusEvent<HTMLButtonElement>) {
     if (event.currentTarget.matches(':focus-visible')) {
+      cancelRuleAnims();
       setFocused(true);
       if (expandOnHover && !expanded) runDecode(email, 'reveal');
     }
@@ -172,7 +268,6 @@ export default function EmailCopy({
           className="homepage-email-button"
           data-variant={variant}
           data-expanded={expanded ? 'true' : undefined}
-          data-collapsing={collapsing ? 'true' : undefined}
           data-copied={state === 'copied'}
           data-decoding={hasVisibleDecode ? 'true' : undefined}
           onPointerEnter={handlePointerEnter}
@@ -203,8 +298,8 @@ export default function EmailCopy({
               </span>
             </span>
           ) : (
-            <span className="email-reveal-track" data-expanded={expanded ? 'true' : undefined}>
-              <span className="email-label-short" aria-hidden={expanded}>
+            <span ref={trackRef} className="email-reveal-track" data-expanded={expanded ? 'true' : undefined}>
+              <span ref={shortRef} className="email-label-short" aria-hidden={expanded}>
                 <span className="email-label-short-inner">
                   <span className="studio-btn-label" data-decoding={showDecodeOnShort ? 'true' : undefined}>
                     <span className="studio-btn-text">{restLabel}</span>
@@ -221,7 +316,7 @@ export default function EmailCopy({
                   </span>
                 </span>
               </span>
-              <span className="email-label-full" aria-hidden={!expanded}>
+              <span ref={fullRef} className="email-label-full" aria-hidden={!expanded}>
                 <span className="email-label-full-inner">
                   <span className="studio-btn-label" data-decoding={showDecodeOnFull ? 'true' : undefined}>
                     <span className="studio-btn-text">{email}</span>
@@ -245,8 +340,8 @@ export default function EmailCopy({
             </span>
           )}
           <span className="studio-btn-rule" aria-hidden="true">
-            <span className="studio-btn-rule-ink" />
-            <span className="studio-btn-rule-head" />
+            <span ref={ruleInkRef} className="studio-btn-rule-ink" />
+            <span ref={ruleHeadRef} className="studio-btn-rule-head" />
           </span>
         </button>
         <div className="email-feedback" role="status" aria-label="Contact" aria-live="polite">

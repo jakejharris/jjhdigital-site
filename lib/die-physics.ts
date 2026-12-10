@@ -27,6 +27,26 @@ export type VoxelBurstSet = {
   voxels: VoxelSpec[];
 };
 
+// Verified Inter Latin glyphs so ASCII bursts never trigger font fallback or tofu jitter.
+export const DIE_ASCII_GLYPHS = ['+', ':', '/', '×', '·', '-', '0', '1', '*'] as const;
+export type DieAsciiGlyph = (typeof DIE_ASCII_GLYPHS)[number];
+export type DieAsciiLayer = 'back' | 'front';
+
+export type AsciiSpec = {
+  index: number;
+  layer: DieAsciiLayer;
+  layerIndex: number;
+  glyph: DieAsciiGlyph;
+  tone: 'accent' | 'ink';
+  keyframes: Keyframe[];
+};
+
+export type AsciiBurstSet = {
+  corner: DieCorner;
+  duration: number;
+  chars: AsciiSpec[];
+};
+
 export type ShuffledBag<T> = {
   next: (avoid?: T) => T;
 };
@@ -195,7 +215,7 @@ export function faceOrientation(pips: number): FaceAngles {
   }
 }
 
-export function restingCubeTransform(pips: number, halfSizePx = 11): string {
+export function restingCubeTransform(pips: number, halfSizePx = 18): string {
   const { rx, ry } = faceOrientation(pips);
   return `translate3d(0px, 0px, ${-halfSizePx}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(0deg)`;
 }
@@ -429,7 +449,7 @@ export function buildBounceKeyframes(
   id: BounceId,
   fromPips: number,
   toPips: number,
-  halfSizePx = 11,
+  halfSizePx = 18,
 ): BounceKeyframeSet {
   const { duration, poses } = getBounceSpec(id, fromPips, toPips);
   return buildKeyframeSet(id, duration, poses, halfSizePx);
@@ -476,7 +496,7 @@ function cornerSigns(corner: DieCorner): { sx: -1 | 1; sy: -1 | 1 } {
 
 export function buildVoxelBurstKeyframes(
   corner: DieCorner,
-  sizePx = 22,
+  sizePx = 36,
   bounceDuration = 740,
   bounceId?: BounceId,
 ): VoxelBurstSet {
@@ -527,4 +547,106 @@ export function buildVoxelBurstKeyframes(
   });
 
   return { corner, duration, voxels };
+}
+
+type AsciiSeed = {
+  layer: DieAsciiLayer;
+  layerIndex: number;
+  tone: 'accent' | 'ink';
+  home: readonly [number, number];
+  burst: readonly [number, number];
+  jitter: readonly [number, number];
+  bounce: readonly [number, number];
+  pull: readonly [number, number];
+  stagger: number;
+  trackWeight: number;
+  peakOpacity: number;
+};
+
+// 6 minimal architectural ASCII bursts: 3 behind the cube (z-index 0) and
+// 3 on top of the cube (z-index 3) fanning slightly further out than the voxels.
+const ASCII_SEEDS: readonly AsciiSeed[] = [
+  // Back layer: one peeks directly from behind the cube edge while two trail further out with parallax lag.
+  { layer: 'back', layerIndex: 0, tone: 'ink', home: [-3, -2], burst: [4, 2], jitter: [6, 4], bounce: [3, 3], pull: [0, 0], stagger: 0.01, trackWeight: 0.72, peakOpacity: 0.88 },
+  { layer: 'back', layerIndex: 1, tone: 'accent', home: [-2, 1], burst: [7, 14], jitter: [9, 12], bounce: [6, 10], pull: [2, 3], stagger: 0.02, trackWeight: 0.72, peakOpacity: 0.86 },
+  { layer: 'back', layerIndex: 2, tone: 'ink', home: [1, -2], burst: [14, 11], jitter: [12, 13], bounce: [9, 9], pull: [2, 2], stagger: 0.03, trackWeight: 0.72, peakOpacity: 0.82 },
+  // Front layer: one pops cleanly ON TOP of the cube corner/face while two whip outward past the voxels.
+  { layer: 'front', layerIndex: 0, tone: 'accent', home: [-7, -5], burst: [-4, 4], jitter: [-2, 6], bounce: [-3, 3], pull: [-4, -2], stagger: 0, trackWeight: 0.94, peakOpacity: 1 },
+  { layer: 'front', layerIndex: 1, tone: 'ink', home: [-5, -1], burst: [15, 3], jitter: [13, 5], bounce: [11, 2], pull: [3, 0], stagger: 0.015, trackWeight: 0.92, peakOpacity: 1 },
+  { layer: 'front', layerIndex: 2, tone: 'accent', home: [-2, -5], burst: [3, 15], jitter: [5, 13], bounce: [2, 11], pull: [0, 3], stagger: 0.025, trackWeight: 0.92, peakOpacity: 1 },
+] as const;
+
+export const DIE_ASCII_BACK_COUNT = ASCII_SEEDS.filter((seed) => seed.layer === 'back').length;
+export const DIE_ASCII_FRONT_COUNT = ASCII_SEEDS.filter((seed) => seed.layer === 'front').length;
+export const DIE_ASCII_COUNT = ASCII_SEEDS.length;
+
+function deterministicGlyph(
+  corner: DieCorner,
+  bounceId: BounceId | undefined,
+  rollIndex: number,
+  slotIndex: number,
+): DieAsciiGlyph {
+  const cornerIdx = DIE_CORNERS.indexOf(corner);
+  const bounceIdx = bounceId ? Math.max(0, ALL_BOUNCE_IDS.indexOf(bounceId)) : 0;
+  const seed = Math.abs(rollIndex * 11 + cornerIdx * 7 + bounceIdx * 13 + 3);
+  // Step by 5 (coprime with 9) so all 6 slots pick distinct Inter glyphs per roll.
+  const idx = (seed + slotIndex * 5) % DIE_ASCII_GLYPHS.length;
+  return DIE_ASCII_GLYPHS[idx];
+}
+
+export function buildAsciiBurstKeyframes(
+  corner: DieCorner,
+  sizePx = 36,
+  bounceDuration = 740,
+  bounceId?: BounceId,
+  rollIndex = 1,
+): AsciiBurstSet {
+  const { sx, sy } = cornerSigns(corner);
+  const scale = sizePx / 22;
+  const charBox = Math.max(6, Math.round(sizePx * 0.28));
+  const bouncePoses = bounceId ? getBounceSpec(bounceId, 1, 2).poses : null;
+  const duration = Math.max(360, Math.round(bounceDuration * 0.94));
+
+  const chars: AsciiSpec[] = ASCII_SEEDS.map((seed, index) => {
+    const anchorX = sx < 0 ? 0 : sizePx - charBox;
+    const anchorY = sy < 0 ? 0 : sizePx - charBox;
+    const pos = ([dx, dy]: readonly [number, number], offset: number, weight = seed.trackWeight): string => {
+      const track = bouncePoses ? sampleBounceXY(bouncePoses, offset) : { x: 0, y: 0 };
+      const x = Math.round(anchorX + track.x * weight + sx * dx * scale);
+      const y = Math.round(anchorY + track.y * weight + sy * dy * scale);
+      return `translate3d(${x}px, ${y}px, 0px)`;
+    };
+
+    const t0 = seed.stagger;
+    const peak = seed.peakOpacity;
+    const midOpacity = Number((peak * (seed.tone === 'accent' ? 0.92 : 0.6)).toFixed(2));
+    const o1 = Number((0.04 + t0).toFixed(3));
+    const o2 = Number((0.19 + t0).toFixed(3));
+    const o3 = Number((0.39 + t0).toFixed(3));
+    const o4 = Number((0.56 + t0).toFixed(3));
+    const o5 = Number((0.76 + t0).toFixed(3));
+    const o6 = Number((0.90 + t0).toFixed(3));
+
+    const keyframes: Keyframe[] = [
+      { offset: 0, transform: pos(seed.home, 0, 0), opacity: 0, easing: 'steps(1, end)' },
+      { offset: o1, transform: pos(seed.home, o1, seed.trackWeight * 0.8), opacity: peak, easing: 'steps(1, end)' },
+      { offset: o2, transform: pos(seed.burst, o2), opacity: peak, easing: 'steps(1, end)' },
+      { offset: o3, transform: pos(seed.jitter, o3), opacity: midOpacity, easing: 'steps(1, end)' },
+      { offset: o4, transform: pos(seed.bounce, o4), opacity: peak, easing: 'steps(1, end)' },
+      { offset: o5, transform: pos(seed.pull, o5, seed.trackWeight * 0.65), opacity: Number((peak * 0.72).toFixed(2)), easing: 'steps(1, end)' },
+      { offset: o6, transform: pos(seed.home, o6, 0.2), opacity: Number((peak * 0.45).toFixed(2)), easing: 'steps(1, end)' },
+      { offset: 1, transform: pos(seed.home, 1, 0), opacity: 0 },
+    ];
+
+    return {
+      index,
+      layer: seed.layer,
+      layerIndex: seed.layerIndex,
+      glyph: deterministicGlyph(corner, bounceId, rollIndex, index),
+      tone: seed.tone,
+      keyframes,
+    };
+  });
+
+  return { corner, duration, chars };
 }

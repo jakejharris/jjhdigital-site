@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, type CSSProperties } from 'react';
 import {
+  buildAsciiBurstKeyframes,
   buildBounceKeyframes,
   buildVoxelBurstKeyframes,
   createBounceBag,
   createCornerBag,
+  DIE_ASCII_BACK_COUNT,
+  DIE_ASCII_FRONT_COUNT,
   DIE_VOXEL_COUNT,
   restingCubeTransform,
   selectBounceId,
@@ -39,6 +42,8 @@ const CUBE_FACES: readonly {
 ];
 
 const VOXEL_SLOTS = Array.from({ length: DIE_VOXEL_COUNT }, (_, index) => index);
+const ASCII_BACK_SLOTS = Array.from({ length: DIE_ASCII_BACK_COUNT }, (_, index) => index);
+const ASCII_FRONT_SLOTS = Array.from({ length: DIE_ASCII_FRONT_COUNT }, (_, index) => index);
 
 export type DieProps = {
   pips: number;
@@ -58,7 +63,7 @@ export default function Die({
   rollSignal = 0,
   bounceId,
   corruptCorner,
-  size = 22,
+  size = 36,
   stroke,
   onBounceStart,
 }: DieProps) {
@@ -66,6 +71,8 @@ export default function Die({
   const cubeRef = useRef<HTMLSpanElement>(null);
   const shadowRef = useRef<HTMLSpanElement>(null);
   const voxelRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const asciiBackRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const asciiFrontRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const prevRollRef = useRef(rollSignal);
   const prevPipsRef = useRef(pips);
   const lastBounceRef = useRef<BounceId | undefined>(undefined);
@@ -76,13 +83,16 @@ export default function Die({
   const cubeAnimRef = useRef<Animation | null>(null);
   const shadowAnimRef = useRef<Animation | null>(null);
   const voxelAnimsRef = useRef<Animation[]>([]);
+  const asciiAnimsRef = useRef<Animation[]>([]);
 
   const half = size / 2;
   const isFoil = pips === 7;
 
-  const cancelVoxels = () => {
+  const cancelBursts = () => {
     for (const anim of voxelAnimsRef.current) anim.cancel();
     voxelAnimsRef.current = [];
+    for (const anim of asciiAnimsRef.current) anim.cancel();
+    asciiAnimsRef.current = [];
   };
 
   useEffect(() => {
@@ -120,7 +130,7 @@ export default function Die({
 
     cubeAnimRef.current?.cancel();
     shadowAnimRef.current?.cancel();
-    cancelVoxels();
+    cancelBursts();
     cubeAnimRef.current = null;
     shadowAnimRef.current = null;
 
@@ -179,11 +189,24 @@ export default function Die({
     }
     voxelAnimsRef.current = activeVoxels;
 
+    const asciiBurst = buildAsciiBurstKeyframes(corner, size, duration, chosen, rollSignal);
+    const activeAscii: Animation[] = [];
+    for (const spec of asciiBurst.chars) {
+      const node = spec.layer === 'back'
+        ? asciiBackRefs.current[spec.layerIndex]
+        : asciiFrontRefs.current[spec.layerIndex];
+      if (!node || typeof node.animate !== 'function') continue;
+      node.textContent = spec.glyph;
+      node.dataset.tone = spec.tone;
+      activeAscii.push(node.animate(spec.keyframes, { duration: asciiBurst.duration, fill: 'none' }));
+    }
+    asciiAnimsRef.current = activeAscii;
+
     const settle = () => {
       if (animGenRef.current !== gen) return;
       cubeAnimRef.current = null;
       shadowAnimRef.current = null;
-      cancelVoxels();
+      cancelBursts();
       delete root.dataset.rolling;
     };
 
@@ -199,7 +222,7 @@ export default function Die({
       animGenRef.current += 1;
       cubeAnimRef.current?.cancel();
       shadowAnimRef.current?.cancel();
-      cancelVoxels();
+      cancelBursts();
       cubeAnimRef.current = null;
       shadowAnimRef.current = null;
       if (rootRef.current) delete rootRef.current.dataset.rolling;
@@ -213,7 +236,7 @@ export default function Die({
   useEffect(() => () => {
     cubeAnimRef.current?.cancel();
     shadowAnimRef.current?.cancel();
-    cancelVoxels();
+    cancelBursts();
   }, []);
 
   const vars = {
@@ -233,6 +256,15 @@ export default function Die({
       style={vars}
     >
       <span ref={shadowRef} className="die-shadow" />
+      <span className="die-ascii-back">
+        {ASCII_BACK_SLOTS.map((index) => (
+          <span
+            key={index}
+            ref={(el) => { asciiBackRefs.current[index] = el; }}
+            className="die-ascii-char"
+          />
+        ))}
+      </span>
       <span className="die-stage">
         <span className="die-hover-tilt">
           <span
@@ -273,6 +305,15 @@ export default function Die({
             key={index}
             ref={(el) => { voxelRefs.current[index] = el; }}
             className="die-voxel"
+          />
+        ))}
+      </span>
+      <span className="die-ascii-front">
+        {ASCII_FRONT_SLOTS.map((index) => (
+          <span
+            key={index}
+            ref={(el) => { asciiFrontRefs.current[index] = el; }}
+            className="die-ascii-char"
           />
         ))}
       </span>

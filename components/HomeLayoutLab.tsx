@@ -75,7 +75,7 @@ const VARIATIONS: readonly VariationSpec[] = [
     id: 'v1',
     code: 'V1',
     title: `Inline Reveal (Email → ${site.email})`,
-    summary: `Models › Papers › Email all inline. Desktop hover decodes & expands Email smoothly to ${site.email}; tap copies and reveals the full address.`,
+    summary: `Desktop keeps Models › Papers › Email inline while phones give Email a full-width reveal runway below. Hover decodes & expands Email smoothly to ${site.email}; tap copies and reveals the full address.`,
     emailVariant: 'inline-reveal',
     mobileLayout: 'inline-all',
     badge: 'Inline hover + tap',
@@ -159,7 +159,7 @@ const MOBILE_COLUMN_VARIATIONS: readonly MobileColumnSpec[] = [
   },
 ];
 
-type StrokePresetId = '1.5' | '2' | '2.5';
+type StrokePresetId = '1.5' | '2' | '2.5' | '3';
 
 const STROKE_PRESETS: readonly {
   id: StrokePresetId;
@@ -167,16 +167,17 @@ const STROKE_PRESETS: readonly {
   stroke1x?: string;
   strokeLoupe?: string;
 }[] = [
-  { id: '1.5', label: '1.5px', stroke1x: '1.5px', strokeLoupe: '2.45px' },
-  { id: '2', label: '2px (Default)' },
-  { id: '2.5', label: '2.5px', stroke1x: '2.5px', strokeLoupe: '4.1px' },
+  { id: '1.5', label: '1.5px', stroke1x: '1.5px', strokeLoupe: '2px' },
+  { id: '2', label: '2px', stroke1x: '2px', strokeLoupe: '2.67px' },
+  { id: '2.5', label: '2.5px (Default)', strokeLoupe: '3.33px' },
+  { id: '3', label: '3px', stroke1x: '3px', strokeLoupe: '4px' },
 ];
 
 export default function HomeLayoutLab({ displayClassName }: { displayClassName: string }) {
   const [moodId, setMoodId] = useState<string>('terracotta');
   const [placement, setPlacement] = useState<PlacementId>('p1');
   const [phoneWidth, setPhoneWidth] = useState<(typeof PHONE_WIDTHS)[number]>(390);
-  const [strokePreset, setStrokePreset] = useState<StrokePresetId>('2');
+  const [strokePreset, setStrokePreset] = useState<StrokePresetId>('2.5');
   const [testerPips, setTesterPips] = useState<number>(5);
   const [testerRoll, setTesterRoll] = useState<number>(0);
   const [forcedBounce, setForcedBounce] = useState<BounceId | undefined>(undefined);
@@ -279,7 +280,7 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
 
   const activeBounceMeta = DIE_BOUNCE_PROFILES.find((item) => item.id === lastBounce) ?? DIE_BOUNCE_PROFILES[0];
   const activePlacementMeta = PLACEMENTS.find((item) => item.id === placement) ?? PLACEMENTS[0];
-  const activeStroke = STROKE_PRESETS.find((item) => item.id === strokePreset) ?? STROKE_PRESETS[1];
+  const activeStroke = STROKE_PRESETS.find((item) => item.id === strokePreset) ?? STROKE_PRESETS[2];
 
   return (
     <main className="letterhead lab-page" style={themeVars}>
@@ -320,7 +321,7 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
             <div className="lab-bounce-stage">
               <div className="lab-bounce-loupes">
                 <div className="lab-die-pedestal">
-                  <span className="lab-micro-label">Actual 1× (22px)</span>
+                  <span className="lab-micro-label">Actual 1× (36px)</span>
                   <button
                     type="button"
                     className="mood-die lab-tester-die"
@@ -333,7 +334,7 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                         rollSignal={testerRoll}
                         bounceId={forcedBounce}
                         corruptCorner={testerCorner}
-                        size={22}
+                        size={36}
                         stroke={activeStroke.stroke1x}
                         onBounceStart={setLastBounce}
                       />
@@ -341,7 +342,7 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                   </button>
                 </div>
                 <div className="lab-die-pedestal">
-                  <span className="lab-micro-label">Loupe 1.6× (36px)</span>
+                  <span className="lab-micro-label">Loupe (48px)</span>
                   <button
                     type="button"
                     className="mood-die lab-tester-die lab-tester-die-lg"
@@ -354,7 +355,7 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                         rollSignal={testerRoll}
                         bounceId={forcedBounce}
                         corruptCorner={testerCorner}
-                        size={36}
+                        size={48}
                         stroke={activeStroke.strokeLoupe}
                       />
                     </span>
@@ -547,13 +548,10 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                       <div className={`lab-phone-bar lab-phone-bar-${v.mobileLayout}`}>
                         {v.mobileLayout === 'inline-all' && (
                           <>
-                            <div className="lab-phone-inline-row">
-                              <nav className="lab-phone-nav" aria-label={`${v.code} studio links`}>
-                                <StudioButton href="/models" label="Models" />
-                                <StudioButton href="/papers" label="Papers" />
-                              </nav>
-                              <EmailCopy email={site.email} variant={v.emailVariant} includeNoscript={false} />
-                            </div>
+                            <nav className="lab-phone-nav" aria-label={`${v.code} studio links`}>
+                              <StudioButton href="/models" label="Models" />
+                              <StudioButton href="/papers" label="Papers" />
+                            </nav>
                             <div className="mood-controls lab-phone-die">
                               <button
                                 type="button"
@@ -565,6 +563,9 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                                   <Die pips={dieState.pips} rollSignal={dieState.roll} />
                                 </span>
                               </button>
+                            </div>
+                            <div className="lab-phone-inline-email">
+                              <EmailCopy email={site.email} variant={v.emailVariant} includeNoscript={false} />
                             </div>
                           </>
                         )}
