@@ -99,7 +99,15 @@ async function readingLayout(page: Page) {
 async function expectOneScreen(page: Page) {
   const fit = await page.evaluate(() => {
     const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    const parts = ['.wordmark-type', '.mood-die', '.letterhead-note p', '.homepage-email-button', '.email-feedback'];
+    const parts = [
+      '.wordmark-type',
+      '.mood-die',
+      '.letterhead-note p',
+      '.letterhead-nav a[href="/models"]',
+      '.letterhead-nav a[href="/papers"]',
+      '.homepage-email-button',
+      '.email-feedback',
+    ];
     return {
       scroll: document.documentElement.scrollHeight - innerHeight,
       sideways: document.documentElement.scrollWidth - innerWidth,
@@ -109,6 +117,8 @@ async function expectOneScreen(page: Page) {
       }),
       body: parseFloat(getComputedStyle(document.querySelector('.letterhead-note p')!).fontSize),
       die: box('.mood-die').height,
+      modelsHeight: box('.letterhead-nav a[href="/models"]').height,
+      papersHeight: box('.letterhead-nav a[href="/papers"]').height,
     };
   });
   expect(fit.scroll).toBeLessThanOrEqual(0);
@@ -116,6 +126,8 @@ async function expectOneScreen(page: Page) {
   expect(fit.offscreen).toEqual([]);
   expect(fit.body).toBeGreaterThanOrEqual(15);
   expect(fit.die).toBeGreaterThanOrEqual(44);
+  expect(fit.modelsHeight).toBeGreaterThanOrEqual(44);
+  expect(fit.papersHeight).toBeGreaterThanOrEqual(44);
   await expectFits(page);
 }
 
@@ -563,6 +575,8 @@ test('first visit is legible and contact works without JavaScript or loaded font
   await expect(type(page)).toHaveCSS('opacity', '1');
   await expect(page.locator('.colophon')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Send an email' })).toHaveAttribute('href', 'mailto:jake@jjhdigital.com');
+  await expect(page.getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models');
+  await expect(page.getByRole('link', { name: 'Papers' })).toHaveAttribute('href', '/papers');
   await expect(page.getByRole('button', { name: /Copy jake/ })).toHaveCount(0);
   await expect(die(page)).toBeHidden();
   await expectFits(page);
@@ -776,4 +790,93 @@ test('blurb cannot be accidentally highlighted while interacting with the letter
   await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
   await page.mouse.up();
   expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
+});
+
+test.describe('Models and Papers studio buttons', () => {
+  test('sit inline with email on desktop, decode on hover without layout shift, and navigate cleanly', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await settled(page);
+
+    const models = page.getByRole('link', { name: 'Models' });
+    const papers = page.getByRole('link', { name: 'Papers' });
+    const email = page.getByRole('button', { name: /Copy jake/ });
+
+    const [modelsBox, papersBox, emailBox] = await Promise.all([
+      models.boundingBox(),
+      papers.boundingBox(),
+      email.boundingBox(),
+    ]);
+    expect(modelsBox!.height).toBeGreaterThanOrEqual(44);
+    expect(papersBox!.height).toBeGreaterThanOrEqual(44);
+    // Inline row on desktop: same top baseline, strictly ordered left to right.
+    expect(Math.abs(modelsBox!.y - papersBox!.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(papersBox!.y - emailBox!.y)).toBeLessThanOrEqual(2);
+    expect(modelsBox!.x + modelsBox!.width).toBeLessThan(papersBox!.x);
+    expect(papersBox!.x + papersBox!.width).toBeLessThan(emailBox!.x);
+
+    // Hover triggers the decode pass while keeping exact pixel dimensions.
+    const decodingSeen = page.evaluate(() => new Promise<boolean>((resolve) => {
+      const link = document.querySelector('a[href="/models"]')!;
+      const observer = new MutationObserver(() => {
+        if (link.getAttribute('data-decoding') === 'true') {
+          observer.disconnect();
+          resolve(true);
+        }
+      });
+      observer.observe(link, { attributes: true, attributeFilter: ['data-decoding'] });
+      setTimeout(() => { observer.disconnect(); resolve(false); }, 1000);
+    }));
+
+    await models.hover();
+    expect(await decodingSeen).toBe(true);
+    const duringBox = (await models.boundingBox())!;
+    expect(Math.abs(duringBox.width - modelsBox!.width)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(duringBox.height - modelsBox!.height)).toBeLessThanOrEqual(0.5);
+
+    // Wait for decode to settle cleanly back to native text.
+    await expect(models).not.toHaveAttribute('data-decoding', 'true');
+    await expect(models).toHaveText('Models');
+
+    // Click navigates immediately to /models, then /papers, then back to /.
+    await models.click();
+    await expect(page).toHaveURL(/\/models$/);
+    await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible();
+    await page.getByRole('link', { name: 'Papers' }).click();
+    await expect(page).toHaveURL(/\/papers$/);
+    await expect(page.getByRole('heading', { name: 'Papers' })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to JJH DIGITAL' }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  for (const [width, height] of [[402, 874], [320, 460], [768, 900]]) {
+    test(`stack cleanly in a flush-left column at ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/');
+      await settled(page);
+
+      const modelsBox = (await page.getByRole('link', { name: 'Models' }).boundingBox())!;
+      const papersBox = (await page.getByRole('link', { name: 'Papers' }).boundingBox())!;
+      const emailBox = (await page.getByRole('button', { name: /Copy jake/ }).boundingBox())!;
+
+      expect(Math.abs(modelsBox.x - papersBox.x)).toBeLessThanOrEqual(2);
+      expect(Math.abs(papersBox.x - emailBox.x)).toBeLessThanOrEqual(2);
+      expect(papersBox.y).toBeGreaterThanOrEqual(modelsBox.y + modelsBox.height);
+      expect(emailBox.y).toBeGreaterThanOrEqual(papersBox.y + papersBox.height);
+      if (width < 640) await expectOneScreen(page);
+    });
+  }
+
+  test('reduced motion disables button decode passes and transforms', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await settled(page);
+
+    const models = page.getByRole('link', { name: 'Models' });
+    await models.hover();
+    await expect(models).not.toHaveAttribute('data-decoding', 'true');
+    await expect(models).toHaveCSS('transform', 'none');
+  });
 });
