@@ -9,7 +9,7 @@ import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data
 
 const pageTitle = `Papers | ${site.name}`;
 const pageDescription =
-  'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across SmolLM2-1.7B, Qwen2.5-3B, and Qwen2.5-7B.';
+  'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across Qwen2.5-7B, Qwen2.5-3B, and SmolLM2-1.7B.';
 const pageUrl = `${site.url}/papers`;
 
 export const metadata: Metadata = {

@@ -27,7 +27,7 @@ const ROUTES = [
     path: '/papers',
     title: 'Papers | JJH DIGITAL',
     description:
-      'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across SmolLM2-1.7B, Qwen2.5-3B, and Qwen2.5-7B.',
+      'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across Qwen2.5-7B, Qwen2.5-3B, and SmolLM2-1.7B.',
     canonical: 'https://jjhdigital.com/papers',
     ogType: 'website',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/opengraph-image/,
@@ -37,7 +37,7 @@ const ROUTES = [
     path: '/papers/context-folding',
     title: 'Context Folding | JJH DIGITAL',
     description:
-      'Sealed blind_test 3D Pareto frontier for Context Folding across SmolLM2-1.7B MHA (7.80x, 99.1 MiB), Qwen2.5-3B GQA 8:1 (7.38x, 66.4% agg), and Qwen2.5-7B GQA 7:1 (7.37x, 77.2% agg at 4K; #1 O(1) macro at 8K).',
+      'Sealed blind_test 3D Pareto frontier for Context Folding across Qwen2.5-7B GQA 7:1 (7.37x, 77.2% agg at 4K; 8K & 16K sealed), Qwen2.5-3B GQA 8:1 (7.38x, 66.4% agg), and SmolLM2-1.7B MHA (7.80x, 99.1 MiB).',
     canonical: 'https://jjhdigital.com/papers/context-folding',
     ogType: 'article',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,

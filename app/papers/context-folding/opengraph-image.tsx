@@ -47,7 +47,7 @@ export default async function ContextFoldingOpenGraphImage() {
     {
       label: 'KV COMPRESSION',
       value: metrics.compressionRange,
-      detail: 'Across 4K & 8K',
+      detail: 'Across 4K to 16K',
       accent: false,
     },
     {
@@ -66,7 +66,7 @@ export default async function ContextFoldingOpenGraphImage() {
 
   return renderEditorialOgCard({
     kicker: 'JJH DIGITAL · RESEARCH PAPER',
-    footerLeft: 'SmolLM2-1.7B · Qwen2.5-3B · Qwen2.5-7B',
+    footerLeft: 'Qwen2.5-7B · Qwen2.5-3B · SmolLM2-1.7B',
     footerRight: 'jjhdigital.com/papers/context-folding',
     children: (
       <div
