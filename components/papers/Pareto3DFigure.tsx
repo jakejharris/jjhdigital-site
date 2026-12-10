@@ -378,7 +378,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.comp.toFixed(2)}x`}
                   mode="metric"
-                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
+                  trigger={`${displayedPoint.comp.toFixed(2)}x-${resetTick}`}
                 />
               </dd>
             </div>
@@ -388,7 +388,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.retr.toFixed(1)}%`}
                   mode="metric"
-                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
+                  trigger={`${displayedPoint.retr.toFixed(1)}%-${resetTick}`}
                 />
               </dd>
             </div>
@@ -398,7 +398,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.agg.toFixed(1)}%`}
                   mode="metric"
-                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
+                  trigger={`${displayedPoint.agg.toFixed(1)}%-${resetTick}`}
                 />
               </dd>
             </div>
@@ -408,7 +408,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.memMib.toFixed(1)} MiB`}
                   mode="metric"
-                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
+                  trigger={`${displayedPoint.memMib.toFixed(1)} MiB-${resetTick}`}
                 />
               </dd>
             </div>
@@ -418,7 +418,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`${displayedPoint.macro.toFixed(1)}%`}
                   mode="metric"
-                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
+                  trigger={`${displayedPoint.macro.toFixed(1)}%-${resetTick}`}
                 />
               </dd>
             </div>
@@ -428,7 +428,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 <DecodeText
                   text={`PPL ${displayedPoint.ppl.toFixed(2)}`}
                   mode="metric"
-                  trigger={`${datasetKey}-${displayedPoint.id}-${resetTick}`}
+                  trigger={`PPL ${displayedPoint.ppl.toFixed(2)}-${resetTick}`}
                 />
               </dd>
             </div>

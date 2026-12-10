@@ -1776,6 +1776,12 @@ button.homepage-email-button {
   pointer-events: auto;
 }
 
+.p3d-label::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
+
 .p3d-label:hover,
 .p3d-label.is-active {
   border-color: var(--homepage-accent);

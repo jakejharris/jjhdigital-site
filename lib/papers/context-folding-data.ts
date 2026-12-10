@@ -171,17 +171,26 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   sparse_only: {
     explainer:
       'This ablation keeps only Context Folding Pillar 1 (1D-DP surprisal-selected multi-token spans) without the folded state. It proves atomic spans rescue exact retrieval while removing Pillar 2 causes distributed aggregation to collapse.',
-    references: [],
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
   },
   fixed_grid_ablation: {
     explainer:
       'This ablation keeps periodic fixed-width spans on a uniform grid instead of surprisal-guided selection. It tests whether intelligent boundary placement improves recall over uniform sampling.',
-    references: [],
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
   },
   token_topk_surprise: {
     explainer:
       'This ablation uses the same surprisal scorer as Pillar 1, but keeps isolated single tokens instead of contiguous spans. It shows how shredding multi-token entities hurts verbatim recall.',
-    references: [],
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
   },
 };
 
@@ -223,9 +232,9 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     id: 'three-way-tradeoff',
     title: 'The 3-Way Tradeoff',
     summary:
-      'Compressing the KV cache usually forces a painful split across three goals: low live RAM, exact verbatim needle recall (s_niah and mk_niah), and whole-document frequency aggregation (fwe_agg). Methods that keep a few tokens lose global statistics, while methods that average everything blur exact IDs and codes. On the 3D plot, Pareto dominance means beating another method on compression, retrieval, and aggregation at the same time.',
+      'Compressing the KV cache usually forces a painful split across three goals: low live RAM, exact verbatim needle recall (s_niah and mk_niah), and whole-document frequency aggregation (fwe_agg). Methods that keep a few tokens lose global statistics, while methods that average everything blur exact IDs and codes. On the 3D plot, Pareto dominance means being at least as good on every axis and strictly better on at least one.',
     facts: [
-      'The shaded vellum box marks every O(1) point strictly dominated by Context Folding along all three axes simultaneously.',
+      'The shaded vellum box marks the O(1) region dominated by Context Folding (at least as good on every axis and strictly better on at least one).',
       'Only two methods sit on the 3D non-dominated frontier in both models: Full KV (uncompressed 1.00x ceiling) and Context Folding.',
       'Even O(L) Quest (106% stored KV) falls behind Context Folding on both exact retrieval and distributed aggregation.',
     ],
