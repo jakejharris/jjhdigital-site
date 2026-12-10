@@ -60,19 +60,6 @@ export default async function ContextFoldingOpenGraphImage() {
         <div
           style={{
             display: 'flex',
-            fontFamily: 'Inter',
-            fontWeight: 600,
-            fontSize: 13,
-            letterSpacing: '0.24em',
-            color: p.accent,
-            marginBottom: 20,
-          }}
-        >
-          {`${site.name} · PAPER`}
-        </div>
-        <div
-          style={{
-            display: 'flex',
             fontFamily: 'Cormorant',
             fontWeight: 600,
             fontSize: 96,

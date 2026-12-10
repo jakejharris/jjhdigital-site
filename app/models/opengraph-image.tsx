@@ -22,19 +22,6 @@ export default async function ModelsOpenGraphImage() {
         <div
           style={{
             display: 'flex',
-            fontFamily: 'Inter',
-            fontWeight: 600,
-            fontSize: 13,
-            letterSpacing: '0.24em',
-            color: p.accent,
-            marginBottom: 22,
-          }}
-        >
-          {site.name}
-        </div>
-        <div
-          style={{
-            display: 'flex',
             fontFamily: 'Cormorant',
             fontWeight: 600,
             fontSize: 112,
