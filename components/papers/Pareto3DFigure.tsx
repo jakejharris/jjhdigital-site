@@ -33,8 +33,8 @@ const PAPER_PREVIEWS = [
 ] as const;
 
 const SHORT_DATASET_LABELS: Record<string, string> = {
-  qwen2_5_3b: 'CF2 · 3B · 4K',
-  qwen2_5_3b_16k: 'CF2 · 3B · 16K',
+  qwen2_5_3b: 'Qwen2.5-3B · 4K (CF2)',
+  qwen2_5_3b_16k: 'Qwen2.5-3B · 16K (CF2)',
   qwen2_5_7b: 'Qwen2.5-7B · 4K',
   qwen2_5_7b_8k: 'Qwen2.5-7B · 8K',
   qwen2_5_7b_16k: 'Qwen2.5-7B · 16K',
@@ -218,56 +218,72 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   return (
     <section className="specimen-figure" aria-label="Interactive 3D Pareto Frontier">
-      {/* Top Specimen Bar: Dataset selector (auto-tabs when > 1 dataset) + Paper palette switcher */}
+      {/* Top Specimen Bar: Benchmark (Model & Context) selector + Paper palette switcher */}
       <div className="specimen-bar">
-        <div className="specimen-datasets" role={datasetKeys.length > 1 ? 'tablist' : undefined} aria-label="Evaluation datasets">
-          {datasetKeys.length === 1 ? (
-            <span className="specimen-dataset-badge">
-              <span className="voxel-dot" aria-hidden="true" />
-              <span>{activeDataset.label}</span>
+        <div className="specimen-bar-group specimen-bar-datasets">
+          <div className="specimen-bar-meta">
+            <span className="specimen-bar-label" id="benchmark-selector-label">
+              Benchmark · Model &amp; Context
             </span>
-          ) : (
-            datasetKeys.map((key) => {
-              const ds = data.datasets[key];
-              const isActive = key === datasetKey;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  data-dataset={key}
-                  aria-selected={isActive}
-                  title={ds.label}
-                  className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
-                  onClick={() => handleDatasetSwitch(key)}
-                >
-                  <DecodeText
-                    text={shortDatasetLabel(key, ds.label)}
-                    mode="control"
-                    trigger={isActive ? datasetTick : 0}
-                  />
-                </button>
-              );
-            })
-          )}
+            <span className="specimen-bar-sub">
+              {activeDataset.sampleCount ? `Sealed blind_test · N=${activeDataset.sampleCount}` : 'Sealed blind_test'}
+            </span>
+          </div>
+          <div
+            className="specimen-datasets"
+            role={datasetKeys.length > 1 ? 'tablist' : undefined}
+            aria-labelledby="benchmark-selector-label"
+          >
+            {datasetKeys.length === 1 ? (
+              <span className="specimen-dataset-badge">
+                <span className="voxel-dot" aria-hidden="true" />
+                <span>{activeDataset.label}</span>
+              </span>
+            ) : (
+              datasetKeys.map((key) => {
+                const ds = data.datasets[key];
+                const isActive = key === datasetKey;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    data-dataset={key}
+                    aria-selected={isActive}
+                    title={ds.label}
+                    className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
+                    onClick={() => handleDatasetSwitch(key)}
+                  >
+                    <DecodeText
+                      text={shortDatasetLabel(key, ds.label)}
+                      mode="control"
+                      trigger={isActive ? datasetTick : 0}
+                    />
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
 
-        <div className="specimen-papers" role="group" aria-label="Drafting paper palette">
+        <div className="specimen-bar-group specimen-bar-papers">
           <span className="specimen-bar-label">Paper</span>
-          {PAPER_PREVIEWS.map((paper) => {
-            const isActive = activePalette === paper.index;
-            return (
-              <button
-                key={paper.index}
-                type="button"
-                className={isActive ? 'specimen-paper-btn is-active' : 'specimen-paper-btn'}
-                aria-pressed={isActive}
-                onClick={() => handlePaperSwitch(paper.index)}
-              >
-                {paper.name}
-              </button>
-            );
-          })}
+          <div className="specimen-papers" role="group" aria-label="Drafting paper palette">
+            {PAPER_PREVIEWS.map((paper) => {
+              const isActive = activePalette === paper.index;
+              return (
+                <button
+                  key={paper.index}
+                  type="button"
+                  className={isActive ? 'specimen-paper-btn is-active' : 'specimen-paper-btn'}
+                  aria-pressed={isActive}
+                  onClick={() => handlePaperSwitch(paper.index)}
+                >
+                  {paper.name}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -320,7 +336,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
             >
               <span className="voxel-dot" aria-hidden="true" />
               <DecodeText
-                text={showVolume ? 'Dominated Volume: On' : 'Dominated Volume: Off'}
+                text={showVolume ? 'Volume: On' : 'Volume: Off'}
                 mode="control"
                 trigger={volumeTick}
               />
@@ -499,16 +515,13 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
             </div>
           )}
 
-          <p className="specimen-inspector-note">{displayedPoint.note}</p>
+          {!activeGuide && <p className="specimen-inspector-note">{displayedPoint.note}</p>}
         </div>
       )}
 
       <p className="specimen-caption">
-        Drag to orbit. Scroll to zoom. Click any voxel pillar, floating label, or dropdown entry to
-        inspect its method guide and sealed blind_test metrics.
-        {defaultPoint
-          ? ` The shaded vellum box marks the 3D O(1) subspace strictly dominated by ${defaultPoint.name.replace(/\s*\(Ours\)$/, '')} (${defaultPoint.comp.toFixed(2)}x compression, ${defaultPoint.retr.toFixed(1)}% exact retrieval, ${defaultPoint.agg.toFixed(1)}% aggregation).`
-          : ''}
+        Drag to orbit, scroll to zoom, or tap any pillar to inspect. Shaded box marks the dominated
+        O(1) region.
       </p>
     </section>
   );

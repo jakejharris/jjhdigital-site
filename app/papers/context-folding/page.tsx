@@ -118,13 +118,9 @@ export default function ContextFoldingPaperPage() {
           <h1 className={`paper-title ${displayFont.className}`}>Context Folding</h1>
           <p className="paper-subtitle">{contextFoldingParetoData.title}</p>
           <p className="paper-lead">
-            Sealed blind_test results under strict measured bytes and zero-leakage doc_then_query
-            evaluation across L=4096 (N=24), L=8192 (N=16), and L=16384 (N=12); Paper v02 draft
-            forthcoming. Context Folding 2.0 packs 4-bit Hadamard KV mass storage, document-only
-            quenched Fenton-Wilkinson + 4-band Bessel readout, and pinned atoms-win replay with
-            zero learned parameters, lifting sealed 4K macro to 78.0% (7.19x, 2.0x v1, 3.7x
-            KVMerger; p&lt;=0.037 across 5/5 tasks) and 16K macro to 64.9% (8.19x, 2.3x v1, 3.5x
-            KVMerger) while transferring zero-shot to full MHA SmolLM2-1.7B (100% S-NIAH, 5.90 PPL).
+            Zero-parameter KV cache compression evaluated on sealed query-blind benchmarks. Context
+            Folding 2.0 reaches 78.0% macro at 7.19x compression (4K) and 64.9% at 8.19x (16K),
+            beating prior O(1) baselines by 2x to 3.7x.
           </p>
           <dl className="paper-protocol" aria-label="Evaluation protocol">
             <div>
@@ -149,17 +145,6 @@ export default function ContextFoldingPaperPage() {
               <dt>Models</dt>
               <dd className="paper-protocol-models">
                 <a
-                  href={MODEL_LINKS.qwen2_5_7b.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="paper-protocol-link"
-                >
-                  <span>{MODEL_LINKS.qwen2_5_7b.name}</span>
-                  <span className="voxel-arrow" aria-hidden="true">↗</span>
-                </a>
-                <span className="paper-protocol-note">({MODEL_LINKS.qwen2_5_7b.architecture})</span>
-                <span aria-hidden="true">·</span>
-                <a
                   href={MODEL_LINKS.qwen2_5_3b.href}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -168,8 +153,15 @@ export default function ContextFoldingPaperPage() {
                   <span>{MODEL_LINKS.qwen2_5_3b.name}</span>
                   <span className="voxel-arrow" aria-hidden="true">↗</span>
                 </a>
-                <span className="paper-protocol-note">({MODEL_LINKS.qwen2_5_3b.architecture})</span>
-                <span aria-hidden="true">·</span>
+                <a
+                  href={MODEL_LINKS.qwen2_5_7b.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="paper-protocol-link"
+                >
+                  <span>{MODEL_LINKS.qwen2_5_7b.name}</span>
+                  <span className="voxel-arrow" aria-hidden="true">↗</span>
+                </a>
                 <a
                   href={MODEL_LINKS.smollm2_1_7b.href}
                   target="_blank"
@@ -179,18 +171,11 @@ export default function ContextFoldingPaperPage() {
                   <span>{MODEL_LINKS.smollm2_1_7b.name}</span>
                   <span className="voxel-arrow" aria-hidden="true">↗</span>
                 </a>
-                <span className="paper-protocol-note">({MODEL_LINKS.smollm2_1_7b.architecture})</span>
               </dd>
             </div>
             <div>
               <dt>Protocol</dt>
-              <dd>L=4096 (N=24), L=8192 (N=16) &amp; L=16384 (N=12) · strict_byte_match=True · query-blind</dd>
-            </div>
-            <div>
-              <dt>Split digests</dt>
-              <dd className="paper-digest">
-                {datasetEntries.map(([, ds]) => ds.splitDigest.slice(0, 12)).join(' · ')}
-              </dd>
+              <dd>4K / 8K / 16K · strict bytes · query-blind</dd>
             </div>
           </dl>
         </header>
@@ -224,9 +209,7 @@ export default function ContextFoldingPaperPage() {
                         : 'Confirmatory sealed blind_test results'}
               </h2>
               <p className="paper-section-note">
-                {ds.label}. Higher is better for Compression, Retrieval, Aggregation,
-                and 4-Task Macro. Lower is better for Live KV RAM and Long PPL. Full KV oracle uses{' '}
-                {ds.fullKvMib.toFixed(1)} MiB at L={ds.length ?? 4096}.
+                {ds.label} · Full KV {ds.fullKvMib.toFixed(1)} MiB.
               </p>
             </div>
 

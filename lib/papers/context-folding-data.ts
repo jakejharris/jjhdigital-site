@@ -109,7 +109,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf2_c2c_calibrated: {
     explainer:
-      'CF2 C2-C Calibrated packs 4-bit Hadamard-rotated KV slots with integer multiplicity (+log(n_i) Boltzmann mass) and models RoPE phase dispersion via document-only 2x2 Gauss-Newton quenched Fenton-Wilkinson + 4-band Bessel readout. On sealed 4K blind_test (7.19x strict bytes, zero learned params), it reaches 78.0% macro (90% of Full KV, 2.0x v1, 3.7x KVMerger), 100.0% S-NIAH, 82.8% aggregation, and 11.81 PPL; on 16K sealed (8.19x), it delivers the lowest compressed PPL (12.65).',
+      '4-bit Hadamard KV mass store (+log(n_i)) paired with document-only quenched Fenton-Wilkinson + 4-band Bessel readout. Hits 78.0% 4K macro (7.19x, 100% S-NIAH, 11.81 PPL) and best compressed 16K PPL (12.65) with zero learned parameters.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -117,7 +117,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf2_c2b_unified: {
     explainer:
-      'CF2 C2-B Unified pairs zero-parameter RHT-Q4 mass storage with spectral-RoPE Ward merging and pinned atoms-win replay under strict measured byte accounting. On sealed 16K blind_test (8.19x, 70.4 MiB vs 576.5 MiB Full KV), it leads compressed accuracy at 64.9% macro (2.3x v1, 3.5x KVMerger), 79.2% exact retrieval, 76.1% aggregation, and 12.71 PPL.',
+      'Zero-parameter RHT-Q4 mass store with spectral-RoPE Ward merging and pinned atoms-win replay. Leads sealed 16K accuracy at 64.9% macro (8.19x, 79.2% retrieval, 76.1% aggregation).',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -125,7 +125,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   kvmerger_cosine: {
     explainer:
-      'KVMerger merges consecutive tokens whose key cosine similarity exceeds a threshold using Gaussian kernel weights. Under strict query-blind byte matching (6.69x at 4K, 8.01x at 16K), naive post-RoPE averaging cancels high-frequency rotary phases, collapsing to 27.1% retrieval / 21.2% macro at 4K (15.43 PPL) and 16.7% retrieval / 18.3% macro at 16K (16.40 PPL, 0.0% QA).',
+      'Merges adjacent keys by cosine similarity with Gaussian weights. Under query-blind byte matching, post-RoPE phase cancellation drops it to 21.2% macro at 4K and 18.3% at 16K.',
     references: [
       {
         label: 'KVMerger paper (arXiv:2407.08454)',
@@ -274,45 +274,41 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     id: 'kv-cache-basics',
     title: 'KV Cache Basics',
     summary:
-      'As a Transformer reads a document, it caches a Key and Value vector for every token in every layer so later tokens can attend back without recomputing history. Because that table grows linearly with sequence length O(L), long contexts exhaust GPU memory fast. O(1) compression replaces that growing table with a fixed memory ceiling that stays flat no matter how long the prompt gets.',
+      'Transformers cache Key and Value vectors for every past token, so memory grows linearly O(L) with prompt length. O(1) compression caps live KV RAM at a fixed ceiling regardless of context size.',
     facts: [
-      'Full KV on SmolLM2-1.7B takes 773.0 MiB at 4,096 tokens (1,541.8 MiB at 8,192) and scales linearly to roughly 193 GiB at 1M tokens.',
-      'Grouped-Query Attention lowers the constant factor (144.5 MiB on Qwen2.5-3B GQA 8:1; 225.0 MiB on Qwen2.5-7B GQA 7:1 at 4K), yet still grows linearly with length.',
-      'Context Folding holds live KV memory flat at O(1): 99.1 MiB on SmolLM2-1.7B (7.80x), 19.6 MiB on Qwen2.5-3B (7.38x), and 30.5 MiB on Qwen2.5-7B (7.37x) at 4K.',
+      'Full KV on SmolLM2-1.7B takes 773 MiB at 4K and scales to ~193 GiB at 1M tokens.',
+      'Qwen2.5-3B (GQA 8:1) still grows linearly from 144 MiB (4K) to 577 MiB (16K).',
+      'CF2 holds live KV to 20.1 MiB at 4K (7.19x) and 70.4 MiB at 16K (8.19x).',
     ],
   },
   {
     id: 'three-way-tradeoff',
     title: 'The 3-Way Tradeoff',
     summary:
-      'Compressing the KV cache usually forces a painful split across three goals: low live RAM, exact verbatim needle recall (s_niah and mk_niah), and whole-document frequency aggregation (fwe_agg). Eviction methods drop global statistics, while naive post-RoPE cosine merging cancels high-frequency rotary phases and blurs exact facts. On the 3D plot, Pareto dominance means being at least as good on every axis and strictly better on at least one.',
+      'Aggressive KV compression usually forces a tradeoff between RAM, verbatim needle recall, and global aggregation. On the 3D plot, Pareto dominance means winning across all three axes at once.',
     facts: [
-      'The shaded vellum box marks the O(1) region strictly dominated by our method (at least as good on every axis and strictly better on at least one).',
-      'On sealed Qwen2.5-3B 4K (7.19x strict bytes), CF2 C2-C Calibrated reaches 78.0% macro (2.0x Paper v01, 3.7x KVMerger), 89.6% exact retrieval, and 82.8% aggregation (statistically significant across 5/5 tasks, p<=0.037).',
-      'On sealed Qwen2.5-3B 16K (8.19x strict bytes), CF2 C2-B Unified holds 64.9% macro (2.3x v01, 3.5x KVMerger) and 79.2% exact retrieval versus KVMerger at 16.7% retrieval and 18.3% macro.',
+      '4K sealed: CF2 C2-C Calibrated hits 78.0% macro (2.0x v1, 3.7x KVMerger; p<=0.037).',
+      '16K sealed: CF2 C2-B Unified holds 64.9% macro (2.3x v1, 3.5x KVMerger).',
     ],
   },
   {
     id: 'how-context-folding-works',
     title: 'How Context Folding Works',
     summary:
-      'Context Folding 2.0 unifies 4-bit Hadamard-rotated KV storage with integer multiplicity (+log(n_i) Boltzmann mass), analytical phase-dispersion readout (quenched Fenton-Wilkinson + 4-band Bessel calibration fitted strictly from the document), and a tiny bounded token-ID tape for pinned atoms-win replay. Zero weights are trained or fine-tuned, and the mechanism transfers across both GQA and full MHA architectures without retuning.',
+      'Paper v01 paired 1D dynamic programming spans with a folded state; Context Folding 2.0 unifies 4-bit Hadamard mass storage, quenched Fenton-Wilkinson + Bessel readout, and pinned atoms-win replay.',
     facts: [
-      'Paper v01 introduced 1D dynamic programming atomic spans plus folded recurrent state, scaling aggregation from 38.5% (1.7B) to 66.4% (3B) to 77.2% (7B) at 4K.',
-      'Context Folding 2.0 lifts sealed 3B 4K exact retrieval from 41.7% to 89.6% (100.0% S-NIAH, 79.2% MK-NIAH) and cuts PPL from 15.40 to 11.81 while matching strict measured bytes (20.1 MiB, 7.19x).',
-      'Cross-architecture zero-retuning transfer holds on full MHA SmolLM2-1.7B (H_kv=32): 100.0% S-NIAH and 5.90 PPL versus KVMerger at 0.0% S-NIAH and 7.05 PPL.',
-      'Honest open limits: 16K multi-doc QA exact containment still trails Full KV (25.0% vs 83.3%), and the current Python prefill path awaits fused CUDA kernels.',
+      'Zero learned parameters; transfers zero-shot to full MHA SmolLM2-1.7B (100% S-NIAH, 5.90 PPL).',
+      'Open limits: 16K multi-doc QA trails Full KV (25% vs 83.3%) and prefill awaits fused CUDA kernels.',
     ],
   },
   {
     id: 'sealed-query-blind-eval',
     title: 'Sealed Query-Blind Eval',
     summary:
-      'In real long-context workloads, a system must compress a document before knowing what the user will ask next. Every dataset on this page uses query-blind doc_then_query compression, strict measured byte accounting, exact strict_byte_match=True grading, and sealed held-out blind_test splits with published SHA-256 digests.',
+      'Every document is compressed before seeing the question (doc_then_query) under strict measured bytes and strict_byte_match=True grading on sealed held-out splits.',
     facts: [
-      'Query-aware shortcuts and naive cosine merging break once the question is hidden: SnapKV falls to 8.3% agg and KVMerger falls to 21.2% macro (0.0% QA) at 3B 4K.',
-      'All seven tabs report sealed_complete blind_test splits across L=4096 (N=24), L=8192 (N=16), and L=16384 (N=12) with zero LLM-judge grading.',
-      'Every split SHA-256 digest is published in the SSR results tables below for exact reproducibility.',
+      'All seven tabs report sealed_complete splits (L=4096 N=24, L=8192 N=16, L=16384 N=12).',
+      'Full SHA-256 split digests are published below every results table.',
     ],
   },
 ];

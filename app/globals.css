@@ -1540,11 +1540,15 @@ button.homepage-email-button {
   grid-area: 1 / 1;
   visibility: hidden;
   white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .decode-live {
   grid-area: 1 / 1;
   white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .decode-slot[data-decoding='true'] .decode-live {
@@ -1554,16 +1558,40 @@ button.homepage-email-button {
 /* Interactive 3D Specimen Container */
 .specimen-figure,
 .specimen-figure-loading {
-  margin-top: 64px;
+  margin-top: 72px;
 }
 
 .specimen-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 8px 24px;
-  margin-bottom: 8px;
+  gap: 16px 28px;
+  margin-bottom: 14px;
+}
+
+.specimen-bar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.specimen-bar-datasets {
+  flex: 1 1 auto;
+}
+
+.specimen-bar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+
+.specimen-bar-sub {
+  font-size: 12px;
+  color: var(--homepage-body);
+  font-variant-numeric: tabular-nums;
 }
 
 .specimen-datasets {
@@ -1593,7 +1621,10 @@ button.homepage-email-button {
 }
 
 .specimen-bar-label {
-  font-size: 13px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--homepage-body);
 }
 
@@ -2618,14 +2649,45 @@ button.homepage-email-button {
   .paper-results,
   .paper-index,
   .paper-footer {
-    margin-top: 24px;
+    margin-top: 48px;
+  }
+  .specimen-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .specimen-datasets,
+  .mechanism-tablist,
+  .concept-guide-tablist {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .specimen-datasets::-webkit-scrollbar,
+  .mechanism-tablist::-webkit-scrollbar,
+  .concept-guide-tablist::-webkit-scrollbar {
+    display: none;
+  }
+  .specimen-datasets .specimen-btn,
+  .mechanism-tablist .specimen-btn,
+  .concept-guide-tablist .concept-guide-tab {
+    flex: 0 0 auto;
+  }
+  .table-method-note {
+    display: none;
+  }
+  .paper-table td {
+    padding: 12px 14px 12px 0;
   }
   .mechanism-plate {
-    padding: 14px;
+    padding: 16px;
   }
   .mechanism-metrics {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 12px;
   }
   .concept-guide-summary {
     font-size: 15px;

@@ -19,9 +19,9 @@ const STAGES: readonly StageMeta[] = [
     id: 'mass-store',
     index: '01',
     label: 'Mass Store + RHT-Q4',
-    headline: 'Pack KV vectors into 4-bit Hadamard slots without losing softmax weight',
+    headline: 'Pack 4-bit Hadamard KV slots with exact softmax weight',
     caption:
-      'Randomized Hadamard rotation spreads outlier energy before 4-bit quantization. Each merged slot carries its exact integer multiplicity n_i as a +log(n_i) Boltzmann bias so merged tokens keep their full vote in attention.',
+      'Hadamard rotation spreads outliers for 4-bit storage; integer multiplicity n_i adds a +log(n_i) bias so merged tokens keep their vote.',
     metrics: [
       { label: 'Strict Bytes (4K)', value: '7.19x (20.1 MiB)' },
       { label: 'Strict Bytes (16K)', value: '8.19x (70.4 MiB)' },
@@ -34,7 +34,7 @@ const STAGES: readonly StageMeta[] = [
     label: 'RoPE Phase & Bessel',
     headline: 'Model RoPE phase spread instead of letting cosine merges cancel it',
     caption:
-      'High-frequency RoPE keys rotate rapidly across positions. Naive post-RoPE cosine averaging (KVMerger) cancels opposite phases toward zero, collapsing retrieval. CF2 models dispersion via quenched Fenton-Wilkinson + 4-band Bessel readout, calibrated strictly from the document.',
+      'Naive cosine merging cancels opposite high-frequency RoPE phases. CF2 models dispersion analytically with quenched Fenton-Wilkinson + 4-band Bessel calibration from the document alone.',
     metrics: [
       { label: 'CF2 4K Sealed', value: '78.0% macro · 11.81 PPL' },
       { label: 'KVMerger 4K', value: '21.2% macro · 15.43 PPL' },
@@ -45,9 +45,9 @@ const STAGES: readonly StageMeta[] = [
     id: 'atoms-replay',
     index: '03',
     label: 'Pinned Atoms-Win Replay',
-    headline: 'Re-materialize rare verbatim spans on demand while conserving mass',
+    headline: 'Replay rare verbatim spans on demand while conserving mass',
     caption:
-      'A tiny bounded token-ID tape rides inside the same strict byte budget. When a query targets a rare needle, those tokens replay into pinned n=1 slots and subtract their count from the parent cluster so total mass stays exact.',
+      'A tiny token-ID tape re-materializes query-triggered spans into pinned n=1 slots and deducts their count from the parent cluster.',
     metrics: [
       { label: '4K S-NIAH Recall', value: '100.0% (24/24)' },
       { label: '4K MK-NIAH Ovf.', value: '79.2% exact' },
@@ -108,8 +108,7 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
           How Context Folding 2.0 works
         </h2>
         <p className="paper-section-note">
-          Three zero-parameter mechanisms behind the sealed 4K and 16K jump. Step through each
-          stage or compare against naive cosine merging.
+          Three zero-parameter mechanisms behind the sealed 4K and 16K jump.
         </p>
       </div>
 
