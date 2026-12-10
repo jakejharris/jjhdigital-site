@@ -78,13 +78,15 @@ async function expectFits(page: Page) {
   }
   if (await die(page).isVisible()) {
     const control = (await die(page).boundingBox())!;
-    const masthead = (await page.locator('.masthead').boundingBox())!;
-    expect(Math.abs(control.x + control.width - (masthead.x + masthead.width))).toBeLessThan(1);
-    // On desktop the die sits above the name; on phones it sits beside JJH and clear of DIGITAL.
-    const clearOf = (box: { x: number; y: number; width: number; height: number }) =>
-      control.x >= box.x + box.width || control.y + control.height <= box.y;
-    expect(clearOf(first), 'the die stays clear of JJH').toBe(true);
-    expect(clearOf(second), 'the die stays clear of DIGITAL').toBe(true);
+    const content = (await page.locator('.letterhead-content').boundingBox())!;
+    const note = (await page.locator('.letterhead-note').boundingBox())!;
+    const papers = (await page.locator('.letterhead-nav a[href="/papers"]').boundingBox())!;
+    expect(Math.abs(control.x + control.width - (content.x + content.width))).toBeLessThan(1.5);
+    // The 3D die sits at the bottom-right of the letterhead block, clear below the wordmark and blurb, and right of Papers.
+    expect(control.y, 'the die stays clear below JJH').toBeGreaterThanOrEqual(first.y + first.height - 1);
+    expect(control.y, 'the die stays clear below DIGITAL').toBeGreaterThanOrEqual(second.y + second.height - 1);
+    expect(control.y, 'the die stays clear below the note').toBeGreaterThanOrEqual(note.y + note.height - 1);
+    expect(control.x, 'the die stays clear to the right of Papers').toBeGreaterThanOrEqual(papers.x + papers.width - 1);
   }
 }
 // The paragraph and the contact never move when the mood changes.
@@ -116,6 +118,8 @@ async function expectOneScreen(page: Page) {
         return r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth;
       }),
       body: parseFloat(getComputedStyle(document.querySelector('.letterhead-note p')!).fontSize),
+      modelsFont: parseFloat(getComputedStyle(document.querySelector('.letterhead-nav a[href="/models"]')!).fontSize),
+      emailFont: parseFloat(getComputedStyle(document.querySelector('.homepage-email-button')!).fontSize),
       die: box('.mood-die').height,
       modelsHeight: box('.letterhead-nav a[href="/models"]').height,
       papersHeight: box('.letterhead-nav a[href="/papers"]').height,
@@ -124,7 +128,10 @@ async function expectOneScreen(page: Page) {
   expect(fit.scroll).toBeLessThanOrEqual(0);
   expect(fit.sideways).toBeLessThanOrEqual(0);
   expect(fit.offscreen).toEqual([]);
-  expect(fit.body).toBeGreaterThanOrEqual(15);
+  expect(fit.body).toBeGreaterThanOrEqual(13.5);
+  expect(fit.body).toBeLessThanOrEqual(14.5);
+  expect(fit.modelsFont).toBe(15);
+  expect(fit.emailFont).toBe(15);
   expect(fit.die).toBeGreaterThanOrEqual(44);
   expect(fit.modelsHeight).toBeGreaterThanOrEqual(44);
   expect(fit.papersHeight).toBeGreaterThanOrEqual(44);
@@ -638,13 +645,20 @@ for (const { start, width, height } of [
     const errorBox = (await page.locator('.mood-error').boundingBox())!;
     const firstLine = (await page.locator('.wordmark-type > span').nth(0).boundingBox())!;
     const secondLine = (await page.locator('.wordmark-type > span').nth(1).boundingBox())!;
+    const noteBox = (await readingLayout(page))[0]!;
     const controlBox = (await die(page).boundingBox())!;
+    const emailBox = (await page.locator('.homepage-email-button').boundingBox())!;
+    const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+      a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
     expect(errorBox.x).toBeGreaterThanOrEqual(0);
     expect(errorBox.y).toBeGreaterThanOrEqual(0);
-    expect(errorBox.y + errorBox.height).toBeLessThan(firstLine.y);
-    expect(errorBox.y + errorBox.height).toBeLessThan(secondLine.y);
-    expect(errorBox.x + errorBox.width).toBeLessThan(controlBox.x);
-    expect(errorBox.y + errorBox.height).toBeLessThan((await readingLayout(page))[0]!.y);
+    expect(errorBox.x + errorBox.width).toBeLessThanOrEqual(width);
+    expect(errorBox.y + errorBox.height).toBeLessThanOrEqual(height);
+    expect(overlaps(errorBox, firstLine), 'error clear of JJH').toBe(false);
+    expect(overlaps(errorBox, secondLine), 'error clear of DIGITAL').toBe(false);
+    expect(overlaps(errorBox, noteBox), 'error clear of blurb').toBe(false);
+    expect(overlaps(errorBox, controlBox), 'error clear of die').toBe(false);
+    expect(overlaps(errorBox, emailBox), 'error clear of email').toBe(false);
     await expectOneScreen(page);
     await expect(type(page)).toHaveCSS('font-family', before);
     expect(await paper(page)).toBe(initialPaper);
@@ -849,8 +863,9 @@ test.describe('Models and Papers studio buttons', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  for (const [width, height] of [[402, 874], [320, 460], [768, 900]]) {
-    test(`stack cleanly in a flush-left column at ${width}×${height}`, async ({ page }) => {
+  for (const [width, height] of [[402, 874], [390, 844], [320, 460]]) {
+    test(`stacks Models, Papers, and Email in one column with the 3D die aligned bottom-right on Email at ${width}×${height}`, async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/');
@@ -858,25 +873,311 @@ test.describe('Models and Papers studio buttons', () => {
 
       const modelsBox = (await page.getByRole('link', { name: 'Models' }).boundingBox())!;
       const papersBox = (await page.getByRole('link', { name: 'Papers' }).boundingBox())!;
-      const emailBox = (await page.getByRole('button', { name: /Copy jake/ }).boundingBox())!;
+      const dieBox = (await die(page).boundingBox())!;
+      const email = page.getByRole('button', { name: /Copy jake/ });
+      const emailBox = (await email.boundingBox())!;
 
+      // Models, Papers, and Email stack flush-left in one vertical column (M2).
+      expect(emailBox.width).toBeGreaterThanOrEqual(44);
+      expect(emailBox.height).toBeGreaterThanOrEqual(44);
       expect(Math.abs(modelsBox.x - papersBox.x)).toBeLessThanOrEqual(2);
       expect(Math.abs(papersBox.x - emailBox.x)).toBeLessThanOrEqual(2);
       expect(papersBox.y).toBeGreaterThanOrEqual(modelsBox.y + modelsBox.height);
       expect(emailBox.y).toBeGreaterThanOrEqual(papersBox.y + papersBox.height);
-      if (width < 640) await expectOneScreen(page);
+      // 3D die sits bottom-right aligned with the Email row.
+      expect(Math.abs(emailBox.y - dieBox.y)).toBeLessThanOrEqual(2);
+      expect(emailBox.x + emailBox.width).toBeLessThan(dieBox.x);
+      await expectOneScreen(page);
+
+      // Clicking Email reveals the full address and copies cleanly without colliding with the die or overflowing one screen.
+      await email.click();
+      await expect(email).toHaveAttribute('data-expanded', 'true');
+      await expect(email).toHaveAttribute('data-copied', 'true');
+      await expect(page.getByRole('status', { name: 'Contact' })).toHaveText('Copied to clipboard');
+      const expandedEmailBox = (await email.boundingBox())!;
+      expect(expandedEmailBox.x + expandedEmailBox.width).toBeLessThan(dieBox.x);
+      await expectOneScreen(page);
     });
   }
 
-  test('reduced motion disables button decode passes and transforms', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+  test('aligns Models, Papers, Email, and the 3D die on one row at 768×900 with click-reveal Email (zero hover jump, click expands & copies without shifting siblings)', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 768, height: 900 });
     await page.goto('/');
     await settled(page);
+
+    const models = page.getByRole('link', { name: 'Models' });
+    const papers = page.getByRole('link', { name: 'Papers' });
+    const email = page.getByRole('button', { name: /Copy jake/ });
+    const dieBtn = die(page);
+
+    await expect(email).toHaveAttribute('data-variant', 'click-reveal');
+
+    const [m1, p1, e1, d1] = await Promise.all([
+      models.boundingBox(),
+      papers.boundingBox(),
+      email.boundingBox(),
+      dieBtn.boundingBox(),
+    ]);
+    expect(Math.abs(m1!.y - p1!.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(p1!.y - e1!.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(e1!.y - d1!.y)).toBeLessThanOrEqual(2);
+    expect(e1!.x + e1!.width).toBeLessThan(d1!.x);
+
+    // Hovering Email accents cleanly with zero width expansion or hover jump.
+    await expect(email).not.toHaveAttribute('data-expanded', 'true');
+    await email.hover();
+    await page.waitForTimeout(200);
+    await expect(email).not.toHaveAttribute('data-expanded', 'true');
+    const eHover = (await email.boundingBox())!;
+    expect(Math.abs(eHover.width - e1!.width)).toBeLessThanOrEqual(0.5);
+
+    // Clicking Email copies and expands smoothly without shifting siblings.
+    await email.click();
+    await expect(email).toHaveAttribute('data-expanded', 'true');
+    await expect(email).toHaveAttribute('data-copied', 'true');
+    await expect(page.getByRole('status', { name: 'Contact' })).toHaveText('Copied to clipboard');
+    await expect.poll(async () => (await email.boundingBox())!.width).toBeGreaterThan(e1!.width + 60);
+
+    const [m2, p2, d2] = await Promise.all([models.boundingBox(), papers.boundingBox(), dieBtn.boundingBox()]);
+    expect(Math.abs(m2!.x - m1!.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(p2!.x - p1!.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(d2!.x - d1!.x)).toBeLessThanOrEqual(0.5);
+  });
+
+  test('3D craps-table die has 6 cube faces, stays dead-center on hover, fires voxel corner corruption, and rolls all 6 bounces without repeating', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await warmFonts(page);
+    await settled(page);
+
+    await expect(die(page)).not.toHaveAttribute('title');
+    await expect(page.locator('.die')).toHaveCSS('width', '36px');
+    await expect(page.locator('.die')).toHaveCSS('height', '36px');
+    await expect(page.locator('.die .die-face')).toHaveCount(6);
+    await expect(page.locator('.die .die-shadow')).toHaveCount(1);
+    await expect(page.locator('.die .die-voxel')).toHaveCount(8);
+    await expect(page.locator('.die .die-ascii-back .die-ascii-char')).toHaveCount(3);
+    await expect(page.locator('.die .die-ascii-front .die-ascii-char')).toHaveCount(3);
+    await expect(page.locator('.die .die-ascii-back')).toHaveCSS('z-index', '0');
+    await expect(page.locator('.die .die-stage')).toHaveCSS('z-index', '2');
+    await expect(page.locator('.die .die-ascii-front')).toHaveCSS('z-index', '3');
+    expect(await page.locator('.die').evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2.5px');
+    // Chromium floors fractional border widths to whole device pixels at dpr=1.
+    const expectedBorder = await page.evaluate(() => `${Math.floor(2.5 * devicePixelRatio) / devicePixelRatio}px`);
+    await expect(page.locator('.die .die-face-front')).toHaveCSS('border-top-width', expectedBorder);
+
+    // Hovering .mood-die tilts the 3D cube around its true geometric center (z = -half)
+    // so the cube stays centered within <= 1.5px of .mood-die on both X and Y.
+    await die(page).hover();
+    await page.waitForTimeout(320);
+    const [dieBtnBox, cubeBox] = await Promise.all([
+      die(page).boundingBox(),
+      page.locator('.die-cube').boundingBox(),
+    ]);
+    const dieCenterX = dieBtnBox!.x + dieBtnBox!.width / 2;
+    const dieCenterY = dieBtnBox!.y + dieBtnBox!.height / 2;
+    const cubeCenterX = cubeBox!.x + cubeBox!.width / 2;
+    const cubeCenterY = cubeBox!.y + cubeBox!.height / 2;
+    expect(Math.abs(cubeCenterX - dieCenterX)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(cubeCenterY - dieCenterY)).toBeLessThanOrEqual(1.5);
+
+    const bounces: string[] = [];
+    const corners: string[] = [];
+    await page.evaluate(() => { Math.random = () => 0; });
+    for (let i = 0; i < 6; i++) {
+      const prevBounce = bounces[bounces.length - 1] ?? null;
+      const prevCorner = corners[corners.length - 1] ?? null;
+      await die(page).click();
+      await expect(page.locator('.die')).toHaveAttribute('data-roll', String(i + 1));
+      await expect.poll(() => page.locator('.die').getAttribute('data-bounce')).not.toBe(prevBounce);
+      await expect.poll(() => page.locator('.die').getAttribute('data-corrupt-corner')).not.toBe(prevCorner);
+      const bounce = (await page.locator('.die').getAttribute('data-bounce'))!;
+      const corner = (await page.locator('.die').getAttribute('data-corrupt-corner'))!;
+      expect(bounce).toBeTruthy();
+      expect(['tl', 'tr', 'br', 'bl']).toContain(corner);
+      if (i === 0) {
+        // Voxel + layered back/front ASCII corner bursts animate via WAAPI while rolling.
+        const [voxelAnims, asciiBackAnims, asciiFrontAnims] = await Promise.all([
+          page.locator('.die-voxels').evaluate((el) => el.getAnimations({ subtree: true }).length),
+          page.locator('.die-ascii-back').evaluate((el) => el.getAnimations({ subtree: true }).length),
+          page.locator('.die-ascii-front').evaluate((el) => el.getAnimations({ subtree: true }).length),
+        ]);
+        expect(voxelAnims).toBe(8);
+        expect(asciiBackAnims).toBe(3);
+        expect(asciiFrontAnims).toBe(3);
+      }
+      bounces.push(bounce);
+      corners.push(corner);
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+    }
+    expect(new Set(bounces).size).toBe(6);
+    expect(new Set(corners).size).toBe(4);
+    await expectFits(page);
+  });
+
+  test('reduced motion disables button decode passes and transforms, and cancels an in-flight die roll live', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await warmFonts(page);
+    await settled(page);
+
+    // Start a live 3D die roll, then toggle reduced motion mid-flight: animations must cancel immediately.
+    await die(page).click();
+    await expect(page.locator('.die')).toHaveAttribute('data-rolling', 'true');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('.die')).not.toHaveAttribute('data-rolling', 'true');
+    await page.waitForFunction(() => document.getAnimations().length === 0);
 
     const models = page.getByRole('link', { name: 'Models' });
     await models.hover();
     await expect(models).not.toHaveAttribute('data-decoding', 'true');
     await expect(models).toHaveCSS('transform', 'none');
+  });
+
+  test('pending clipboard write keeps collapsed Email label visible on touch', async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 874 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: () => new Promise<void>((resolve) => {
+            (window as unknown as { __resolveCopy?: () => void }).__resolveCopy = resolve;
+          }),
+        },
+      });
+    });
+    await page.goto('/');
+    await settled(page);
+
+    const email = page.getByRole('button', { name: /Copy jake/ });
+    await email.click();
+    // While clipboard promise is pending, the idle Email text must remain opacity 1 (never blanked).
+    const shortTextOpacity = await email.locator('.email-label-short .studio-btn-text').evaluate(
+      (el) => Number.parseFloat(getComputedStyle(el).opacity),
+    );
+    expect(shortTextOpacity).toBe(1);
+    await page.evaluate(() => (window as unknown as { __resolveCopy?: () => void }).__resolveCopy?.());
+    await expect(email).toHaveAttribute('data-copied', 'true');
+    await expect(email).toHaveAttribute('data-expanded', 'true');
+  });
+
+  test('font error and clipboard fallback do not overlap at 568×276 landscape', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 276 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+      });
+    });
+    await page.route('**/*.woff2', (route) => route.abort());
+    await page.goto('/');
+    await settled(page);
+
+    await page.getByRole('button', { name: /Copy jake/ }).click();
+    await dealNext(page, 1, [1], [20]);
+    await die(page).click();
+
+    const fallback = page.getByRole('link', { name: 'Open your email app instead' });
+    const moodErr = page.locator('.mood-error');
+    await expect(fallback).toBeVisible();
+    await expect(moodErr).toBeVisible();
+
+    const [fbBox, errBox] = await Promise.all([fallback.boundingBox(), moodErr.boundingBox()]);
+    const overlaps =
+      fbBox!.x < errBox!.x + errBox!.width &&
+      fbBox!.x + fbBox!.width > errBox!.x &&
+      fbBox!.y < errBox!.y + errBox!.height &&
+      fbBox!.y + fbBox!.height > errBox!.y;
+    expect(overlaps).toBe(false);
+  });
+
+  test('V2 click-to-reveal Email collapses monotonically with underline locked to right edge (zero snap-back)', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await settled(page);
+
+    const emailBtn = page.getByRole('button', { name: /Copy jake/ });
+    const restWidth = (await emailBtn.boundingBox())!.width;
+
+    await emailBtn.click();
+    await page.mouse.move(10, 10);
+    await expect(emailBtn).toHaveAttribute('data-expanded', 'true');
+    await expect(emailBtn).toHaveAttribute('data-copied', 'true');
+    await expect.poll(async () => (await emailBtn.boundingBox())!.width).toBeGreaterThan(restWidth + 60);
+    const fullWidth = (await emailBtn.boundingBox())!.width;
+
+    // Wait until just before the 2400ms collapse timer fires, then record every rAF frame.
+    await page.waitForTimeout(1900);
+    const samples = await emailBtn.evaluate((btn) => new Promise<{
+      t: number;
+      btnW: number;
+      ruleR: number;
+      inkR: number;
+      inkOp: number;
+    }[]>((resolve) => {
+      const rule = btn.querySelector('.studio-btn-rule')!;
+      const ink = btn.querySelector('.studio-btn-rule-ink')!;
+      const out: { t: number; btnW: number; ruleR: number; inkR: number; inkOp: number }[] = [];
+      let collapseStart: number | null = null;
+      const started = performance.now();
+
+      const tick = () => {
+        const now = performance.now();
+        if (collapseStart === null && !btn.hasAttribute('data-expanded')) {
+          collapseStart = now;
+        }
+        if (collapseStart !== null) {
+          const bR = btn.getBoundingClientRect();
+          const rR = rule.getBoundingClientRect();
+          const iR = ink.getBoundingClientRect();
+          const inkOp = Number.parseFloat(getComputedStyle(ink).opacity);
+          out.push({
+            t: Math.round(now - collapseStart),
+            btnW: Number(bR.width.toFixed(1)),
+            ruleR: Number(rR.right.toFixed(1)),
+            inkR: Number(iR.right.toFixed(1)),
+            inkOp: Number(inkOp.toFixed(3)),
+          });
+          if (now - collapseStart >= 460) {
+            resolve(out);
+            return;
+          }
+        }
+        if (now - started >= 1500) {
+          resolve(out);
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }));
+
+    expect(samples.length).toBeGreaterThanOrEqual(10);
+
+    // Width must decrease monotonically (tolerance 0.5px for subpixel rounding).
+    for (let i = 1; i < samples.length; i++) {
+      expect(samples[i].btnW).toBeLessThanOrEqual(samples[i - 1].btnW + 0.5);
+    }
+
+    // At least 6 distinct intermediate widths strictly between restWidth and fullWidth (never a 1-frame snap!).
+    const intermediateWidths = new Set(
+      samples
+        .map((s) => Math.round(s.btnW))
+        .filter((w) => w > restWidth + 2 && w < fullWidth - 2),
+    );
+    expect(intermediateWidths.size).toBeGreaterThanOrEqual(6);
+
+    // Accent underline's visible right edge stays locked to the base rule right edge within <= 2px.
+    const visibleInkFrames = samples.filter((s) => s.inkOp > 0.01);
+    expect(visibleInkFrames.length).toBeGreaterThanOrEqual(4);
+    for (const frame of visibleInkFrames) {
+      expect(Math.abs(frame.inkR - frame.ruleR)).toBeLessThanOrEqual(2);
+    }
+
+    // Final width settles cleanly back to restWidth with zero active animations.
+    expect(Math.abs(samples[samples.length - 1].btnW - restWidth)).toBeLessThanOrEqual(1);
+    await page.waitForFunction(() => document.getAnimations().length === 0);
   });
 });

@@ -2,7 +2,7 @@
 
 import {
   useCallback, useEffect, useRef, useState,
-  type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode,
+  type KeyboardEvent as ReactKeyboardEvent, type ReactNode,
 } from 'react';
 import dynamic from 'next/dynamic';
 import { flushSync } from 'react-dom';
@@ -38,11 +38,19 @@ const showColophon: boolean = false;
 
 type Action = 'push' | 'back' | 'reset' | 'preview';
 
-export default function Letterhead({ baseFontClassName, children }: { baseFontClassName: string; children: ReactNode }) {
+export default function Letterhead({
+  baseFontClassName,
+  note,
+  actions,
+}: {
+  baseFontClassName: string;
+  note: ReactNode;
+  actions: ReactNode;
+}) {
   const [design, setDesign] = useState(initialDesign);
   const [selectedFontName, setSelectedFontName] = useState(defaultFontName);
   const [loadState, setLoadState] = useState<FontLoadState>('ready');
-  const [turns, setTurns] = useState(0);
+  const [rollCount, setRollCount] = useState(0);
   const [seenCount, setSeenCount] = useState(1);
   const [announcement, setAnnouncement] = useState('');
   const mastheadRef = useRef<HTMLDivElement>(null);
@@ -166,6 +174,7 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
         morphOrigin.current = press;
         setDesign(snapshot);
         setSeenCount(seenNow);
+        if (action !== 'preview') setRollCount((value) => value + 1);
         setLoadState('ready');
         setAnnouncement(action === 'back' ? `${said.slice(0, -1)}, restored.` : said);
       };
@@ -201,13 +210,11 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
   }, [capture]);
 
   const shuffle = useCallback(() => {
-    setTurns((value) => value + 1);
     showDesign(nextHomepageMood(current.current, seen.current), 'push');
   }, [showDesign]);
   const undo = useCallback(() => {
     // Cancel an in-flight selection before walking back through visible moods.
     const snapshot = trail.current.back();
-    if (snapshot) setTurns((value) => value - 1);
     showDesign(snapshot ?? trail.current.current, 'back');
   }, [showDesign]);
   const resetDesign = useCallback(() => { showDesign(trail.current.reset(), 'reset'); }, [showDesign]);
@@ -421,7 +428,7 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
   return (
     <>
       <section className="letterhead-content" aria-labelledby="company-name">
-        <div ref={mastheadRef} className="masthead" data-error={loadState === 'error' ? '' : undefined}>
+        <div ref={mastheadRef} className="masthead">
           <h1 id="company-name" aria-label={site.name}>
             <button
               ref={wordmarkRef}
@@ -446,6 +453,10 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
             </button>
           </h1>
           <canvas ref={canvasRef} className="wordmark-pixels" aria-hidden="true" />
+        </div>
+        {note}
+        <div className="letterhead-contact" data-error={loadState === 'error' ? '' : undefined}>
+          <div className="letterhead-actions">{actions}</div>
           <div className="mood-controls">
             <button
               ref={dieRef}
@@ -459,16 +470,14 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
               aria-describedby="shuffle-hint"
               aria-keyshortcuts="Space Shift+Space"
               aria-busy={loadState === 'loading'}
-              title="Roll for another mood · Shift + Space goes back"
             >
-              <span className="mood-die-glyph" style={{ '--mood-turn': `${turns * 360}deg` } as CSSProperties}>
-                <Die pips={secret ? 7 : face + 1} />
+              <span className="mood-die-glyph">
+                <Die pips={secret ? 7 : face + 1} rollSignal={rollCount} />
               </span>
             </button>
-            {loadState === 'error' && <span className="mood-error">That mood did not load. Try again.</span>}
           </div>
+          {loadState === 'error' && <span className="mood-error">That mood did not load. Try again.</span>}
         </div>
-        {children}
       </section>
       {/* On screen the footer only shows with the colophon; in print it
           always carries the contact line at the foot of the sheet. */}
@@ -487,10 +496,10 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
         )}
         <p className="print-only">{site.legalName} · {site.email} · {site.url.replace('https://', '')}</p>
       </footer>
-      <span id="shuffle-hint" className="sr-only">
-        Tap the name or roll the die for another of {listed} moods. Space does the same, and Shift + Space goes back.
+      <span id="shuffle-hint" className="sr-only select-none">
+        Tap the name or roll the die for another of {listed} editions. Space does the same, and Shift + Space goes back.
       </span>
-      <span className="sr-only" role="status" aria-label="Mood" aria-live="polite">{announcement}</span>
+      <span className="sr-only select-none" role="status" aria-label="Mood" aria-live="polite">{announcement}</span>
       {StyleLab && <StyleLab controller={{ selectedFontName, loadState, style: design.style, selectFont, resetDesign }} />}
     </>
   );

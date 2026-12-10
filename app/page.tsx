@@ -57,19 +57,24 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}
       />
-      <Letterhead baseFontClassName={displayFont.className}>
-        <div className="letterhead-note">
-          {/* The body size follows the screen rules in DESIGN.md. */}
-          <p>{site.description}</p>
-        </div>
-        <div className="letterhead-contact">
-          <nav className="letterhead-nav" aria-label="Studio">
-            <StudioButton href="/models" label="Models" />
-            <StudioButton href="/papers" label="Papers" />
-          </nav>
-          <EmailCopy email={site.email} />
-        </div>
-      </Letterhead>
+      <Letterhead
+        baseFontClassName={displayFont.className}
+        note={
+          <div className="letterhead-note">
+            {/* The body size follows the screen rules in DESIGN.md. */}
+            <p>{site.description}</p>
+          </div>
+        }
+        actions={
+          <>
+            <nav className="letterhead-nav" aria-label="Studio">
+              <StudioButton href="/models" label="Models" />
+              <StudioButton href="/papers" label="Papers" />
+            </nav>
+            <EmailCopy email={site.email} variant="click-reveal" />
+          </>
+        }
+      />
     </main>
   );
 }
