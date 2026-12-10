@@ -470,7 +470,7 @@ export default function Letterhead({
               aria-describedby="shuffle-hint"
               aria-keyshortcuts="Space Shift+Space"
               aria-busy={loadState === 'loading'}
-              title="Roll for another mood · Shift + Space goes back"
+              title="Roll for another edition · Shift + Space goes back"
             >
               <span className="mood-die-glyph">
                 <Die pips={secret ? 7 : face + 1} rollSignal={rollCount} />
@@ -498,7 +498,7 @@ export default function Letterhead({
         <p className="print-only">{site.legalName} · {site.email} · {site.url.replace('https://', '')}</p>
       </footer>
       <span id="shuffle-hint" className="sr-only select-none">
-        Tap the name or roll the die for another of {listed} moods. Space does the same, and Shift + Space goes back.
+        Tap the name or roll the die for another of {listed} editions. Space does the same, and Shift + Space goes back.
       </span>
       <span className="sr-only select-none" role="status" aria-label="Mood" aria-live="polite">{announcement}</span>
       {StyleLab && <StyleLab controller={{ selectedFontName, loadState, style: design.style, selectFont, resetDesign }} />}

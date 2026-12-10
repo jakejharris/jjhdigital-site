@@ -1,13 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import Die from '@/components/Die';
 import EmailCopy, { type EmailCopyVariant } from '@/components/EmailCopy';
 import StudioButton from '@/components/StudioButton';
 import { fontFamily, likedFonts, loadWordmarkFont } from '@/components/wordmark-shared';
 import {
+  createBounceBag,
+  createCornerBag,
   DIE_BOUNCE_PROFILES,
   type BounceId,
+  type DieCorner,
+  type ShuffledBag,
 } from '@/lib/die-physics';
 import {
   allPalettes,
@@ -107,13 +111,28 @@ const VARIATIONS: readonly VariationSpec[] = [
 
 const PHONE_WIDTHS = [390, 402, 320] as const;
 
+type StrokePresetId = '1.5' | '2' | '2.5';
+
+const STROKE_PRESETS: readonly {
+  id: StrokePresetId;
+  label: string;
+  stroke1x?: string;
+  strokeLoupe?: string;
+}[] = [
+  { id: '1.5', label: '1.5px', stroke1x: '1.5px', strokeLoupe: '2.45px' },
+  { id: '2', label: '2px (Default)' },
+  { id: '2.5', label: '2.5px', stroke1x: '2.5px', strokeLoupe: '4.1px' },
+];
+
 export default function HomeLayoutLab({ displayClassName }: { displayClassName: string }) {
   const [moodId, setMoodId] = useState<string>('terracotta');
   const [placement, setPlacement] = useState<PlacementId>('p1');
   const [phoneWidth, setPhoneWidth] = useState<(typeof PHONE_WIDTHS)[number]>(390);
+  const [strokePreset, setStrokePreset] = useState<StrokePresetId>('2');
   const [testerPips, setTesterPips] = useState<number>(5);
   const [testerRoll, setTesterRoll] = useState<number>(0);
   const [forcedBounce, setForcedBounce] = useState<BounceId | undefined>(undefined);
+  const [testerCorner, setTesterCorner] = useState<DieCorner | undefined>(undefined);
   const [lastBounce, setLastBounce] = useState<BounceId>('high-toss');
   const [placementRoll, setPlacementRoll] = useState<number>(0);
   const [placementPips, setPlacementPips] = useState<number>(5);
@@ -123,6 +142,10 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
     v3: { roll: 0, pips: 5 },
     v4: { roll: 0, pips: 5 },
   });
+  const testerBounceBagRef = useRef<ShuffledBag<BounceId> | null>(null);
+  const testerCornerBagRef = useRef<ShuffledBag<DieCorner> | null>(null);
+  const lastBounceRef = useRef<BounceId | undefined>(undefined);
+  const lastCornerRef = useRef<DieCorner | undefined>(undefined);
 
   // Warm the secondary display fonts used by Blueprint, Carbon, and Terracotta Grid.
   useEffect(() => {
@@ -167,7 +190,15 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
   } as CSSProperties;
 
   const triggerBounce = useCallback((id?: BounceId) => {
-    setForcedBounce(id);
+    const bounceBag = (testerBounceBagRef.current ??= createBounceBag());
+    const cornerBag = (testerCornerBagRef.current ??= createCornerBag());
+    const nextBounce = id ?? bounceBag.next(lastBounceRef.current);
+    const nextCorner = cornerBag.next(lastCornerRef.current);
+    lastBounceRef.current = nextBounce;
+    lastCornerRef.current = nextCorner;
+    setForcedBounce(nextBounce);
+    setTesterCorner(nextCorner);
+    setLastBounce(nextBounce);
     setTesterPips((prev) => (isFoil ? 7 : (prev % 6) + 1));
     setTesterRoll((n) => n + 1);
   }, [isFoil]);
@@ -192,6 +223,7 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
 
   const activeBounceMeta = DIE_BOUNCE_PROFILES.find((item) => item.id === lastBounce) ?? DIE_BOUNCE_PROFILES[0];
   const activePlacementMeta = PLACEMENTS.find((item) => item.id === placement) ?? PLACEMENTS[0];
+  const activeStroke = STROKE_PRESETS.find((item) => item.id === strokePreset) ?? STROKE_PRESETS[1];
 
   return (
     <main className="letterhead lab-page" style={themeVars}>
@@ -244,7 +276,9 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                         pips={testerPips}
                         rollSignal={testerRoll}
                         bounceId={forcedBounce}
+                        corruptCorner={testerCorner}
                         size={22}
+                        stroke={activeStroke.stroke1x}
                         onBounceStart={setLastBounce}
                       />
                     </span>
@@ -263,7 +297,9 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                         pips={testerPips}
                         rollSignal={testerRoll}
                         bounceId={forcedBounce}
+                        corruptCorner={testerCorner}
                         size={36}
+                        stroke={activeStroke.strokeLoupe}
                       />
                     </span>
                   </button>
@@ -272,9 +308,24 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
               <div className="lab-bounce-readout">
                 <div className="lab-readout-title">
                   {activeBounceMeta.name} · {activeBounceMeta.duration}ms · {testerPips === 7 ? '7 pips (Foil)' : `${testerPips} ${testerPips === 1 ? 'pip' : 'pips'}`}
+                  {testerCorner ? ` · Corner ${testerCorner.toUpperCase()}` : ''}
                 </div>
                 <div className="lab-readout-summary">{activeBounceMeta.summary}</div>
               </div>
+            </div>
+            <div className="lab-controls-bar" role="group" aria-label="Die stroke weight">
+              <span className="lab-micro-label">Stroke:</span>
+              {STROKE_PRESETS.map((presetItem) => (
+                <button
+                  key={presetItem.id}
+                  type="button"
+                  className="lab-chip"
+                  data-active={strokePreset === presetItem.id ? 'true' : undefined}
+                  onClick={() => setStrokePreset(presetItem.id)}
+                >
+                  {presetItem.label}
+                </button>
+              ))}
             </div>
             <div className="lab-bounce-buttons" role="group" aria-label="Bounce trajectories">
               <button

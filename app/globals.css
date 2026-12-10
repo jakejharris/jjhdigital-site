@@ -177,6 +177,7 @@
   place-items: center;
   width: var(--die-size, 22px);
   height: var(--die-size, 22px);
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -203,13 +204,14 @@
   width: var(--die-size, 22px);
   height: var(--die-size, 22px);
   perspective: calc(var(--die-size, 22px) * 9);
-  perspective-origin: 50% 48%;
+  perspective-origin: 50% 50%;
 }
 
 .die-hover-tilt {
   display: block;
   width: 100%;
   height: 100%;
+  transform-origin: 50% 50% calc(var(--die-half, 11px) * -1);
   transform-style: preserve-3d;
 }
 
@@ -228,9 +230,9 @@
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  padding: max(2.5px, calc(var(--die-size, 22px) * 0.145));
+  padding: max(1.5px, calc(var(--die-size, 22px) * 0.095));
   background-color: var(--homepage-background);
-  border: 1.25px solid currentColor;
+  border: var(--die-stroke, max(2px, calc(var(--die-size, 22px) * 0.09))) solid currentColor;
   border-radius: 2px;
   backface-visibility: hidden;
 }
@@ -274,9 +276,35 @@
 }
 
 .die-pip {
-  width: max(3px, calc(var(--die-size, 22px) * 0.148));
-  height: max(3px, calc(var(--die-size, 22px) * 0.148));
+  width: max(2.75px, calc(var(--die-size, 22px) * 0.132));
+  height: max(2.75px, calc(var(--die-size, 22px) * 0.132));
   background: currentColor;
+}
+
+/* Corner-corruption voxel burst: crisp integer-snapped square pixel cluster
+   driven by WAAPI (fill: none) so zero animations remain after settlement. */
+.die-voxels {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.die-voxel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.die-voxel[data-tone='accent'] {
+  background: var(--homepage-accent, currentColor);
 }
 
 /* No. 217 Gold Foil: metallic 7-pip face and gilded cube edges. */
@@ -294,13 +322,21 @@
   background: linear-gradient(135deg, #f3d48a 0%, #c89a3e 55%, #fff1c4 100%);
 }
 
+.die[data-foil='true'] .die-voxel {
+  background: #e8c470;
+}
+
+.die[data-foil='true'] .die-voxel[data-tone='accent'] {
+  background: #fff1c4;
+}
+
 .mood-die:focus-visible::before {
   opacity: .22;
   transform: scale(1);
 }
 
 .mood-die:active .die:not([data-rolling='true']) .die-hover-tilt {
-  transform: translate3d(0, 1.5px, 0) scale(.92) rotateX(10deg) rotateY(-12deg);
+  transform: scale3d(.92, .92, .92) rotateX(10deg) rotateY(-12deg);
 }
 
 .mood-die:active .die:not([data-rolling='true']) .die-shadow {
@@ -332,7 +368,7 @@
     transform: scale(1);
   }
   .mood-die:hover .die:not([data-rolling='true']) .die-hover-tilt {
-    transform: translate3d(0, -1px, 0) rotateX(-16deg) rotateY(20deg);
+    transform: rotateX(-16deg) rotateY(20deg);
   }
   .mood-die:hover .die:not([data-rolling='true']) .die-shadow {
     transform: scale(.92, .9);
@@ -1142,6 +1178,9 @@ button.homepage-email-button {
   .studio-btn-arrow-back {
     transform: scaleX(-1) !important;
   }
+  .die-voxels {
+    display: none !important;
+  }
 }
 
 /* Temporary preview lab styles (/design-lab/home-layout). Remove before merging to main. */
@@ -1297,7 +1336,7 @@ button.homepage-email-button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 22px;
 }
 
 .lab-tester-die {

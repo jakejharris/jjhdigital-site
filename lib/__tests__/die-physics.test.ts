@@ -1,12 +1,28 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildBounceKeyframes,
+  buildVoxelBurstKeyframes,
+  createBounceBag,
+  createCornerBag,
   DIE_BOUNCE_PROFILES,
+  DIE_CORNERS,
+  DIE_VOXEL_COUNT,
   faceOrientation,
   restingCubeTransform,
   selectBounceId,
   type BounceId,
+  type DieCorner,
 } from '../die-physics';
+
+function seededUint32(seed: number): () => number {
+  let state = seed >>> 0 || 1;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return state >>> 0;
+  };
+}
 
 describe('3D die physics', () => {
   it('provides at least 6 distinct craps-table bounce profiles with positive durations', () => {
@@ -19,18 +35,111 @@ describe('3D die physics', () => {
     }
   });
 
-  it('cycles through all 6 bounces deterministically without consecutive repeats', () => {
-    const seen = new Set<BounceId>();
-    let last: BounceId | undefined;
-    for (let roll = 1; roll <= 18; roll++) {
-      const fromPips = ((roll - 1) % 6) + 1;
-      const toPips = (roll % 6) + 1;
-      const chosen = selectBounceId(roll, fromPips, toPips, last);
-      expect(chosen).not.toBe(last);
-      seen.add(chosen);
-      last = chosen;
+  it('draws from a shuffled bag with zero consecutive repeats and full 6-profile coverage every 6 rolls', () => {
+    const mathRandomSpy = vi.spyOn(Math, 'random');
+    try {
+      const bag = createBounceBag();
+      let last: BounceId | undefined;
+      for (let cycle = 0; cycle < 20; cycle++) {
+        const block = new Set<BounceId>();
+        for (let step = 0; step < 6; step++) {
+          const chosen = selectBounceId(cycle * 6 + step + 1, 1, 2, last, bag);
+          expect(chosen).not.toBe(last);
+          block.add(chosen);
+          last = chosen;
+        }
+        expect(block.size).toBe(6);
+      }
+      expect(mathRandomSpy).not.toHaveBeenCalled();
+    } finally {
+      mathRandomSpy.mockRestore();
     }
-    expect(seen.size).toBe(6);
+  });
+
+  it('varies bounce order across independent seeded draws and never calls Math.random', () => {
+    const mathRandomSpy = vi.spyOn(Math, 'random');
+    try {
+      const sequences = [0x12345678, 0x9e3779b9, 0xdeadbeef, 0x42424242].map((seed) => {
+        const bag = createBounceBag(seededUint32(seed));
+        return Array.from({ length: 6 }, () => bag.next()).join(',');
+      });
+      expect(new Set(sequences).size).toBeGreaterThanOrEqual(3);
+      expect(mathRandomSpy).not.toHaveBeenCalled();
+    } finally {
+      mathRandomSpy.mockRestore();
+    }
+  });
+
+  it('falls back cleanly when global crypto is unavailable without calling Math.random', () => {
+    const mathRandomSpy = vi.spyOn(Math, 'random');
+    const originalCrypto = globalThis.crypto;
+    Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true });
+    try {
+      const bag = createBounceBag();
+      let last: BounceId | undefined;
+      const seen = new Set<BounceId>();
+      for (let i = 0; i < 12; i++) {
+        const next = bag.next(last);
+        expect(next).not.toBe(last);
+        seen.add(next);
+        last = next;
+      }
+      expect(seen.size).toBe(6);
+      expect(mathRandomSpy).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', { value: originalCrypto, configurable: true });
+      mathRandomSpy.mockRestore();
+    }
+  });
+
+  it('cycles all 4 corruption corners without consecutive repeats', () => {
+    const bag = createCornerBag(seededUint32(0x7777));
+    let last: DieCorner | undefined;
+    for (let cycle = 0; cycle < 8; cycle++) {
+      const seen = new Set<DieCorner>();
+      for (let step = 0; step < 4; step++) {
+        const corner = bag.next(last);
+        expect(corner).not.toBe(last);
+        seen.add(corner);
+        last = corner;
+      }
+      expect(seen.size).toBe(DIE_CORNERS.length);
+    }
+  });
+
+  it('builds integer-snapped voxel corner-corruption keyframes that start and settle hidden', () => {
+    for (const corner of DIE_CORNERS) {
+      const burst = buildVoxelBurstKeyframes(corner, 22, 760);
+      expect(burst.corner).toBe(corner);
+      expect(burst.voxels).toHaveLength(DIE_VOXEL_COUNT);
+      expect(burst.duration).toBeLessThanOrEqual(760);
+
+      const tones = new Set(burst.voxels.map((v) => v.tone));
+      expect(tones.has('accent')).toBe(true);
+      expect(tones.has('ink')).toBe(true);
+
+      for (const voxel of burst.voxels) {
+        expect(Number.isInteger(voxel.size)).toBe(true);
+        expect(voxel.size).toBeGreaterThanOrEqual(2);
+        expect(voxel.size).toBeLessThanOrEqual(4);
+        expect(voxel.keyframes[0].offset).toBe(0);
+        expect(voxel.keyframes[0].opacity).toBe(0);
+        expect(voxel.keyframes[voxel.keyframes.length - 1].offset).toBe(1);
+        expect(voxel.keyframes[voxel.keyframes.length - 1].opacity).toBe(0);
+        for (const frame of voxel.keyframes) {
+          expect(String(frame.transform)).toMatch(/^translate3d\(-?\d+px, -?\d+px, 0px\)$/);
+        }
+      }
+    }
+
+    // 36px loupe scales integer sizes cleanly above 22px defaults and tracks bounce trajectory.
+    const loupeBurst = buildVoxelBurstKeyframes('tr', 36, 760, 'high-toss');
+    expect(Math.max(...loupeBurst.voxels.map((v) => v.size))).toBeGreaterThan(4);
+    for (const voxel of loupeBurst.voxels) {
+      for (const frame of voxel.keyframes) {
+        expect(String(frame.transform)).toMatch(/^translate3d\(-?\d+px, -?\d+px, 0px\)$/);
+      }
+    }
   });
 
   it('lands every bounce trajectory cleanly on the exact target face orientation (1..7)', () => {

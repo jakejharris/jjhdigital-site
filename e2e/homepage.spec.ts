@@ -925,32 +925,64 @@ test.describe('Models and Papers studio buttons', () => {
     expect(Math.abs(d2!.x - d1!.x)).toBeLessThanOrEqual(0.5);
   });
 
-  test('3D craps-table die has 6 cube faces, cycles distinct bounces without repeating, and lands cleanly', async ({ page }) => {
+  test('3D craps-table die has 6 cube faces, stays dead-center on hover, fires voxel corner corruption, and rolls all 6 bounces without repeating', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await warmFonts(page);
     await settled(page);
 
+    await expect(die(page)).toHaveAttribute('title', 'Roll for another edition · Shift + Space goes back');
     await expect(page.locator('.die .die-face')).toHaveCount(6);
     await expect(page.locator('.die .die-shadow')).toHaveCount(1);
+    await expect(page.locator('.die .die-voxel')).toHaveCount(8);
+    await expect(page.locator('.die .die-face-front')).toHaveCSS('border-top-width', '2px');
+
+    // Hovering .mood-die tilts the 3D cube around its true geometric center (z = -half)
+    // so the cube stays centered within <= 1.5px of .mood-die on both X and Y.
+    await die(page).hover();
+    await page.waitForTimeout(320);
+    const [dieBtnBox, cubeBox] = await Promise.all([
+      die(page).boundingBox(),
+      page.locator('.die-cube').boundingBox(),
+    ]);
+    const dieCenterX = dieBtnBox!.x + dieBtnBox!.width / 2;
+    const dieCenterY = dieBtnBox!.y + dieBtnBox!.height / 2;
+    const cubeCenterX = cubeBox!.x + cubeBox!.width / 2;
+    const cubeCenterY = cubeBox!.y + cubeBox!.height / 2;
+    expect(Math.abs(cubeCenterX - dieCenterX)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(cubeCenterY - dieCenterY)).toBeLessThanOrEqual(1.5);
 
     const bounces: string[] = [];
+    const corners: string[] = [];
     await page.evaluate(() => { Math.random = () => 0; });
     for (let i = 0; i < 6; i++) {
       const prevBounce = bounces[bounces.length - 1] ?? null;
+      const prevCorner = corners[corners.length - 1] ?? null;
       await die(page).click();
       await expect(page.locator('.die')).toHaveAttribute('data-roll', String(i + 1));
       await expect.poll(() => page.locator('.die').getAttribute('data-bounce')).not.toBe(prevBounce);
+      await expect.poll(() => page.locator('.die').getAttribute('data-corrupt-corner')).not.toBe(prevCorner);
       const bounce = (await page.locator('.die').getAttribute('data-bounce'))!;
+      const corner = (await page.locator('.die').getAttribute('data-corrupt-corner'))!;
       expect(bounce).toBeTruthy();
+      expect(['tl', 'tr', 'br', 'bl']).toContain(corner);
+      if (i === 0) {
+        // Voxel corner-corruption burst animates via WAAPI while rolling.
+        const voxelAnims = await page.locator('.die-voxels').evaluate(
+          (el) => el.getAnimations({ subtree: true }).length,
+        );
+        expect(voxelAnims).toBe(8);
+      }
       bounces.push(bounce);
+      corners.push(corner);
       await page.waitForFunction(() => document.getAnimations().length === 0);
     }
     expect(new Set(bounces).size).toBe(6);
+    expect(new Set(corners).size).toBe(4);
     await expectFits(page);
   });
 
-  test('temporary preview lab renders all 6 bounces, 3 placements, and 4 variations with noindex', async ({ page }) => {
+  test('temporary preview lab renders all 6 bounces, stroke toggle, 3 placements, and 4 variations with noindex', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -960,6 +992,27 @@ test.describe('Models and Papers studio buttons', () => {
     expect(response?.status()).toBe(200);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/i);
     await expect(page.getByRole('heading', { name: /3D Craps-Table Die/ })).toBeVisible();
+
+    // Test stroke weight chips on both 1x and 1.6x loupes.
+    const die1x = page.locator('.lab-tester-die:not(.lab-tester-die-lg) .die');
+    const die1xFace = die1x.locator('.die-face-front');
+    const dieLoupeFace = page.locator('.lab-tester-die-lg .die-face-front');
+    await expect(die1xFace).toHaveCSS('border-top-width', '2px');
+    const defaultLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
+
+    await page.getByRole('button', { name: '1.5px', exact: true }).click();
+    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('1.5px');
+    const thinLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
+    expect(thinLoupeStroke).toBeLessThan(defaultLoupeStroke);
+
+    await page.getByRole('button', { name: '2.5px', exact: true }).click();
+    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2.5px');
+    const boldLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
+    expect(boldLoupeStroke).toBeGreaterThan(defaultLoupeStroke);
+
+    await page.getByRole('button', { name: '2px (Default)', exact: true }).click();
+    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('');
+    await expect(die1xFace).toHaveCSS('border-top-width', '2px');
 
     // Test all 6 bounce trigger buttons.
     for (const label of ['1 · High Toss', '2 · Rail Carom', '3 · Low Skim', '4 · Corner Pitch', '5 · Corkscrew', '6 · Table Roll']) {

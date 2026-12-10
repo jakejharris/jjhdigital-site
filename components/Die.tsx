@@ -3,9 +3,15 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import {
   buildBounceKeyframes,
+  buildVoxelBurstKeyframes,
+  createBounceBag,
+  createCornerBag,
+  DIE_VOXEL_COUNT,
   restingCubeTransform,
   selectBounceId,
   type BounceId,
+  type DieCorner,
+  type ShuffledBag,
 } from '@/lib/die-physics';
 
 // 3x3 grid slots (1..9) for crisp square pixel pips on each cube face.
@@ -32,11 +38,15 @@ const CUBE_FACES: readonly {
   { side: 'bottom', basePips: 4 },
 ];
 
+const VOXEL_SLOTS = Array.from({ length: DIE_VOXEL_COUNT }, (_, index) => index);
+
 export type DieProps = {
   pips: number;
   rollSignal?: number;
   bounceId?: BounceId;
+  corruptCorner?: DieCorner;
   size?: number;
+  stroke?: string;
   onBounceStart?: (id: BounceId) => void;
 };
 
@@ -47,21 +57,33 @@ export default function Die({
   pips,
   rollSignal = 0,
   bounceId,
+  corruptCorner,
   size = 22,
+  stroke,
   onBounceStart,
 }: DieProps) {
   const rootRef = useRef<HTMLSpanElement>(null);
   const cubeRef = useRef<HTMLSpanElement>(null);
   const shadowRef = useRef<HTMLSpanElement>(null);
+  const voxelRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const prevRollRef = useRef(rollSignal);
   const prevPipsRef = useRef(pips);
   const lastBounceRef = useRef<BounceId | undefined>(undefined);
+  const lastCornerRef = useRef<DieCorner | undefined>(undefined);
+  const bounceBagRef = useRef<ShuffledBag<BounceId> | null>(null);
+  const cornerBagRef = useRef<ShuffledBag<DieCorner> | null>(null);
   const animGenRef = useRef(0);
   const cubeAnimRef = useRef<Animation | null>(null);
   const shadowAnimRef = useRef<Animation | null>(null);
+  const voxelAnimsRef = useRef<Animation[]>([]);
 
   const half = size / 2;
   const isFoil = pips === 7;
+
+  const cancelVoxels = () => {
+    for (const anim of voxelAnimsRef.current) anim.cancel();
+    voxelAnimsRef.current = [];
+  };
 
   useEffect(() => {
     const didRoll = rollSignal !== prevRollRef.current;
@@ -98,6 +120,7 @@ export default function Die({
 
     cubeAnimRef.current?.cancel();
     shadowAnimRef.current?.cancel();
+    cancelVoxels();
     cubeAnimRef.current = null;
     shadowAnimRef.current = null;
 
@@ -106,8 +129,13 @@ export default function Die({
       return;
     }
 
-    const chosen = bounceId ?? selectBounceId(rollSignal, fromPips, pips, lastBounceRef.current);
+    const bounceBag = (bounceBagRef.current ??= createBounceBag());
+    const cornerBag = (cornerBagRef.current ??= createCornerBag());
+
+    const chosen = bounceId ?? selectBounceId(rollSignal, fromPips, pips, lastBounceRef.current, bounceBag);
+    const corner = corruptCorner ?? cornerBag.next(lastCornerRef.current);
     lastBounceRef.current = chosen;
+    lastCornerRef.current = corner;
     onBounceStart?.(chosen);
 
     const { cubeKeyframes, shadowKeyframes, duration } = buildBounceKeyframes(
@@ -132,22 +160,36 @@ export default function Die({
     const gen = ++animGenRef.current;
     root.dataset.rolling = 'true';
     root.dataset.bounce = chosen;
+    root.dataset.corruptCorner = corner;
 
     const cubeAnim = cube.animate(cubeKeyframes, { duration, fill: 'none' });
     const shadowAnim = shadow.animate(shadowKeyframes, { duration, fill: 'none' });
     cubeAnimRef.current = cubeAnim;
     shadowAnimRef.current = shadowAnim;
 
+    const burst = buildVoxelBurstKeyframes(corner, size, duration, chosen);
+    const activeVoxels: Animation[] = [];
+    for (const spec of burst.voxels) {
+      const node = voxelRefs.current[spec.index];
+      if (!node || typeof node.animate !== 'function') continue;
+      node.style.width = `${spec.size}px`;
+      node.style.height = `${spec.size}px`;
+      node.dataset.tone = spec.tone;
+      activeVoxels.push(node.animate(spec.keyframes, { duration: burst.duration, fill: 'none' }));
+    }
+    voxelAnimsRef.current = activeVoxels;
+
     const settle = () => {
       if (animGenRef.current !== gen) return;
       cubeAnimRef.current = null;
       shadowAnimRef.current = null;
+      cancelVoxels();
       delete root.dataset.rolling;
     };
 
     cubeAnim.addEventListener('finish', settle, { once: true });
     cubeAnim.addEventListener('cancel', settle, { once: true });
-  }, [rollSignal, pips, bounceId, half, onBounceStart]);
+  }, [rollSignal, pips, bounceId, corruptCorner, half, size, onBounceStart]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -157,6 +199,7 @@ export default function Die({
       animGenRef.current += 1;
       cubeAnimRef.current?.cancel();
       shadowAnimRef.current?.cancel();
+      cancelVoxels();
       cubeAnimRef.current = null;
       shadowAnimRef.current = null;
       if (rootRef.current) delete rootRef.current.dataset.rolling;
@@ -170,11 +213,13 @@ export default function Die({
   useEffect(() => () => {
     cubeAnimRef.current?.cancel();
     shadowAnimRef.current?.cancel();
+    cancelVoxels();
   }, []);
 
   const vars = {
     '--die-size': `${size}px`,
     '--die-half': `${half}px`,
+    ...(stroke ? { '--die-stroke': stroke } : {}),
   } as CSSProperties;
 
   return (
@@ -221,6 +266,15 @@ export default function Die({
             })}
           </span>
         </span>
+      </span>
+      <span className="die-voxels">
+        {VOXEL_SLOTS.map((index) => (
+          <span
+            key={index}
+            ref={(el) => { voxelRefs.current[index] = el; }}
+            className="die-voxel"
+          />
+        ))}
       </span>
     </span>
   );
