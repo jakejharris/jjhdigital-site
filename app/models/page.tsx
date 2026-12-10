@@ -20,8 +20,8 @@ export default function ModelsPage() {
           <p>Models from {site.name} are coming soon. This sheet will list our releases, evaluations, and weights.</p>
         </div>
         <nav className="stub-actions" aria-label="Navigation">
-          <StudioButton href="/" label="Back to JJH DIGITAL" variant="decode" direction="back" />
-          <StudioButton href="/papers" label="Papers" variant="decode" />
+          <StudioButton href="/" label="Back to JJH DIGITAL" direction="back" />
+          <StudioButton href="/papers" label="Papers" />
         </nav>
       </section>
     </main>

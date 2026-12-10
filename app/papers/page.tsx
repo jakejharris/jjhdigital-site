@@ -20,8 +20,8 @@ export default function PapersPage() {
           <p>Research papers and technical notes from {site.name} are coming soon.</p>
         </div>
         <nav className="stub-actions" aria-label="Navigation">
-          <StudioButton href="/" label="Back to JJH DIGITAL" variant="decode" direction="back" />
-          <StudioButton href="/models" label="Models" variant="decode" />
+          <StudioButton href="/" label="Back to JJH DIGITAL" direction="back" />
+          <StudioButton href="/models" label="Models" />
         </nav>
       </section>
     </main>

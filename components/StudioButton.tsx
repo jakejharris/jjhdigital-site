@@ -7,17 +7,11 @@ import {
 } from 'react';
 import { decodeAt, decodeLength, type DecodedCell, type DecodeMode } from '@/lib/button-decode';
 
-export type StudioButtonVariant = 'decode' | 'stamp' | 'curtain';
-
 export type StudioButtonProps = {
   label: string;
-  href?: string;
-  variant?: StudioButtonVariant;
-  index?: string;
+  href: string;
   direction?: 'forward' | 'back';
-  previewOnly?: boolean;
   className?: string;
-  onEvent?: (event: string) => void;
 };
 
 const allowsMotion = () =>
@@ -52,12 +46,8 @@ function PixelArrow({ direction = 'forward' }: { direction?: 'forward' | 'back' 
 export default function StudioButton({
   label,
   href,
-  variant = 'decode',
-  index,
   direction = 'forward',
-  previewOnly = false,
   className,
-  onEvent,
 }: StudioButtonProps) {
   const [cells, setCells] = useState<DecodedCell[] | null>(null);
   const [pressed, setPressed] = useState(false);
@@ -111,7 +101,6 @@ export default function StudioButton({
   const handlePointerEnter = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType === 'touch') return;
     runDecode('hover');
-    onEvent?.('hover');
   };
 
   const handlePointerLeave = () => {
@@ -122,7 +111,6 @@ export default function StudioButton({
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     setPressed(true);
     if (event.pointerType === 'touch') runDecode('press');
-    onEvent?.('press');
   };
 
   const handlePointerUp = () => {
@@ -132,7 +120,6 @@ export default function StudioButton({
   const handleFocus = (event: FocusEvent<HTMLElement>) => {
     if (event.currentTarget.matches(':focus-visible')) {
       runDecode('hover');
-      onEvent?.('focus');
     }
   };
 
@@ -144,82 +131,46 @@ export default function StudioButton({
       clearTimeout(confirmTimerRef.current);
       confirmTimerRef.current = setTimeout(() => setConfirming(false), 240);
     }
-    onEvent?.('click');
   };
 
-  const classes = [
-    'studio-btn',
-    `studio-btn-${variant}`,
-    className,
-  ].filter(Boolean).join(' ');
-
-  const sharedProps = {
-    className: classes,
-    'data-variant': variant,
-    'data-decoding': cells ? 'true' : undefined,
-    'data-pressed': pressed ? 'true' : undefined,
-    'data-confirm': confirming ? 'true' : undefined,
-    onPointerEnter: handlePointerEnter,
-    onPointerLeave: handlePointerLeave,
-    onPointerDown: handlePointerDown,
-    onPointerUp: handlePointerUp,
-    onPointerCancel: handlePointerLeave,
-    onFocus: handleFocus,
-    onClick: handleClick,
-  };
-
-  const inner = (
-    <span className="studio-btn-inner">
-      {direction === 'back' && <PixelArrow direction="back" />}
-      {variant === 'stamp' && index && (
-        <span className="studio-btn-index" aria-hidden="true">{index}</span>
-      )}
-      <span className="studio-btn-label">
-        <span className="studio-btn-text">{label}</span>
-        {cells && (
-          <span className="studio-btn-overlay" aria-hidden="true">
-            {cells.map((cell, i) => (
-              <span key={i} className="studio-btn-slot" data-state={cell.state}>
-                <span className="studio-btn-measure">{cell.target}</span>
-                <span className="studio-btn-glyph">{cell.char}</span>
-              </span>
-            ))}
-          </span>
-        )}
-      </span>
-      {direction === 'forward' && <PixelArrow direction="forward" />}
-    </span>
-  );
-
-  const content = (
-    <>
-      {variant === 'stamp' && <span className="studio-btn-corners" aria-hidden="true" />}
-      {inner}
-      {variant === 'curtain' && (
-        <span className="studio-btn-fill" aria-hidden="true">
-          {inner}
-        </span>
-      )}
-      {variant === 'decode' && (
-        <span className="studio-btn-rule" aria-hidden="true">
-          <span className="studio-btn-rule-ink" />
-          <span className="studio-btn-rule-head" />
-        </span>
-      )}
-    </>
-  );
-
-  if (previewOnly || !href) {
-    return (
-      <button type="button" {...sharedProps}>
-        {content}
-      </button>
-    );
-  }
+  const classes = ['studio-btn', 'studio-btn-decode', className].filter(Boolean).join(' ');
 
   return (
-    <Link href={href} {...sharedProps}>
-      {content}
+    <Link
+      href={href}
+      className={classes}
+      data-decoding={cells ? 'true' : undefined}
+      data-pressed={pressed ? 'true' : undefined}
+      data-confirm={confirming ? 'true' : undefined}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerLeave}
+      onFocus={handleFocus}
+      onClick={handleClick}
+    >
+      <span className="studio-btn-inner">
+        {direction === 'back' && <PixelArrow direction="back" />}
+        <span className="studio-btn-label">
+          <span className="studio-btn-text">{label}</span>
+          {cells && (
+            <span className="studio-btn-overlay" aria-hidden="true">
+              {cells.map((cell, i) => (
+                <span key={i} className="studio-btn-slot" data-state={cell.state}>
+                  <span className="studio-btn-measure">{cell.target}</span>
+                  <span className="studio-btn-glyph">{cell.char}</span>
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+        {direction === 'forward' && <PixelArrow direction="forward" />}
+      </span>
+      <span className="studio-btn-rule" aria-hidden="true">
+        <span className="studio-btn-rule-ink" />
+        <span className="studio-btn-rule-head" />
+      </span>
     </Link>
   );
 }

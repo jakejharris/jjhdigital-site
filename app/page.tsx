@@ -64,8 +64,8 @@ export default function HomePage() {
         </div>
         <div className="letterhead-contact">
           <nav className="letterhead-nav" aria-label="Studio">
-            <StudioButton href="/models" label="Models" variant="decode" />
-            <StudioButton href="/papers" label="Papers" variant="decode" />
+            <StudioButton href="/models" label="Models" />
+            <StudioButton href="/papers" label="Papers" />
           </nav>
           <EmailCopy email={site.email} />
         </div>

@@ -64,11 +64,3 @@ test('company identity is crawlable with consistent search and share metadata', 
   expect(sitemapXml).not.toContain('/design-lab/buttons');
   expect(sitemapXml).not.toContain('vercel.app');
 });
-
-test('the temporary button lab is marked noindex', async ({ page }) => {
-  const response = await page.goto('/design-lab/buttons');
-  expect(response?.status()).toBe(200);
-  const robots = await page.locator('meta[name="robots"]').getAttribute('content');
-  expect(robots).toMatch(/noindex/i);
-  expect(robots).toMatch(/nofollow/i);
-});

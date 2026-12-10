@@ -879,21 +879,4 @@ test.describe('Models and Papers studio buttons', () => {
     await expect(models).not.toHaveAttribute('data-decoding', 'true');
     await expect(models).toHaveCSS('transform', 'none');
   });
-
-  test('/design-lab/buttons previews all three directions across live moods', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/design-lab/buttons');
-    await expect(page.getByRole('heading', { name: 'Button Craft Lab' })).toBeVisible();
-    await expect(page.locator('[data-variant="decode"]')).toHaveCount(3);
-    await expect(page.locator('[data-variant="stamp"]')).toHaveCount(2);
-    await expect(page.locator('[data-variant="curtain"]')).toHaveCount(2);
-
-    await page.getByRole('button', { name: 'No. 217 Foil' }).click();
-    expect(await paper(page)).toBe(foilPalette.background);
-
-    // Feel mode keeps clicks on the lab page and updates the status line.
-    await page.locator('[data-variant="stamp"]').first().click();
-    await expect(page).toHaveURL(/\/design-lab\/buttons$/);
-    await expect(page.getByRole('status', { name: 'Preview status' })).toContainText('stamp / Models: click');
-  });
 });
