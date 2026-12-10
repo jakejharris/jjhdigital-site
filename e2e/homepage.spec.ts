@@ -1016,68 +1016,6 @@ test.describe('Models and Papers studio buttons', () => {
     await expectFits(page);
   });
 
-  test('temporary preview lab renders all 6 bounces, stroke toggle, 3 placements, and 4 variations with noindex', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
-
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const response = await page.goto('/design-lab/home-layout');
-    expect(response?.status()).toBe(200);
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/i);
-    await expect(page.getByRole('heading', { name: /3D Craps-Table Die/ })).toBeVisible();
-
-    // Test stroke weight chips on both 36px 1x and 48px loupe dice.
-    const die1x = page.locator('.lab-tester-die:not(.lab-tester-die-lg) .die');
-    const die1xFace = die1x.locator('.die-face-front');
-    const dieLoupeFace = page.locator('.lab-tester-die-lg .die-face-front');
-    await expect(die1x).toHaveCSS('width', '36px');
-    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2.5px');
-    const defaultLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
-
-    await page.getByRole('button', { name: '1.5px', exact: true }).click();
-    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('1.5px');
-    const thinLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
-    expect(thinLoupeStroke).toBeLessThan(defaultLoupeStroke);
-
-    await page.getByRole('button', { name: '2px', exact: true }).click();
-    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2px');
-
-    await page.getByRole('button', { name: '3px', exact: true }).click();
-    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('3px');
-    await expect(die1xFace).toHaveCSS('border-top-width', '3px');
-    const boldLoupeStroke = await dieLoupeFace.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderTopWidth));
-    expect(boldLoupeStroke).toBeGreaterThan(defaultLoupeStroke);
-
-    await page.getByRole('button', { name: '2.5px (Default)', exact: true }).click();
-    expect(await die1x.evaluate((el) => getComputedStyle(el).getPropertyValue('--die-stroke').trim())).toBe('2.5px');
-
-    // Test all 6 bounce trigger buttons.
-    for (const label of ['1 · High Toss', '2 · Rail Carom', '3 · Low Skim', '4 · Corner Pitch', '5 · Corkscrew', '6 · Table Roll']) {
-      await page.getByRole('button', { name: label }).click();
-    }
-    // Toggle die placements P1 -> P2 -> P3.
-    for (const label of ['P2 · Note-Right', 'P3 · Sheet Corner', 'P1 · Action-Row Right']) {
-      await page.getByRole('button', { name: label }).click();
-    }
-    // All 4 variations V1..V4 are present and V2 is marked live on /.
-    for (const code of ['V1', 'V2', 'V3', 'V4']) {
-      await expect(page.locator('.lab-variation-code', { hasText: code })).toBeVisible();
-    }
-    await expect(page.locator('.lab-variation-badge', { hasText: 'Selected · Live on /' })).toHaveCount(2);
-
-    // Section 4 mobile single-column & die placement variations M1..M5 render cleanly.
-    await expect(page.getByRole('heading', { name: /4\. Mobile Single-Column/ })).toBeVisible();
-    for (const code of ['M1', 'M2', 'M3', 'M4', 'M5']) {
-      await expect(page.locator('.lab-variation-code', { hasText: code })).toBeVisible();
-    }
-    await expect(page.locator('[data-mobile-variant="m1"] .mood-die')).toHaveCount(0);
-    for (const id of ['m2', 'm3', 'm4', 'm5']) {
-      await expect(page.locator(`[data-mobile-variant="${id}"] .mood-die`)).toHaveCount(1);
-    }
-    expect(errors).toEqual([]);
-  });
-
   test('reduced motion disables button decode passes and transforms, and cancels an in-flight die roll live', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
@@ -1152,65 +1090,6 @@ test.describe('Models and Papers studio buttons', () => {
       fbBox!.y < errBox!.y + errBox!.height &&
       fbBox!.y + fbBox!.height > errBox!.y;
     expect(overlaps).toBe(false);
-  });
-
-  test('V1 Inline Reveal phone specimen stays stable under desktop hover at 402px, 390px, and 320px and copies on click', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/design-lab/home-layout');
-
-    const widthGroup = page.getByRole('group', { name: 'Phone frame width', exact: true });
-    const v1Card = page.locator('.lab-variation-card').first();
-    const phoneFrame = v1Card.locator('.lab-phone-frame');
-    const emailBtn = phoneFrame.locator('.homepage-email-button');
-    const dieBtn = phoneFrame.locator('.mood-die');
-
-    for (const width of [402, 390, 320]) {
-      await widthGroup.getByRole('button', { name: `${width}px`, exact: true }).click();
-      await page.mouse.move(10, 10);
-      await emailBtn.scrollIntoViewIfNeeded();
-      await expect(emailBtn).not.toHaveAttribute('data-expanded', 'true');
-      await page.waitForFunction(() => document.getAnimations().length === 0);
-
-      const beforeBox = (await emailBtn.boundingBox())!;
-      const leavesPromise = emailBtn.evaluate((el) => new Promise<number>((resolve) => {
-        let leaves = 0;
-        const onLeave = () => { leaves += 1; };
-        el.addEventListener('pointerleave', onLeave);
-        setTimeout(() => {
-          el.removeEventListener('pointerleave', onLeave);
-          resolve(leaves);
-        }, 260);
-      }));
-
-      await page.mouse.move(beforeBox.x + beforeBox.width / 2, beforeBox.y + beforeBox.height / 2);
-      await page.waitForTimeout(220);
-      await expect(emailBtn).toHaveAttribute('data-expanded', 'true');
-      expect(await leavesPromise).toBe(0);
-
-      const [expandedBox, dieBox, frameBox] = await Promise.all([
-        emailBtn.boundingBox(),
-        dieBtn.boundingBox(),
-        phoneFrame.boundingBox(),
-      ]);
-      expect(Math.abs(expandedBox!.x - beforeBox.x)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(expandedBox!.y - beforeBox.y)).toBeLessThanOrEqual(0.5);
-      expect(expandedBox!.width).toBeGreaterThan(beforeBox.width + 60);
-      expect(expandedBox!.x + expandedBox!.width).toBeLessThanOrEqual(frameBox!.x + frameBox!.width);
-      const overlapsDie =
-        expandedBox!.x < dieBox!.x + dieBox!.width &&
-        expandedBox!.x + expandedBox!.width > dieBox!.x &&
-        expandedBox!.y < dieBox!.y + dieBox!.height &&
-        expandedBox!.y + expandedBox!.height > dieBox!.y;
-      expect(overlapsDie).toBe(false);
-
-      // Clicking at the stationary pointer position copies reliably.
-      if (width === 402) {
-        await page.mouse.click(beforeBox.x + beforeBox.width / 2, beforeBox.y + beforeBox.height / 2);
-        await expect(emailBtn).toHaveAttribute('data-copied', 'true');
-        await expect(phoneFrame.getByRole('status', { name: 'Contact' })).toHaveText('Copied to clipboard');
-      }
-    }
   });
 
   test('V2 click-to-reveal Email collapses monotonically with underline locked to right edge (zero snap-back)', async ({ page, context }) => {
