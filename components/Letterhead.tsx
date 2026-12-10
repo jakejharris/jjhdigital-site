@@ -8,13 +8,15 @@ import dynamic from 'next/dynamic';
 import { flushSync } from 'react-dom';
 import Die from '@/components/Die';
 import type { FontLabFont } from '@/components/font-lab-catalog';
-import { createPixelMorph, sampleWordmark, type GlyphLayout, type PixelMorph } from '@/components/pixel-morph';
+import {
+  createPixelMorph, sampleWordmark, type LiveSnapshot, type PixelMorph,
+} from '@/components/pixel-morph';
 import {
   defaultFontName, fontFamily, likedFonts, loadedFontNames, loadWordmarkFont,
   useIsomorphicLayoutEffect, type DesignSnapshot, type FontLoadState,
 } from '@/components/wordmark-shared';
 import {
-  defaultHomepageStyle, describeMood, homepageMoods, homepageTypefaces, moodForNumber,
+  allPalettes, defaultHomepageStyle, describeMood, homepageMoods, homepageTypefaces, moodForNumber,
   moodNumber, moodNumberFromHash, nextHomepageMood, sameMood, secretNumber,
 } from '@/lib/homepage-design/choices';
 import { createDesignHistory } from '@/lib/homepage-design/history';
@@ -51,10 +53,15 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
   const morph = useRef<PixelMorph | null>(null);
   // What the pixels start from on the next render: the letters as they were,
   // or a print pass when the page first arrives.
-  const source = useRef<GlyphLayout | 'arrive' | null>(null);
+  const source = useRef<LiveSnapshot | 'arrive' | null>(null);
   const opened = useRef(false);
   // Where the last press landed, so a new sheet of paper can spread from it.
   const pressed = useRef<{ x: number; y: number } | null>(null);
+  const morphOrigin = useRef<{ x: number; y: number } | null>(null);
+  const streak = useRef(0);
+  const lastTapAt = useRef(0);
+  const foilShift = useRef(35);
+  const fittedSizes = useRef<{ fontsSize: number; entries: Map<string, string> }>({ fontsSize: 0, entries: new Map() });
   const spreading = useRef<ViewTransition | null>(null);
   const displayed = useRef(initialDesign);
   const undoSpace = useRef(false);
@@ -73,15 +80,18 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
   const reveal = useCallback(() => document.documentElement.classList.remove('intro'), []);
 
   // The letters as they are on screen right now, mid-flight or at rest.
-  const capture = useCallback((): GlyphLayout | null => {
+  const capture = useCallback((): LiveSnapshot | null => {
     const engine = morph.current;
     if (!engine || !canvasRef.current || !typeRef.current || !moving()) return null;
-    return engine.running ? engine.current() : sampleWordmark(typeRef.current, canvasRef.current);
+    if (engine.running) return engine.capture();
+    return { glyphs: sampleWordmark(typeRef.current, canvasRef.current), ordered: true };
   }, []);
 
   const startMorph = useCallback(() => {
     const from = source.current;
     source.current = null;
+    const origin = morphOrigin.current;
+    morphOrigin.current = null;
     const engine = morph.current;
     const canvas = canvasRef.current;
     const masthead = mastheadRef.current;
@@ -92,14 +102,29 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
     }
     engine.fit();
     const to = sampleWordmark(type, canvas);
-    const ink = getComputedStyle(document.documentElement).getPropertyValue('--homepage-ink').trim();
+    const palette = allPalettes[displayed.current.style.palette];
+    const ink = palette?.ink ?? getComputedStyle(document.documentElement).getPropertyValue('--homepage-ink').trim();
+    const isFoil = moodNumber(displayed.current) === secretNumber;
+    const style = { ink, accent: palette?.accent, foil: isFoil, foilShift: foilShift.current };
     // The canvas takes over from here, so the no-script fallback can stand down.
     masthead.dataset.morphing = 'true';
     reveal();
     // The last frame stays on the canvas while it fades and the type returns.
-    const done = () => { delete masthead.dataset.morphing; };
-    if (from === 'arrive') engine.arrive(to, ink, done);
-    else engine.morph(from, to, ink, done);
+    const done = () => {
+      streak.current = 0;
+      delete masthead.dataset.morphing;
+    };
+    if (from === 'arrive') {
+      engine.arrive(to, style, done);
+    } else {
+      const originX = origin ? origin.x - canvas.getBoundingClientRect().left : undefined;
+      engine.morph(from, to, style, done, {
+        streak: streak.current,
+        originX,
+        fromOrdered: from.ordered,
+        toOrdered: true,
+      });
+    }
   }, [reveal]);
 
   const showDesign = useCallback((snapshot: DesignSnapshot, action: Action) => {
@@ -121,6 +146,15 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
       const from = capture();
       const press = pressed.current;
       pressed.current = null;
+      const now = performance.now();
+      if (from) {
+        if (morph.current?.running || now - lastTapAt.current < 550) {
+          streak.current = Math.min(6, streak.current + 1);
+        } else {
+          streak.current = 0;
+        }
+        lastTapAt.current = now;
+      }
       const said = shown === secretNumber
         ? `No. ${secretNumber} of ${listed}. Gold foil.`
         : `${shown ? `No. ${shown}: ` : ''}${describeMood(snapshot)}.`;
@@ -129,6 +163,7 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
         // A captured page may be ready after a newer click already committed.
         if (id !== request.current) return;
         source.current = from;
+        morphOrigin.current = press;
         setDesign(snapshot);
         setSeenCount(seenNow);
         setLoadState('ready');
@@ -255,11 +290,26 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
     let fittedHeight = 0;
     function fit() {
       if (!active || !type || !button) return;
-      type.style.fontSize = '';
       const width = button.clientWidth;
       if (width <= 1) return;
+      const height = button.clientHeight;
       fittedWidth = width;
-      fittedHeight = button.clientHeight;
+      fittedHeight = height;
+
+      const fontsLoaded = document.fonts.status === 'loaded';
+      const cache = fittedSizes.current;
+      if (cache.fontsSize !== document.fonts.size) {
+        cache.entries.clear();
+        cache.fontsSize = document.fonts.size;
+      }
+      const fitKey = `${design.fontName}|${design.style.tracking}|${width}|${height}|${innerWidth}|${innerHeight}`;
+      if (fontsLoaded && cache.entries.has(fitKey)) {
+        const cached = cache.entries.get(fitKey)!;
+        if (type.style.fontSize !== cached) type.style.fontSize = cached;
+        return;
+      }
+
+      type.style.fontSize = '';
       const measureWidth = () => Math.max(
         type.scrollWidth,
         ...Array.from(type.children, (el) => el.getBoundingClientRect().width)
@@ -273,6 +323,13 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
         size = Math.max(1, Math.floor(size * (width - 1) / contentWidth));
         type.style.fontSize = `${size}px`;
         contentWidth = measureWidth();
+      }
+      if (fontsLoaded) {
+        if (cache.entries.size >= 24) {
+          const oldest = cache.entries.keys().next().value;
+          if (oldest !== undefined) cache.entries.delete(oldest);
+        }
+        cache.entries.set(fitKey, type.style.fontSize);
       }
     }
     fit();
@@ -314,7 +371,9 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
     function onPointerMove(event: PointerEvent) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        type!.style.setProperty('--foil-shift', `${Math.round(event.clientX / innerWidth * 100)}%`);
+        const pct = Math.round(event.clientX / innerWidth * 100);
+        foilShift.current = pct;
+        type!.style.setProperty('--foil-shift', `${pct}%`);
       });
     }
     window.addEventListener('pointermove', onPointerMove);

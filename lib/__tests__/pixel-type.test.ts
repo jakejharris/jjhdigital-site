@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  hilbertIndex, morphLength, pairGlyph, particleAt, planArrival, planMorph, sampleCells, type Cell,
+  hilbertIndex, morphLength, orderCells, pairGlyph, particleAt, particleVelocityAt,
+  planArrival, planMorph, sampleCells, type Cell,
 } from '../pixel-type';
 
 // An RGBA region with alpha set wherever paint(x, y) is true.
@@ -116,5 +117,42 @@ describe('moving the pixels', () => {
     const starts = (glyph: number) => particles.filter((p) => p.glyph === glyph).map((p) => p.delay);
     expect(Math.min(...starts(1))).toBeGreaterThan(Math.max(...starts(0)));
     expect(morphLength([])).toBe(0);
+  });
+
+  it('compresses tempo and ripples from the tap origin during rapid tap streaks', () => {
+    const glyphs: Cell[][] = [
+      [{ x: 20, y: 60, size: 6 }, { x: 20, y: 120, size: 6 }],
+      [{ x: 120, y: 60, size: 6 }, { x: 120, y: 120, size: 6 }],
+      [{ x: 220, y: 60, size: 6 }, { x: 220, y: 120, size: 6 }],
+    ];
+    const calm = planMorph(glyphs, glyphs, seeded());
+    const rapid = planMorph(glyphs, glyphs, seeded(), undefined, { streak: 4, originX: 220 });
+    expect(morphLength(rapid)).toBeLessThan(morphLength(calm));
+    // Tapping near the right-most glyph starts it before the left-most glyph.
+    const minDelay = (list: typeof rapid, g: number) =>
+      Math.min(...list.filter((p) => p.glyph === g).map((p) => p.delay));
+    expect(minDelay(rapid, 2)).toBeLessThan(minDelay(rapid, 0));
+  });
+
+  it('carries over live velocity on interruption and lands dead-still on the target cell', () => {
+    const particle = {
+      from: { x: 10, y: 50, size: 6 }, to: { x: 40, y: 50, size: 6 },
+      glyph: 0, delay: 0, duration: 300, hop: 0, swell: 0, angle: 0,
+      vx: -0.5, vy: 0.4,
+    };
+    expect(particleAt(particle, 0)).toEqual(particle.from);
+    expect(particleAt(particle, 300)).toEqual(particle.to);
+    expect(particleVelocityAt(particle, 300)).toEqual({ vx: 0, vy: 0 });
+    // Early in the retarget, negative vx carries the pixel left before curving to x=40.
+    expect(particleAt(particle, 20).x).toBeLessThan(particle.from.x);
+    expect(particleAt(particle, 20).y).toBeGreaterThan(particle.from.y);
+  });
+
+  it('clamps hop height near the top edge and preserves cells through orderCells', () => {
+    const nearTop: Cell[][] = [[{ x: 20, y: 12, size: 4 }, { x: 20, y: 140, size: 4 }]];
+    const particles = planMorph(nearTop, nearTop, seeded());
+    expect(particles[0].hop).toBeLessThanOrEqual(12);
+    const ordered = orderCells([{ x: 30, y: 30, size: 4 }, { x: 10, y: 10, size: 4 }, { x: 10, y: 30, size: 4 }]);
+    expect(ordered).toHaveLength(3);
   });
 });
