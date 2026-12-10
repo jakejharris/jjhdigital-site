@@ -56,6 +56,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   const [preset, setPreset] = useState<CameraPreset>('hero');
   const [showVolume, setShowVolume] = useState(true);
+  const [showLabels, setShowLabels] = useState(true);
   const [autoOrbit, setAutoOrbit] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState<ParetoPoint | null>(defaultPoint);
   const [hoveredPoint, setHoveredPoint] = useState<ParetoPoint | null>(null);
@@ -65,6 +66,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   // Deterministic decode sweep counters per control / metric readout
   const [presetTick, setPresetTick] = useState(0);
   const [volumeTick, setVolumeTick] = useState(0);
+  const [labelsTick, setLabelsTick] = useState(0);
   const [orbitTick, setOrbitTick] = useState(0);
   const [datasetTick, setDatasetTick] = useState(0);
   const [resetTick, setResetTick] = useState(0);
@@ -96,6 +98,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         dataset: firstKey,
         initialPreset: 'hero',
         showDominatedVolume: true,
+        showLabels: true,
         autoOrbit: false,
         initialSelectedId: initialHero?.id ?? null,
         onSelect: (pt) => {
@@ -135,6 +138,15 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     setVolumeTick((t) => t + 1);
   }, []);
 
+  const handleToggleLabels = useCallback(() => {
+    setShowLabels((prev) => {
+      const next = !prev;
+      engineRef.current?.setLabelsVisible(next);
+      return next;
+    });
+    setLabelsTick((t) => t + 1);
+  }, []);
+
   const handleToggleOrbit = useCallback(() => {
     setAutoOrbit((prev) => {
       const desired = !prev;
@@ -149,6 +161,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const handleReset = useCallback(() => {
     setPreset('hero');
     setShowVolume(true);
+    setShowLabels(true);
     setAutoOrbit(false);
     setHoveredPoint(null);
     setSelectedPoint(defaultPoint);
@@ -304,6 +317,20 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
               text={showVolume ? 'Dominated Volume: On' : 'Dominated Volume: Off'}
               mode="control"
               trigger={volumeTick}
+            />
+          </button>
+
+          <button
+            type="button"
+            data-testid="toggle-labels"
+            aria-pressed={showLabels}
+            className={showLabels ? 'specimen-btn is-active' : 'specimen-btn'}
+            onClick={handleToggleLabels}
+          >
+            <DecodeText
+              text={showLabels ? 'Labels: On' : 'Labels: Off'}
+              mode="control"
+              trigger={labelsTick}
             />
           </button>
 

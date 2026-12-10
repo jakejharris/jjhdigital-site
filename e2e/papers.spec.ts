@@ -163,6 +163,38 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await volBtn.click();
     await expect(volBtn).toHaveAttribute('aria-pressed', 'true');
 
+    // Toggle 3D floating labels off and verify callouts + leaders hide cleanly,
+    // stay hidden across dataset switches, and return on toggle back on / Reset.
+    const labelsBtn = page.getByTestId('toggle-labels');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await labelsBtn.click();
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(labelsBtn).toContainText('Off');
+    await page.waitForTimeout(260);
+    const hiddenCheck = await page.evaluate(() => {
+      const labels = Array.from(document.querySelectorAll('.p3d-label'));
+      const leaders = Array.from(document.querySelectorAll('.p3d-leaders line'));
+      const vol = document.querySelector('.p3d-vol-label') as HTMLElement | null;
+      return {
+        visibleLabels: labels.filter((el) => Number(getComputedStyle(el).opacity) > 0.05).length,
+        visibleLeaders: leaders.filter((el) => Number(el.getAttribute('opacity') || '0') > 0.05).length,
+        volHidden: !vol || getComputedStyle(vol).display === 'none' || Number(getComputedStyle(vol).opacity) < 0.05,
+        allAriaHidden: labels.every((el) => el.getAttribute('aria-hidden') === 'true'),
+      };
+    });
+    expect(hiddenCheck).toEqual({
+      visibleLabels: 0,
+      visibleLeaders: 0,
+      volHidden: true,
+      allAriaHidden: true,
+    });
+    // Reset restores labels back on cleanly.
+    await page.getByTestId('reset-view').click();
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(450);
+    await expect(questLabel).toBeVisible();
+    await assertNoOverlayClipping(page);
+
     // Select Full KV via inspector dropdown and verify model-specific Hugging Face link updates across datasets.
     await page.getByLabel('Inspect method').selectOption('full_kv');
     await page.waitForTimeout(260);

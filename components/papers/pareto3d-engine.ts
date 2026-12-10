@@ -13,6 +13,7 @@ export type Pareto3DEngineOptions = {
   dataset?: string;
   initialPreset?: CameraPreset;
   showDominatedVolume?: boolean;
+  showLabels?: boolean;
   autoOrbit?: boolean;
   initialSelectedId?: string | null;
   onSelect?: (point: ParetoPoint | null, datasetKey: string) => void;
@@ -26,6 +27,7 @@ export type Pareto3DEngineState = {
   dataset: string;
   preset: CameraPreset;
   showDominatedVolume: boolean;
+  showLabels: boolean;
   autoOrbit: boolean;
   selectedPointId: string | null;
   hoveredPointId: string | null;
@@ -35,6 +37,7 @@ export type Pareto3DEngineHandle = {
   setCameraPreset: (preset: CameraPreset, animate?: boolean) => void;
   setDataset: (datasetKey: string) => void;
   setDominatedVolumeVisible: (visible: boolean) => void;
+  setLabelsVisible: (visible: boolean) => void;
   setAutoOrbit: (enabled: boolean) => void;
   selectPoint: (pointId: string | null) => void;
   resetView: () => void;
@@ -577,6 +580,7 @@ export function mountPareto3DEngine(
     datasetKey: initialDataset,
     activePreset: initialPreset,
     showDominatedVolume: options.showDominatedVolume ?? true,
+    showLabels: options.showLabels ?? true,
     autoOrbitEnabled: options.autoOrbit ?? false,
     autoOrbitPausedUntil: 0,
     hoveredId: null as string | null,
@@ -617,6 +621,7 @@ export function mountPareto3DEngine(
       dataset: state.datasetKey,
       preset: state.activePreset,
       showDominatedVolume: state.showDominatedVolume,
+      showLabels: state.showLabels,
       autoOrbit: state.autoOrbitEnabled,
       selectedPointId: state.pinnedId,
       hoveredPointId: state.hoveredId,
@@ -993,6 +998,12 @@ export function mountPareto3DEngine(
         e.stopPropagation();
         selectPoint(p.id);
       });
+      if (!state.showLabels) {
+        labelEl.style.opacity = '0';
+        labelEl.style.pointerEvents = 'none';
+        labelEl.tabIndex = -1;
+        labelEl.setAttribute('aria-hidden', 'true');
+      }
       overlay.appendChild(labelEl);
 
       // Crisp drafting leader line
@@ -1001,6 +1012,7 @@ export function mountPareto3DEngine(
       leaderLine.setAttribute('stroke-width', isHero ? '1.5' : '1');
       leaderLine.setAttribute('stroke-opacity', isHero ? '0.85' : '0.45');
       if (!isHero) leaderLine.setAttribute('stroke-dasharray', '2 2');
+      if (!state.showLabels) leaderLine.setAttribute('opacity', '0');
       leaderSvg.appendChild(leaderLine);
 
       pointEntries.push({
@@ -1218,7 +1230,14 @@ export function mountPareto3DEngine(
   function setDominatedVolumeVisible(visible: boolean) {
     state.showDominatedVolume = Boolean(visible);
     if (dominatedGroup) dominatedGroup.visible = state.showDominatedVolume;
-    volLabelEl.style.display = state.showDominatedVolume ? '' : 'none';
+    volLabelEl.style.display = state.showDominatedVolume && state.showLabels ? '' : 'none';
+    emitState();
+    scheduleRender();
+  }
+
+  function setLabelsVisible(visible: boolean) {
+    state.showLabels = Boolean(visible);
+    volLabelEl.style.display = state.showDominatedVolume && state.showLabels ? '' : 'none';
     emitState();
     scheduleRender();
   }
@@ -1236,6 +1255,7 @@ export function mountPareto3DEngine(
     state.hoveredId = null;
     state.pinnedId = heroPt ? heroPt.id : null;
     state.autoOrbitEnabled = false;
+    setLabelsVisible(true);
     setDominatedVolumeVisible(true);
     setCameraPreset('hero', true);
     updateCrosshair();
@@ -1445,7 +1465,7 @@ export function mountPareto3DEngine(
     }
 
     // 2. Dominated Volume label clamped strictly inside bounds
-    if (dominatedGroup && state.showDominatedVolume) {
+    if (dominatedGroup && state.showDominatedVolume && state.showLabels) {
       const vp = projectToScreen(dominatedTopCenter);
       if (vp.inFront) {
         const vw = volLabelEl.offsetWidth || 132;
@@ -1462,8 +1482,19 @@ export function mountPareto3DEngine(
       volLabelEl.style.opacity = '0';
     }
 
-    // 3. Method labels: on mobile (< 640px) show Hero + Oracle + currently active/pinned
+    // 3. Method labels: hide cleanly when toggled off; on mobile (< 640px) show Hero + Oracle + currently active/pinned
     // so callouts never crowd or clip, while all 10 voxel pillars remain directly tappable.
+    if (!state.showLabels) {
+      for (const e of pointEntries) {
+        e.labelEl.style.opacity = '0';
+        e.labelEl.style.pointerEvents = 'none';
+        e.labelEl.tabIndex = -1;
+        e.labelEl.setAttribute('aria-hidden', 'true');
+        e.leaderLine.setAttribute('opacity', '0');
+      }
+      return;
+    }
+
     const activeId = state.hoveredId || state.pinnedId;
     const topSafe = padY + (isMobile ? 4 : 6);
     const bottomSafe = H - padY - (isMobile ? 28 : 26);
@@ -1488,6 +1519,7 @@ export function mountPareto3DEngine(
         e.labelEl.style.opacity = '0';
         e.labelEl.style.pointerEvents = 'none';
         e.labelEl.tabIndex = -1;
+        e.labelEl.setAttribute('aria-hidden', 'true');
         e.leaderLine.setAttribute('opacity', '0');
         continue;
       }
@@ -1498,12 +1530,14 @@ export function mountPareto3DEngine(
         e.labelEl.style.opacity = '0';
         e.labelEl.style.pointerEvents = 'none';
         e.labelEl.tabIndex = -1;
+        e.labelEl.setAttribute('aria-hidden', 'true');
         e.leaderLine.setAttribute('opacity', '0');
         continue;
       }
 
       e.labelEl.style.pointerEvents = 'auto';
       e.labelEl.tabIndex = 0;
+      e.labelEl.removeAttribute('aria-hidden');
       const lw = Math.min(e.labelEl.offsetWidth || 104, W - padX * 2);
       const lh = e.labelEl.offsetHeight || 26;
 
@@ -1900,6 +1934,7 @@ export function mountPareto3DEngine(
     setCameraPreset,
     setDataset,
     setDominatedVolumeVisible,
+    setLabelsVisible,
     setAutoOrbit,
     selectPoint,
     resetView,
@@ -1908,6 +1943,7 @@ export function mountPareto3DEngine(
       dataset: state.datasetKey,
       preset: state.activePreset,
       showDominatedVolume: state.showDominatedVolume,
+      showLabels: state.showLabels,
       autoOrbit: state.autoOrbitEnabled,
       selectedPointId: state.pinnedId,
       hoveredPointId: state.hoveredId,
