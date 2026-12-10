@@ -87,7 +87,7 @@ const VARIATIONS: readonly VariationSpec[] = [
     summary: `Calm Email label at rest with zero hover jump. Clicking or tapping decodes in-place into ${site.email} ✓ with Copied to clipboard beneath.`,
     emailVariant: 'click-reveal',
     mobileLayout: 'two-beat',
-    badge: 'Zero hover jump',
+    badge: 'Selected · Live on /',
   },
   {
     id: 'v3',
@@ -110,6 +110,54 @@ const VARIATIONS: readonly VariationSpec[] = [
 ];
 
 const PHONE_WIDTHS = [390, 402, 320] as const;
+
+type MobileColumnVariantId = 'm1' | 'm2' | 'm3' | 'm4' | 'm5';
+
+type MobileColumnSpec = {
+  id: MobileColumnVariantId;
+  code: string;
+  title: string;
+  summary: string;
+  badge: string;
+};
+
+const MOBILE_COLUMN_VARIATIONS: readonly MobileColumnSpec[] = [
+  {
+    id: 'm1',
+    code: 'M1',
+    title: 'Single Column, No Die on Mobile',
+    summary: 'JJH / DIGITAL, blurb, and Models / Papers / Email stacked in one clean vertical column. No die on mobile; tapping JJH DIGITAL rolls editions.',
+    badge: 'No die on phones',
+  },
+  {
+    id: 'm2',
+    code: 'M2',
+    title: 'Single Column, Die Bottom-Right',
+    summary: 'Models, Papers, and Email stacked flush-left, with the 3D die anchored bottom-right on the Email row.',
+    badge: 'Aligned with Email',
+  },
+  {
+    id: 'm3',
+    code: 'M3',
+    title: 'Single Column, Die Top-Right Beside "JJH"',
+    summary: 'Models, Papers, and Email stacked cleanly below, with the 3D die tucked into the open pocket beside the shorter JJH first line.',
+    badge: 'Masthead pocket',
+  },
+  {
+    id: 'm4',
+    code: 'M4',
+    title: 'Single Column, Die Bottom-Left Foot',
+    summary: 'Models, Papers, and Email stacked cleanly, with the 3D die tucked quietly below Email as a colophon press mark.',
+    badge: 'Press mark foot',
+  },
+  {
+    id: 'm5',
+    code: 'M5',
+    title: 'Side-by-Side Models/Papers + Die Right (Current /)',
+    summary: 'Direct side-by-side comparison with the live homepage phone layout: Models and Papers inline with the 3D die right, Email below.',
+    badge: 'Current /',
+  },
+];
 
 type StrokePresetId = '1.5' | '2' | '2.5';
 
@@ -141,6 +189,10 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
     v2: { roll: 0, pips: 5 },
     v3: { roll: 0, pips: 5 },
     v4: { roll: 0, pips: 5 },
+    m2: { roll: 0, pips: 5 },
+    m3: { roll: 0, pips: 5 },
+    m4: { roll: 0, pips: 5 },
+    m5: { roll: 0, pips: 5 },
   });
   const testerBounceBagRef = useRef<ShuffledBag<BounceId> | null>(null);
   const testerCornerBagRef = useRef<ShuffledBag<DieCorner> | null>(null);
@@ -175,6 +227,10 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
       v2: { roll: 0, pips: moodPips },
       v3: { roll: 0, pips: moodPips },
       v4: { roll: 0, pips: moodPips },
+      m2: { roll: 0, pips: moodPips },
+      m3: { roll: 0, pips: moodPips },
+      m4: { roll: 0, pips: moodPips },
+      m5: { roll: 0, pips: moodPips },
     });
   }, [moodPips]);
 
@@ -401,7 +457,7 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                 <div className="lab-sheet-actions-left">
                   <StudioButton href="/models" label="Models" />
                   <StudioButton href="/papers" label="Papers" />
-                  <EmailCopy email={site.email} variant="inline-reveal" includeNoscript={false} />
+                  <EmailCopy email={site.email} variant="click-reveal" includeNoscript={false} />
                 </div>
                 {placement === 'p1' && (
                   <div className="mood-controls lab-placement-die">
@@ -591,6 +647,189 @@ export default function HomeLayoutLab({ displayClassName }: { displayClassName: 
                             <Die pips={dieState.pips} rollSignal={dieState.roll} />
                           </span>
                         </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Section 4: Mobile Single-Column & Die Placement Variations */}
+        <section className="lab-section" aria-labelledby="mobile-column-heading">
+          <div className="lab-section-head">
+            <h2 id="mobile-column-heading" className="lab-section-title">4. Mobile Single-Column &amp; Die Placement Variations</h2>
+            <p className="lab-section-note">
+              Compare Models, Papers, and click-to-reveal Email stacked in one clean vertical column with different mobile die placements (including no die on phones) alongside the current phone layout.
+            </p>
+          </div>
+          <div className="lab-controls-bar lab-width-bar" role="group" aria-label="Section 4 phone frame width">
+            <span className="lab-micro-label">Phone Frame:</span>
+            {PHONE_WIDTHS.map((w) => (
+              <button
+                key={w}
+                type="button"
+                className="lab-chip"
+                data-active={phoneWidth === w ? 'true' : undefined}
+                onClick={() => setPhoneWidth(w)}
+              >
+                {w}px
+              </button>
+            ))}
+          </div>
+
+          <div className="lab-variation-grid">
+            {MOBILE_COLUMN_VARIATIONS.map((m) => {
+              const dieState = variationRolls[m.id] ?? { roll: 0, pips: moodPips };
+              const cycleLabMood = () => {
+                const idx = LAB_MOODS.findIndex((item) => item.id === moodId);
+                const next = LAB_MOODS[(idx + 1) % LAB_MOODS.length];
+                setMoodId(next.id);
+              };
+
+              return (
+                <article key={m.id} className="lab-variation-card" data-mobile-variant={m.id}>
+                  <header className="lab-variation-head">
+                    <div className="lab-variation-title-row">
+                      <span className="lab-variation-code">{m.code}</span>
+                      <h3 className="lab-variation-title">{m.title}</h3>
+                    </div>
+                    <span className="lab-variation-badge">{m.badge}</span>
+                    <p className="lab-variation-summary">{m.summary}</p>
+                  </header>
+
+                  <div className="lab-phone-viewport-wrap">
+                    <div className="lab-micro-label">Phone Specimen <span className="lab-width-bar">({phoneWidth}px)</span></div>
+                    <div
+                      className="lab-phone-frame"
+                      style={{ '--lab-phone-w': `${phoneWidth}px` } as CSSProperties}
+                    >
+                      {m.id === 'm1' ? (
+                        <button
+                          type="button"
+                          className={`lab-phone-wordmark-btn ${displayClassName}${isFoil ? ' lab-mini-foil' : ''}`}
+                          style={{ fontFamily: wordmarkFamily }}
+                          aria-label="JJH DIGITAL, tap to cycle edition"
+                          onClick={cycleLabMood}
+                        >
+                          <span>JJH</span>
+                          <span>DIGITAL</span>
+                        </button>
+                      ) : m.id === 'm3' ? (
+                        <div className="lab-phone-masthead-top-die">
+                          <div className={`lab-phone-wordmark ${displayClassName}${isFoil ? ' lab-mini-foil' : ''}`} style={{ fontFamily: wordmarkFamily }}>
+                            <span>JJH</span>
+                            <span>DIGITAL</span>
+                          </div>
+                          <div className="mood-controls lab-phone-top-die">
+                            <button
+                              type="button"
+                              className="mood-die"
+                              aria-label={`Roll ${m.code} die`}
+                              onClick={() => rollVariationDie(m.id)}
+                            >
+                              <span className="mood-die-glyph">
+                                <Die pips={dieState.pips} rollSignal={dieState.roll} />
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className={`lab-phone-wordmark ${displayClassName}${isFoil ? ' lab-mini-foil' : ''}`} style={{ fontFamily: wordmarkFamily }}>
+                          <span>JJH</span>
+                          <span>DIGITAL</span>
+                        </div>
+                      )}
+
+                      <p className="lab-phone-note">{site.description}</p>
+
+                      <div className="lab-phone-bar">
+                        {m.id === 'm1' && (
+                          <div className="lab-phone-col">
+                            <StudioButton href="/models" label="Models" />
+                            <StudioButton href="/papers" label="Papers" />
+                            <EmailCopy email={site.email} variant="click-reveal" includeNoscript={false} />
+                          </div>
+                        )}
+
+                        {m.id === 'm2' && (
+                          <div className="lab-phone-col">
+                            <StudioButton href="/models" label="Models" />
+                            <StudioButton href="/papers" label="Papers" />
+                            <div className="lab-phone-col-bottom-row">
+                              <EmailCopy email={site.email} variant="click-reveal" includeNoscript={false} />
+                              <div className="mood-controls lab-phone-die">
+                                <button
+                                  type="button"
+                                  className="mood-die"
+                                  aria-label={`Roll ${m.code} die`}
+                                  onClick={() => rollVariationDie(m.id)}
+                                >
+                                  <span className="mood-die-glyph">
+                                    <Die pips={dieState.pips} rollSignal={dieState.roll} />
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {m.id === 'm3' && (
+                          <div className="lab-phone-col">
+                            <StudioButton href="/models" label="Models" />
+                            <StudioButton href="/papers" label="Papers" />
+                            <EmailCopy email={site.email} variant="click-reveal" includeNoscript={false} />
+                          </div>
+                        )}
+
+                        {m.id === 'm4' && (
+                          <div className="lab-phone-col">
+                            <StudioButton href="/models" label="Models" />
+                            <StudioButton href="/papers" label="Papers" />
+                            <EmailCopy email={site.email} variant="click-reveal" includeNoscript={false} />
+                            <div className="lab-phone-foot-die">
+                              <div className="mood-controls">
+                                <button
+                                  type="button"
+                                  className="mood-die"
+                                  aria-label={`Roll ${m.code} die`}
+                                  onClick={() => rollVariationDie(m.id)}
+                                >
+                                  <span className="mood-die-glyph">
+                                    <Die pips={dieState.pips} rollSignal={dieState.roll} />
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {m.id === 'm5' && (
+                          <>
+                            <div className="lab-phone-two-beat-top">
+                              <nav className="lab-phone-nav" aria-label={`${m.code} studio links`}>
+                                <StudioButton href="/models" label="Models" />
+                                <StudioButton href="/papers" label="Papers" />
+                              </nav>
+                              <div className="mood-controls lab-phone-die">
+                                <button
+                                  type="button"
+                                  className="mood-die"
+                                  aria-label={`Roll ${m.code} die`}
+                                  onClick={() => rollVariationDie(m.id)}
+                                >
+                                  <span className="mood-die-glyph">
+                                    <Die pips={dieState.pips} rollSignal={dieState.roll} />
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+                            <div className="lab-phone-two-beat-bottom">
+                              <EmailCopy email={site.email} variant="click-reveal" includeNoscript={false} />
+                            </div>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

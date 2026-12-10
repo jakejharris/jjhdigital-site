@@ -21,15 +21,18 @@ const allowsMotion = () =>
 
 export default function EmailCopy({
   email,
-  variant = 'inline-reveal',
+  variant = 'click-reveal',
   shortLabel,
   includeNoscript = true,
 }: EmailCopyProps) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [collapsing, setCollapsing] = useState(false);
   const [cells, setCells] = useState<DecodedCell[] | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const collapseTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const prevExpandedRef = useRef(false);
   const rafRef = useRef(0);
   const passCountRef = useRef(0);
 
@@ -79,13 +82,33 @@ export default function EmailCopy({
     rafRef.current = requestAnimationFrame(step);
   }, []);
 
+  useEffect(() => {
+    const wasExpanded = prevExpandedRef.current;
+    prevExpandedRef.current = expanded;
+
+    if (expanded) {
+      clearTimeout(collapseTimeout.current);
+      setCollapsing(false);
+      return;
+    }
+
+    if (wasExpanded && allowsMotion()) {
+      clearTimeout(collapseTimeout.current);
+      setCollapsing(true);
+      collapseTimeout.current = setTimeout(() => setCollapsing(false), 360);
+    }
+  }, [expanded]);
+
   useEffect(() => () => {
     clearTimeout(timeout.current);
+    clearTimeout(collapseTimeout.current);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
   }, []);
 
   async function copyEmail() {
     clearTimeout(timeout.current);
+    clearTimeout(collapseTimeout.current);
+    setCollapsing(false);
     try {
       await navigator.clipboard.writeText(email);
       setState('copied');
@@ -135,6 +158,7 @@ export default function EmailCopy({
           className="homepage-email-button"
           data-variant={variant}
           data-expanded={expanded ? 'true' : undefined}
+          data-collapsing={collapsing ? 'true' : undefined}
           data-copied={state === 'copied'}
           data-decoding={hasVisibleDecode ? 'true' : undefined}
           onPointerEnter={handlePointerEnter}

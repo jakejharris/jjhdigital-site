@@ -739,10 +739,15 @@ button.homepage-email-button {
   color: var(--homepage-ink);
 }
 
+.homepage-email-button .studio-btn-rule-ink {
+  opacity: 0;
+}
+
 .homepage-email-button:focus-visible .studio-btn-rule-ink,
 .homepage-email-button[data-copied='true'] .studio-btn-rule-ink,
 .homepage-email-button[data-expanded='true']:not([data-variant='full']) .studio-btn-rule-ink,
 .homepage-email-button:active .studio-btn-rule-ink {
+  opacity: 1;
   transform: scaleX(1);
 }
 
@@ -753,15 +758,31 @@ button.homepage-email-button {
   transform: scale(1);
 }
 
+/* While collapsing from the expanded address back to Email, keep the accent
+   rule locked to 100% of the shrinking track width as it crossfades smoothly
+   into the resting base hairline. */
+.homepage-email-button[data-collapsing='true']:not(:focus-visible):not(:active) .studio-btn-rule-ink {
+  transform: scaleX(1);
+  opacity: 0;
+}
+
+.homepage-email-button[data-collapsing='true']:not(:focus-visible):not(:active) .studio-btn-rule-head {
+  transform: scale(.65);
+  opacity: 0;
+}
+
 @media (hover: hover) {
   .homepage-email-button:hover,
   .homepage-email-button[data-variant='full']:hover {
     color: var(--homepage-accent);
   }
-  .homepage-email-button:hover .studio-btn-rule-ink {
+  .homepage-email-button:hover .studio-btn-rule-ink,
+  .homepage-email-button[data-collapsing='true']:hover .studio-btn-rule-ink {
+    opacity: 1;
     transform: scaleX(1);
   }
-  .homepage-email-button:hover .studio-btn-rule-head {
+  .homepage-email-button:hover .studio-btn-rule-head,
+  .homepage-email-button[data-collapsing='true']:hover .studio-btn-rule-head {
     opacity: 1;
     transform: scale(1);
     transition-delay: 140ms;
@@ -927,8 +948,12 @@ button.homepage-email-button {
     margin-top: clamp(12px, 3dvh, 24px);
   }
   .letterhead-note p {
-    font-size: clamp(15px, 15px + (100dvh - 440px) * .025, 18px);
-    line-height: 1.5;
+    font-size: clamp(13.5px, 13.5px + (100dvh - 460px) * .0035, 14.5px);
+    line-height: 1.55;
+  }
+  .studio-btn,
+  .homepage-email-button {
+    font-size: 15px;
   }
   .letterhead-contact {
     margin-top: clamp(10px, 2.2dvh, 20px);
@@ -1000,7 +1025,7 @@ button.homepage-email-button {
     margin-top: 0;
   }
   .letterhead-note p {
-    font-size: clamp(15px, 1.5vw + 6px, 17px);
+    font-size: clamp(13.5px, 1.3vw + 5.5px, 14.5px);
   }
   .letterhead-contact {
     grid-area: contact;
@@ -1100,17 +1125,26 @@ button.homepage-email-button {
     transition: transform 160ms ease-out, opacity 160ms ease-out;
   }
   .homepage-email-button {
-    transition: transform 220ms cubic-bezier(.22,1.45,.36,1), color 160ms ease-out;
+    transition: transform 220ms cubic-bezier(.22,1.45,.36,1), color 280ms ease-out;
   }
   .homepage-email-button:active {
     transition: transform 55ms cubic-bezier(.2,0,0,1), color 80ms ease-out;
   }
   .email-reveal-track {
-    transition: grid-template-columns 280ms cubic-bezier(.22,1,.36,1);
+    transition: grid-template-columns 340ms cubic-bezier(.22,1,.36,1);
   }
   .email-label-short-inner,
   .email-label-full-inner {
-    transition: opacity 150ms ease-out;
+    transition: opacity 260ms ease-out;
+  }
+  .homepage-email-button .studio-btn-rule::before {
+    transition: opacity 280ms ease-out;
+  }
+  .homepage-email-button .studio-btn-rule-ink {
+    transition: transform 340ms cubic-bezier(.22,1,.36,1), opacity 280ms ease-out;
+  }
+  .homepage-email-button .studio-btn-rule-head {
+    transition: transform 340ms cubic-bezier(.22,1,.36,1), opacity 280ms ease-out;
   }
   .studio-btn {
     transition:
@@ -1554,13 +1588,73 @@ button.homepage-email-button {
 
 .lab-phone-note {
   margin: 20px 0 0;
-  font-size: 15.5px;
-  line-height: 1.5;
+  font-size: 14.5px;
+  line-height: 1.55;
   color: var(--homepage-body);
 }
 
 .lab-phone-bar {
   margin-top: 16px;
+}
+
+.lab-phone-bar .studio-btn,
+.lab-phone-bar .homepage-email-button {
+  font-size: 15px;
+}
+
+.lab-phone-wordmark-btn {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: clamp(46px, 12vw, 66px);
+  line-height: 0.92;
+  letter-spacing: var(--homepage-wordmark-tracking, -0.045em);
+  color: var(--homepage-ink);
+  user-select: none;
+}
+
+.lab-phone-masthead-top-die {
+  position: relative;
+}
+
+.lab-phone-top-die {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.lab-phone-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.lab-phone-col-bottom-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.lab-phone-foot-die {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 8px;
+  padding-top: 10px;
+  width: 100%;
+  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 14%, transparent);
+}
+
+.lab-phone-foot-die .mood-controls {
+  grid-area: auto;
+  justify-self: start;
+  margin-left: -11px;
 }
 
 .lab-phone-nav {

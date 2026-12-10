@@ -118,6 +118,8 @@ async function expectOneScreen(page: Page) {
         return r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth;
       }),
       body: parseFloat(getComputedStyle(document.querySelector('.letterhead-note p')!).fontSize),
+      modelsFont: parseFloat(getComputedStyle(document.querySelector('.letterhead-nav a[href="/models"]')!).fontSize),
+      emailFont: parseFloat(getComputedStyle(document.querySelector('.homepage-email-button')!).fontSize),
       die: box('.mood-die').height,
       modelsHeight: box('.letterhead-nav a[href="/models"]').height,
       papersHeight: box('.letterhead-nav a[href="/papers"]').height,
@@ -126,7 +128,10 @@ async function expectOneScreen(page: Page) {
   expect(fit.scroll).toBeLessThanOrEqual(0);
   expect(fit.sideways).toBeLessThanOrEqual(0);
   expect(fit.offscreen).toEqual([]);
-  expect(fit.body).toBeGreaterThanOrEqual(15);
+  expect(fit.body).toBeGreaterThanOrEqual(13.5);
+  expect(fit.body).toBeLessThanOrEqual(14.5);
+  expect(fit.modelsFont).toBe(15);
+  expect(fit.emailFont).toBe(15);
   expect(fit.die).toBeGreaterThanOrEqual(44);
   expect(fit.modelsHeight).toBeGreaterThanOrEqual(44);
   expect(fit.papersHeight).toBeGreaterThanOrEqual(44);
@@ -893,7 +898,8 @@ test.describe('Models and Papers studio buttons', () => {
     });
   }
 
-  test('aligns Models, Papers, Email, and the 3D die on one row at 768×900 and expands Email on desktop hover without shifting siblings', async ({ page }) => {
+  test('aligns Models, Papers, Email, and the 3D die on one row at 768×900 with click-reveal Email (zero hover jump, click expands & copies without shifting siblings)', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto('/');
     await settled(page);
@@ -902,6 +908,8 @@ test.describe('Models and Papers studio buttons', () => {
     const papers = page.getByRole('link', { name: 'Papers' });
     const email = page.getByRole('button', { name: /Copy jake/ });
     const dieBtn = die(page);
+
+    await expect(email).toHaveAttribute('data-variant', 'click-reveal');
 
     const [m1, p1, e1, d1] = await Promise.all([
       models.boundingBox(),
@@ -914,9 +922,19 @@ test.describe('Models and Papers studio buttons', () => {
     expect(Math.abs(e1!.y - d1!.y)).toBeLessThanOrEqual(2);
     expect(e1!.x + e1!.width).toBeLessThan(d1!.x);
 
+    // Hovering Email accents cleanly with zero width expansion or hover jump.
     await expect(email).not.toHaveAttribute('data-expanded', 'true');
     await email.hover();
+    await page.waitForTimeout(200);
+    await expect(email).not.toHaveAttribute('data-expanded', 'true');
+    const eHover = (await email.boundingBox())!;
+    expect(Math.abs(eHover.width - e1!.width)).toBeLessThanOrEqual(0.5);
+
+    // Clicking Email copies and expands smoothly without shifting siblings.
+    await email.click();
     await expect(email).toHaveAttribute('data-expanded', 'true');
+    await expect(email).toHaveAttribute('data-copied', 'true');
+    await expect(page.getByRole('status', { name: 'Contact' })).toHaveText('Copied to clipboard');
     await expect.poll(async () => (await email.boundingBox())!.width).toBeGreaterThan(e1!.width + 60);
 
     const [m2, p2, d2] = await Promise.all([models.boundingBox(), papers.boundingBox(), dieBtn.boundingBox()]);
@@ -1022,9 +1040,20 @@ test.describe('Models and Papers studio buttons', () => {
     for (const label of ['P2 · Note-Right', 'P3 · Sheet Corner', 'P1 · Action-Row Right']) {
       await page.getByRole('button', { name: label }).click();
     }
-    // All 4 variations V1..V4 are present.
+    // All 4 variations V1..V4 are present and V2 is marked live on /.
     for (const code of ['V1', 'V2', 'V3', 'V4']) {
       await expect(page.locator('.lab-variation-code', { hasText: code })).toBeVisible();
+    }
+    await expect(page.locator('.lab-variation-badge', { hasText: 'Selected · Live on /' })).toBeVisible();
+
+    // Section 4 mobile single-column & die placement variations M1..M5 render cleanly.
+    await expect(page.getByRole('heading', { name: /4\. Mobile Single-Column/ })).toBeVisible();
+    for (const code of ['M1', 'M2', 'M3', 'M4', 'M5']) {
+      await expect(page.locator('.lab-variation-code', { hasText: code })).toBeVisible();
+    }
+    await expect(page.locator('[data-mobile-variant="m1"] .mood-die')).toHaveCount(0);
+    for (const id of ['m2', 'm3', 'm4', 'm5']) {
+      await expect(page.locator(`[data-mobile-variant="${id}"] .mood-die`)).toHaveCount(1);
     }
     expect(errors).toEqual([]);
   });

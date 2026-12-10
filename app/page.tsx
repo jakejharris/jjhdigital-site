@@ -71,7 +71,7 @@ export default function HomePage() {
               <StudioButton href="/models" label="Models" />
               <StudioButton href="/papers" label="Papers" />
             </nav>
-            <EmailCopy email={site.email} />
+            <EmailCopy email={site.email} variant="click-reveal" />
           </>
         }
       />
