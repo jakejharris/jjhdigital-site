@@ -78,13 +78,15 @@ async function expectFits(page: Page) {
   }
   if (await die(page).isVisible()) {
     const control = (await die(page).boundingBox())!;
-    const masthead = (await page.locator('.masthead').boundingBox())!;
-    expect(Math.abs(control.x + control.width - (masthead.x + masthead.width))).toBeLessThan(1);
-    // On desktop the die sits above the name; on phones it sits beside JJH and clear of DIGITAL.
-    const clearOf = (box: { x: number; y: number; width: number; height: number }) =>
-      control.x >= box.x + box.width || control.y + control.height <= box.y;
-    expect(clearOf(first), 'the die stays clear of JJH').toBe(true);
-    expect(clearOf(second), 'the die stays clear of DIGITAL').toBe(true);
+    const content = (await page.locator('.letterhead-content').boundingBox())!;
+    const note = (await page.locator('.letterhead-note').boundingBox())!;
+    const papers = (await page.locator('.letterhead-nav a[href="/papers"]').boundingBox())!;
+    expect(Math.abs(control.x + control.width - (content.x + content.width))).toBeLessThan(1.5);
+    // The 3D die sits at the bottom-right of the letterhead block, clear below the wordmark and blurb, and right of Papers.
+    expect(control.y, 'the die stays clear below JJH').toBeGreaterThanOrEqual(first.y + first.height - 1);
+    expect(control.y, 'the die stays clear below DIGITAL').toBeGreaterThanOrEqual(second.y + second.height - 1);
+    expect(control.y, 'the die stays clear below the note').toBeGreaterThanOrEqual(note.y + note.height - 1);
+    expect(control.x, 'the die stays clear to the right of Papers').toBeGreaterThanOrEqual(papers.x + papers.width - 1);
   }
 }
 // The paragraph and the contact never move when the mood changes.
@@ -638,13 +640,20 @@ for (const { start, width, height } of [
     const errorBox = (await page.locator('.mood-error').boundingBox())!;
     const firstLine = (await page.locator('.wordmark-type > span').nth(0).boundingBox())!;
     const secondLine = (await page.locator('.wordmark-type > span').nth(1).boundingBox())!;
+    const noteBox = (await readingLayout(page))[0]!;
     const controlBox = (await die(page).boundingBox())!;
+    const emailBox = (await page.locator('.homepage-email-button').boundingBox())!;
+    const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+      a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
     expect(errorBox.x).toBeGreaterThanOrEqual(0);
     expect(errorBox.y).toBeGreaterThanOrEqual(0);
-    expect(errorBox.y + errorBox.height).toBeLessThan(firstLine.y);
-    expect(errorBox.y + errorBox.height).toBeLessThan(secondLine.y);
-    expect(errorBox.x + errorBox.width).toBeLessThan(controlBox.x);
-    expect(errorBox.y + errorBox.height).toBeLessThan((await readingLayout(page))[0]!.y);
+    expect(errorBox.x + errorBox.width).toBeLessThanOrEqual(width);
+    expect(errorBox.y + errorBox.height).toBeLessThanOrEqual(height);
+    expect(overlaps(errorBox, firstLine), 'error clear of JJH').toBe(false);
+    expect(overlaps(errorBox, secondLine), 'error clear of DIGITAL').toBe(false);
+    expect(overlaps(errorBox, noteBox), 'error clear of blurb').toBe(false);
+    expect(overlaps(errorBox, controlBox), 'error clear of die').toBe(false);
+    expect(overlaps(errorBox, emailBox), 'error clear of email').toBe(false);
     await expectOneScreen(page);
     await expect(type(page)).toHaveCSS('font-family', before);
     expect(await paper(page)).toBe(initialPaper);
@@ -849,8 +858,9 @@ test.describe('Models and Papers studio buttons', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  for (const [width, height] of [[402, 874], [320, 460], [768, 900]]) {
-    test(`stack cleanly in a flush-left column at ${width}×${height}`, async ({ page }) => {
+  for (const [width, height] of [[402, 874], [390, 844], [320, 460]]) {
+    test(`put Models and Papers side-by-side with the 3D die right and Email below at ${width}×${height}`, async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/');
@@ -858,15 +868,111 @@ test.describe('Models and Papers studio buttons', () => {
 
       const modelsBox = (await page.getByRole('link', { name: 'Models' }).boundingBox())!;
       const papersBox = (await page.getByRole('link', { name: 'Papers' }).boundingBox())!;
-      const emailBox = (await page.getByRole('button', { name: /Copy jake/ }).boundingBox())!;
+      const dieBox = (await die(page).boundingBox())!;
+      const email = page.getByRole('button', { name: /Copy jake/ });
+      const emailBox = (await email.boundingBox())!;
 
-      expect(Math.abs(modelsBox.x - papersBox.x)).toBeLessThanOrEqual(2);
-      expect(Math.abs(papersBox.x - emailBox.x)).toBeLessThanOrEqual(2);
-      expect(papersBox.y).toBeGreaterThanOrEqual(modelsBox.y + modelsBox.height);
-      expect(emailBox.y).toBeGreaterThanOrEqual(papersBox.y + papersBox.height);
-      if (width < 640) await expectOneScreen(page);
+      // Models, Papers, and the 3D die share row 1 horizontally.
+      expect(Math.abs(modelsBox.y - papersBox.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(modelsBox.y - dieBox.y)).toBeLessThanOrEqual(2);
+      expect(modelsBox.x + modelsBox.width).toBeLessThan(papersBox.x);
+      expect(papersBox.x + papersBox.width).toBeLessThan(dieBox.x);
+      // Email sits cleanly flush-left on row 2.
+      expect(Math.abs(emailBox.x - modelsBox.x)).toBeLessThanOrEqual(2);
+      expect(emailBox.y).toBeGreaterThanOrEqual(modelsBox.y + modelsBox.height);
+      await expectOneScreen(page);
+
+      // Clicking Email reveals the full address and copies cleanly without overflowing one screen.
+      await email.click();
+      await expect(email).toHaveAttribute('data-expanded', 'true');
+      await expect(email).toHaveAttribute('data-copied', 'true');
+      await expect(page.getByRole('status', { name: 'Contact' })).toHaveText('Copied to clipboard');
+      await expectOneScreen(page);
     });
   }
+
+  test('aligns Models, Papers, Email, and the 3D die on one row at 768×900 and expands Email on desktop hover without shifting siblings', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.goto('/');
+    await settled(page);
+
+    const models = page.getByRole('link', { name: 'Models' });
+    const papers = page.getByRole('link', { name: 'Papers' });
+    const email = page.getByRole('button', { name: /Copy jake/ });
+    const dieBtn = die(page);
+
+    const [m1, p1, e1, d1] = await Promise.all([
+      models.boundingBox(),
+      papers.boundingBox(),
+      email.boundingBox(),
+      dieBtn.boundingBox(),
+    ]);
+    expect(Math.abs(m1!.y - p1!.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(p1!.y - e1!.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(e1!.y - d1!.y)).toBeLessThanOrEqual(2);
+    expect(e1!.x + e1!.width).toBeLessThan(d1!.x);
+
+    await expect(email).not.toHaveAttribute('data-expanded', 'true');
+    await email.hover();
+    await expect(email).toHaveAttribute('data-expanded', 'true');
+    await expect.poll(async () => (await email.boundingBox())!.width).toBeGreaterThan(e1!.width + 60);
+
+    const [m2, p2, d2] = await Promise.all([models.boundingBox(), papers.boundingBox(), dieBtn.boundingBox()]);
+    expect(Math.abs(m2!.x - m1!.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(p2!.x - p1!.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(d2!.x - d1!.x)).toBeLessThanOrEqual(0.5);
+  });
+
+  test('3D craps-table die has 6 cube faces, cycles distinct bounces without repeating, and lands cleanly', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await warmFonts(page);
+    await settled(page);
+
+    await expect(page.locator('.die .die-face')).toHaveCount(6);
+    await expect(page.locator('.die .die-shadow')).toHaveCount(1);
+
+    const bounces: string[] = [];
+    await page.evaluate(() => { Math.random = () => 0; });
+    for (let i = 0; i < 6; i++) {
+      const prevBounce = bounces[bounces.length - 1] ?? null;
+      await die(page).click();
+      await expect(page.locator('.die')).toHaveAttribute('data-roll', String(i + 1));
+      await expect.poll(() => page.locator('.die').getAttribute('data-bounce')).not.toBe(prevBounce);
+      const bounce = (await page.locator('.die').getAttribute('data-bounce'))!;
+      expect(bounce).toBeTruthy();
+      bounces.push(bounce);
+      await page.waitForFunction(() => document.getAnimations().length === 0);
+    }
+    expect(new Set(bounces).size).toBe(6);
+    await expectFits(page);
+  });
+
+  test('temporary preview lab renders all 6 bounces, 3 placements, and 4 variations with noindex', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const response = await page.goto('/design-lab/home-layout');
+    expect(response?.status()).toBe(200);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/i);
+    await expect(page.getByRole('heading', { name: /3D Craps-Table Die/ })).toBeVisible();
+
+    // Test all 6 bounce trigger buttons.
+    for (const label of ['1 · High Toss', '2 · Rail Carom', '3 · Low Skim', '4 · Corner Pitch', '5 · Corkscrew', '6 · Table Roll']) {
+      await page.getByRole('button', { name: label }).click();
+    }
+    // Toggle die placements P1 -> P2 -> P3.
+    for (const label of ['P2 · Note-Right', 'P3 · Sheet Corner', 'P1 · Action-Row Right']) {
+      await page.getByRole('button', { name: label }).click();
+    }
+    // All 4 variations V1..V4 are present.
+    for (const code of ['V1', 'V2', 'V3', 'V4']) {
+      await expect(page.locator('.lab-variation-code', { hasText: code })).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
 
   test('reduced motion disables button decode passes and transforms', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

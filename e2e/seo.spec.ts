@@ -62,5 +62,6 @@ test('company identity is crawlable with consistent search and share metadata', 
   expect(sitemapXml).toContain('<loc>https://jjhdigital.com/models</loc>');
   expect(sitemapXml).toContain('<loc>https://jjhdigital.com/papers</loc>');
   expect(sitemapXml).not.toContain('/design-lab/buttons');
+  expect(sitemapXml).not.toContain('/design-lab/home-layout');
   expect(sitemapXml).not.toContain('vercel.app');
 });
