@@ -354,17 +354,31 @@ export function planMorph(
       const start = a[srcIdx];
       const end = b[dstIdx];
       const vel = v?.[srcIdx];
+      let cvx = vel ? clampVelocity(vel.vx) : 0;
+      let cvy = vel ? clampVelocity(vel.vy) : 0;
+      const speed = Math.hypot(cvx, cvy);
+      const movingFromFlight = speed > 0.01;
+      if (movingFromFlight && duration > 0) {
+        const travel = Math.hypot(end.x - start.x, end.y - start.y);
+        const maxExcursion = Math.min(travel * 0.55 + Math.max(start.size, end.size) * 1.5, 24);
+        const maxSpeed = maxExcursion / (duration * (4 / 27));
+        if (speed > maxSpeed) {
+          const s = maxSpeed / speed;
+          cvx *= s;
+          cvy *= s;
+        }
+      }
       particles.push({
         from: start,
         to: end,
         glyph,
-        delay: baseDelay + random() * jitter,
+        delay: movingFromFlight ? 0 : baseDelay + random() * jitter,
         duration,
         hop,
         swell: Math.max(start.size, end.size) * 0.92 * energyBoost,
         angle: Math.atan2(start.y - center.y, start.x - center.x),
-        vx: vel ? clampVelocity(vel.vx) : 0,
-        vy: vel ? clampVelocity(vel.vy) : 0,
+        vx: cvx,
+        vy: cvy,
       });
     }
   }

@@ -302,7 +302,7 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
         cache.entries.clear();
         cache.fontsSize = document.fonts.size;
       }
-      const fitKey = `${design.fontName}|${design.style.tracking}|${width}|${height}|${innerWidth}|${innerHeight}`;
+      const fitKey = `${design.fontName}|${design.style.tracking}|${secret ? 1 : 0}|${width}|${height}|${innerWidth}|${innerHeight}`;
       if (fontsLoaded && cache.entries.has(fitKey)) {
         const cached = cache.entries.get(fitKey)!;
         if (type.style.fontSize !== cached) type.style.fontSize = cached;
@@ -374,12 +374,14 @@ export default function Letterhead({ baseFontClassName, children }: { baseFontCl
         const pct = Math.round(event.clientX / innerWidth * 100);
         foilShift.current = pct;
         type!.style.setProperty('--foil-shift', `${pct}%`);
+        morph.current?.setFoilShift(pct);
       });
     }
     window.addEventListener('pointermove', onPointerMove);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', onPointerMove);
+      foilShift.current = 35;
       type.style.removeProperty('--foil-shift');
     };
   }, [secret]);

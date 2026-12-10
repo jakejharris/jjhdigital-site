@@ -416,7 +416,7 @@ export function createPixelMorph(canvas: HTMLCanvasElement) {
     const { glyphStart, glyphLen, x: sx, y: sy, size: ss, vx: svx, vy: svy, sortKeys, sortOrder } = snap;
     const {
       fromX, fromY, fromSize, dx, dy, dSize, toX, toY, toSize,
-      vx, vy, delay, duration, invDuration, hop, swellX, swellY, glyph,
+      vx, vy, delay, duration, invDuration, hop, swellX, swellY, grid, glyph,
     } = pool;
 
     for (let g = 0; g < gCount; g++) glyphLen[g] = 0;
@@ -451,9 +451,14 @@ export function createPixelMorph(canvas: HTMLCanvasElement) {
         const oneMinusT = 1 - t;
         const dur = duration[i];
         const hermite = t * oneMinusT * oneMinusT * dur;
-        sx[dst] = fromX[i] + dx[i] * e + vx[i] * hermite + swellX[i] * arc;
-        sy[dst] = fromY[i] + dy[i] * e + vy[i] * hermite + swellY[i] * arc - hop[i] * arc;
-        ss[dst] = fromSize[i] + dSize[i] * e;
+        const rx = fromX[i] + dx[i] * e + vx[i] * hermite + swellX[i] * arc;
+        const ry = fromY[i] + dy[i] * e + vy[i] * hermite + swellY[i] * arc - hop[i] * arc;
+        const rawSize = fromSize[i] + dSize[i] * e;
+        const gStep = t < 0.25 ? Math.max(1, Math.round(fromSize[i])) : grid[i];
+        const halfG = gStep * 0.5;
+        sx[dst] = Math.round((rx - halfG) / gStep) * gStep + halfG;
+        sy[dst] = Math.round((ry - halfG) / gStep) * gStep + halfG;
+        ss[dst] = Math.max(1, Math.round(rawSize));
 
         const invD = invDuration[i];
         const de = easeMorphDerivative(t) * invD;
@@ -692,10 +697,22 @@ export function createPixelMorph(canvas: HTMLCanvasElement) {
           ts = end.size;
         }
 
-        const pDelay = baseDelay + random() * jitterMs;
         const pGrid = ts || fs || 2;
         const ddx = tx - fx;
         const ddy = ty - fy;
+        const carrySpeed = Math.hypot(fvx, fvy);
+        const movingFromFlight = useFlatSnap && carrySpeed > 0.01;
+        if (movingFromFlight && dur > 0) {
+          const travel = Math.hypot(ddx, ddy);
+          const maxExcursion = Math.min(travel * 0.55 + Math.max(fs, ts) * 1.5, 24);
+          const maxSpeed = maxExcursion / (dur * (4 / 27));
+          if (carrySpeed > maxSpeed) {
+            const scaleV = maxSpeed / carrySpeed;
+            fvx *= scaleV;
+            fvy *= scaleV;
+          }
+        }
+        const pDelay = movingFromFlight ? 0 : baseDelay + random() * jitterMs;
         const swellMag = (fs > ts ? fs : ts) * 0.92 * energyBoost;
         const rx = fx - cx;
         const ry = fy - cy;
@@ -805,12 +822,13 @@ export function createPixelMorph(canvas: HTMLCanvasElement) {
 
       if (size < 0.5) continue;
 
-      // Every frame is a clean bitmap: pixels snap to the grid of the letter
-      // they are becoming, so the name tweens like pixel art instead of dust.
-      const g = grid[i];
+      // Every frame is a clean bitmap: pixels hold their source grid and size
+      // on frame 0 so rapid interrupts never visually jump, then register onto
+      // the target letter's grid once flight is under way.
+      const g = isMorph && tRaw < 0.25 && fromSize[i] >= 1 ? Math.max(1, Math.round(fromSize[i])) : grid[i];
       // Mid-flight, open a 1px hairline between voxels on larger grids so the
       // pixel lattice reads crisply, then fuse solid as letters land.
-      const maxSide = isMorph && g >= 4 && arc > 0.3 ? g - 1 : g;
+      const maxSide = isMorph && tRaw >= 0.25 && g >= 4 && arc > 0.3 ? g - 1 : g;
       const side = Math.min(maxSide, Math.max(1, Math.round(size)));
       const halfG = g * 0.5;
       const col = Math.round((x - halfG) / g);
@@ -950,6 +968,11 @@ export function createPixelMorph(canvas: HTMLCanvasElement) {
     arrive(to: GlyphLayout, style: string | MorphStyle, onDone: () => void) {
       const total = packArrival(planArrival(to, random));
       startPlayback(total, style, 'arrive', onDone);
+    },
+    setFoilShift(pct: number) {
+      if (isFoil && frame !== 0 && ctx) {
+        foilGradient = buildFoilGradient(pct);
+      }
     },
     stop() {
       cancelAnimationFrame(frame);
