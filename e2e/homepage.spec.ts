@@ -464,7 +464,7 @@ test.describe('phones', () => {
 
   test('a screen too small to hold everything scrolls instead of cutting anything off', async ({ page }) => {
     // Page zoom and larger text shrink the space the same way.
-    for (const [width, height] of [[320, 200], [280, 300]]) {
+    for (const [width, height] of [[320, 120], [220, 250]]) {
       await page.setViewportSize({ width, height });
       await page.goto('/');
       await settled(page);
@@ -709,4 +709,21 @@ test('production serves bundled fonts and leaves the lab private to development'
   const social = await request.get('/opengraph-image');
   expect(social.status()).toBe(200);
   expect(social.headers()['content-type']).toContain('image/png');
+});
+
+test('blurb cannot be accidentally highlighted while interacting with the letterhead', async ({ page }) => {
+  await page.goto('/');
+  await settled(page);
+  const note = page.locator('.letterhead-note p');
+  await expect(note).toHaveCSS('user-select', 'none');
+
+  // Rapid clicks on the wordmark and double-clicking/dragging the blurb leave no selection.
+  await name(page).click({ clickCount: 4, delay: 40 });
+  await note.dblclick();
+  const box = (await note.boundingBox())!;
+  await page.mouse.move(box.x + 8, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
 });

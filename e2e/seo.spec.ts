@@ -18,8 +18,7 @@ test('company identity is crawlable with consistent search and share metadata', 
   await expect(page.locator('body')).not.toContainText(/Jake Harris/i);
 
   const expectedDescription =
-    'JJH DIGITAL is an AI studio. We design and build AI systems and the products around them. ' +
-    'We turn ambitious ideas into clear, capable tools.';
+    'JJH DIGITAL is an AI studio. We design and build AI systems and the products around them.';
   await expect(page.locator('.letterhead-note p')).toHaveText(expectedDescription);
 
   const description = await page.locator('meta[name="description"]').getAttribute('content');

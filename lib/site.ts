@@ -4,6 +4,6 @@ export const site = {
   tagline: 'AI Studio',
   url: 'https://jjhdigital.com',
   title: 'JJH DIGITAL | AI Studio',
-  description: 'JJH DIGITAL is an AI studio. We design and build AI systems and the products around them. We turn ambitious ideas into clear, capable tools.',
+  description: 'JJH DIGITAL is an AI studio. We design and build AI systems and the products around them.',
   email: 'jake@jjhdigital.com',
 };

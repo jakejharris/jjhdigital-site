@@ -59,6 +59,7 @@
   font-weight: 400;
   color: var(--homepage-ink);
   touch-action: manipulation;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -212,6 +213,8 @@
 .letterhead-note {
   max-width: 52ch;
   margin-top: 64px;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .letterhead-note p {
@@ -244,6 +247,8 @@
   letter-spacing: -.01em;
   border-bottom: 1px solid currentColor;
   touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .homepage-email-button:hover {
