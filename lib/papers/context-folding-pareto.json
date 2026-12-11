@@ -1,5 +1,5 @@
 {
-  "title": "Breaking the 3-Way KV Compression Tradeoff",
+  "title": "Folding KV Caches into Fixed Memory without Retraining",
   "subtitle": "3D Sealed Blind-Test Pareto Frontier (strict measured bytes, query-blind doc_then_query)",
   "axes": {
     "x": {

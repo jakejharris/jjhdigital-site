@@ -1558,7 +1558,9 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
   }) => {
     const res = await page.goto('/papers/context-folding');
     expect(res?.status()).toBe(200);
-    await expect(page).toHaveTitle('Context Folding | JJH DIGITAL');
+    await expect(page).toHaveTitle(
+      'Folding KV Caches into Fixed Memory without Retraining | JJH DIGITAL',
+    );
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'https://jjhdigital.com/papers/context-folding',

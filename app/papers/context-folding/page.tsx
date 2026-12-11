@@ -16,7 +16,7 @@ import {
 } from '@/lib/papers/context-folding-data';
 import { site } from '@/lib/site';
 
-const pageTitle = `Context Folding | ${site.name}`;
+const pageTitle = `Folding KV Caches into Fixed Memory without Retraining | ${site.name}`;
 const pageDescription =
   'Sealed blind_test 3D Pareto frontier for Context Folding (CFv2 7.19x 4K: 78.0% macro, 100% S-NIAH; 8.19x 16K: 64.9% macro) and CFv1 scaling across Qwen2.5-3B, Qwen2.5-7B, and SmolLM2-1.7B.';
 const pageUrl = `${site.url}/papers/context-folding`;
@@ -164,7 +164,7 @@ const structuredData = {
     {
       '@type': 'ScholarlyArticle',
       '@id': `${pageUrl}#article`,
-      headline: 'Context Folding: Breaking the 3-Way KV Compression Tradeoff',
+      headline: 'Folding KV Caches into Fixed Memory without Retraining',
       description: pageDescription,
       url: pageUrl,
       inLanguage: 'en',

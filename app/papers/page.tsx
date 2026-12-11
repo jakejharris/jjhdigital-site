@@ -49,7 +49,7 @@ const structuredData = {
   hasPart: [
     {
       '@type': 'ScholarlyArticle',
-      name: 'Context Folding: Breaking the 3-Way KV Compression Tradeoff',
+      name: 'Folding KV Caches into Fixed Memory without Retraining',
       url: `${site.url}/papers/context-folding`,
     },
   ],
@@ -82,14 +82,14 @@ export default function PapersIndexPage() {
             <li className="paper-list-item">
               <h2 className={`paper-list-title ${displayFont.className}`}>
                 <Link href="/papers/context-folding" className="paper-list-link">
-                  Context Folding: Breaking the 3-Way KV Compression Tradeoff
+                  Folding KV Caches into Fixed Memory without Retraining
                 </Link>
               </h2>
               <p className="paper-list-summary">
-                Zero-parameter KV cache compression in constant O(1) memory, evaluated on sealed
-                query-blind benchmarks across 4K to 16K context. Reaches 78.0% macro accuracy at
-                7.19x compression (4K) and 64.9% at 8.19x (16K), outperforming prior O(1) baselines
-                by 2x to 3.7x with zero retraining.
+                Context Folding delivers zero-parameter KV cache compression in fixed memory,
+                evaluated on sealed query-blind benchmarks across 4K to 16K context. Reaches 78.0%
+                macro accuracy at 7.19x compression (4K) and 64.9% at 8.19x (16K), outperforming
+                prior O(1) baselines by 2x to 3.7x without retraining.
               </p>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />
