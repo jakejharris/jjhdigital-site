@@ -105,6 +105,85 @@ async function assertNoOverlayClipping(page: Page) {
   expect(result.visibleCount).toBeGreaterThan(0);
 }
 
+type FrontierTipSnapshot = {
+  open: boolean;
+  text: string;
+  insideFrame: boolean;
+  horizontalOverflow: boolean;
+};
+
+async function readFrontierTip(page: Page): Promise<FrontierTipSnapshot> {
+  return page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+    const tip = frame.querySelector('.p3d-frontier-tip') as HTMLElement;
+    const f = frame.getBoundingClientRect();
+    const r = tip.getBoundingClientRect();
+    return {
+      open: tip.dataset.open === 'true' && getComputedStyle(tip).visibility === 'visible',
+      text: tip.innerText.replace(/\s+/g, ' ').trim(),
+      // Strictly inside: the plate may not touch or cross the frame's border box.
+      insideFrame:
+        r.width > 0 &&
+        r.left > f.left &&
+        r.right < f.right &&
+        r.top > f.top &&
+        r.bottom < f.bottom,
+      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    };
+  });
+}
+
+// Canvas points on a ring around the ridge handle. The ridge passes through the handle, so
+// some of these lie on the beam itself, away from every DOM label and the handle.
+async function ridgeProbePoints(page: Page): Promise<{ x: number; y: number }[]> {
+  const handle = page.locator('.p3d-frontier-handle');
+  await expect(handle).toHaveCSS('opacity', '1');
+  const box = (await handle.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const points: { x: number; y: number }[] = [];
+  for (const radius of [44, 70, 28, 100]) {
+    for (let i = 0; i < 36; i++) {
+      const angle = (i / 36) * Math.PI * 2;
+      points.push({ x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius });
+    }
+  }
+  const onCanvas = await page.evaluate(
+    (pts) => pts.map((pt) => document.elementFromPoint(pt.x, pt.y)?.tagName === 'CANVAS'),
+    points,
+  );
+  return points.filter((_, i) => onCanvas[i]);
+}
+
+async function activateRidge(page: Page, mode: 'hover' | 'tap'): Promise<{ x: number; y: number }> {
+  for (const pt of await ridgeProbePoints(page)) {
+    if (mode === 'hover') await page.mouse.move(pt.x, pt.y);
+    else await page.touchscreen.tap(pt.x, pt.y);
+    await page.waitForTimeout(60);
+    if ((await readFrontierTip(page)).open) return pt;
+  }
+  throw new Error(`No point on the frontier ridge opened its tooltip by ${mode}.`);
+}
+
+function expectFrontierCopy(text: string) {
+  expect(text).toContain('3D Pareto Frontier');
+  expect(text).toContain('3 non-dominated methods');
+  expect(text).toContain('no other tested method beats on all three axes at once');
+  // Frontier methods ordered by compression, with their sealed values.
+  const order = ['Full KV (Oracle) 1.00x', 'CFv2 Calibrated 7.19x', 'CFv1 7.38x'].map((row) =>
+    text.lastIndexOf(row),
+  );
+  expect(order.every((idx) => idx >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  expect(text).toContain('7.19x · 89.6% R · 82.8% A');
+  // The hovered segment's tradeoff: one of the two sealed 4K segments.
+  expect(text).toMatch(
+    /Full KV \(Oracle\) to CFv2 Calibrated Compression \+6\.19x Retrieval -10\.4 pts Aggregation \+5\.3 pts|CFv2 Calibrated to CFv1 Compression \+0\.19x Retrieval -47\.9 pts Aggregation -16\.4 pts/,
+  );
+  expect(text).not.toMatch(/[\u2012-\u2015]/);
+  expect(text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
+}
+
 test.describe('Papers index and Context Folding 3D Pareto figure', () => {
   test('renders /papers index with Read paper wording and click-to-reveal footer Email', async ({
     page,
@@ -490,6 +569,176 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     });
   }
 
+  test('shows the 3D Pareto frontier tooltip on hover, click, and keyboard, strictly inside the frame at 1440x900', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/papers/context-folding');
+    const frame = page.getByTestId('pareto3d-frame');
+    await expect(frame.locator('canvas')).toBeVisible({ timeout: 10_000 });
+    await frame.scrollIntoViewIfNeeded();
+
+    const tip = frame.locator('.p3d-frontier-tip');
+    const handle = frame.locator('.p3d-frontier-handle');
+    await expect(tip).toBeHidden();
+    expect((await readFrontierTip(page)).open).toBe(false);
+
+    // Hovering the ridge on the canvas (not a label, not the handle) opens the plate.
+    const ridgePoint = await activateRidge(page, 'hover');
+    await expect(tip).toBeVisible();
+    let snap = await readFrontierTip(page);
+    expectFrontierCopy(snap.text);
+    expect(snap.insideFrame).toBe(true);
+    expect(snap.horizontalOverflow).toBe(false);
+    await expect(frame.locator('.p3d-canvas-wrap')).toHaveClass(/p3d-hovering/);
+    // The ridge is not a method: the inspector stays on the pinned hero.
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('CFv2 Calibrated');
+    await expect(page.getByTestId('metric-comp')).toContainText('7.19x');
+
+    // Leaving the ridge closes it again.
+    await page.mouse.move(ridgePoint.x, (await frame.boundingBox())!.y + 6);
+    await expect(tip).toBeHidden();
+
+    // Pillars keep hit-test priority: a method callout still hovers that method, not the ridge.
+    await frame.locator('.p3d-label[data-point-id="full_kv"]').hover();
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Full KV (100% Oracle)');
+    await expect(tip).toBeHidden();
+
+    // A click pins the plate so it survives the pointer leaving; Escape dismisses it.
+    await page.mouse.move(ridgePoint.x, ridgePoint.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(ridgePoint.x, (await frame.boundingBox())!.y + 6);
+    await page.waitForTimeout(200);
+    await expect(tip).toBeVisible();
+    await expect(handle).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await expect(handle).toHaveAttribute('aria-expanded', 'false');
+
+    // Keyboard: the ridge handle is a real button that opens the same plate.
+    await expect(handle).toHaveAttribute('aria-label', /3D Pareto frontier, 3 non-dominated methods/);
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    await expect(tip).toBeVisible();
+    await expect(handle).toHaveAttribute('aria-expanded', 'true');
+    snap = await readFrontierTip(page);
+    expectFrontierCopy(snap.text);
+    expect(snap.insideFrame).toBe(true);
+
+    // The plate stays inside the frame from every camera preset and on dark paper.
+    for (const preset of ['top', 'side', 'front', 'hero']) {
+      await page.locator(`button[data-preset="${preset}"]`).focus();
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(700);
+      await handle.focus();
+      await page.keyboard.press('Enter');
+      await expect(tip).toBeVisible();
+      snap = await readFrontierTip(page);
+      expect(snap.insideFrame, `Tooltip left the frame in ${preset} view`).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(tip).toBeHidden();
+    }
+
+    // Switching benchmark rebuilds the ridge and its copy; nothing stays pinned.
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    await expect(tip).toBeVisible();
+    await page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]').click();
+    await expect(tip).toBeHidden();
+    await page.waitForTimeout(1000);
+    await activateRidge(page, 'hover');
+    snap = await readFrontierTip(page);
+    expect(snap.text).toContain('2 non-dominated methods');
+    expect(snap.text).toContain('Full KV (Oracle) to CFv1 Compression +6.37x');
+    expect(snap.insideFrame).toBe(true);
+
+    await expect(page.locator('body')).not.toContainText('—');
+    expect(errors).toEqual([]);
+  });
+
+  test.describe('frontier tooltip on touch', () => {
+    test.use({ hasTouch: true });
+
+    for (const vp of [
+      { name: '390x844', width: 390, height: 844 },
+      { name: '375x667', width: 375, height: 667 },
+    ]) {
+      test(`pins the 3D Pareto frontier tooltip on tap, strictly inside the frame with zero horizontal overflow at ${vp.name}`, async ({
+        page,
+      }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (err) => errors.push(err.message));
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') errors.push(msg.text());
+        });
+
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.goto('/papers/context-folding');
+        const frame = page.getByTestId('pareto3d-frame');
+        await expect(frame.locator('canvas')).toBeVisible({ timeout: 10_000 });
+        await frame.scrollIntoViewIfNeeded();
+
+        const tip = frame.locator('.p3d-frontier-tip');
+        const handle = frame.locator('.p3d-frontier-handle');
+        await expect(tip).toBeHidden();
+
+        // Tapping the ridge itself pins the plate.
+        await activateRidge(page, 'tap');
+        await expect(tip).toBeVisible();
+        let snap = await readFrontierTip(page);
+        expectFrontierCopy(snap.text);
+        expect(snap.insideFrame).toBe(true);
+        expect(snap.horizontalOverflow).toBe(false);
+        await assertNoOverlayClipping(page);
+
+        // Tapping empty paper elsewhere in the stage dismisses it.
+        const box = (await frame.boundingBox())!;
+        await page.touchscreen.tap(box.x + 12, box.y + box.height - 12);
+        await expect(tip).toBeHidden();
+
+        // The ridge handle opens the same plate; on coarse pointers it is a 44px target.
+        const target = await handle.evaluate((el) => {
+          const inset = parseFloat(getComputedStyle(el, '::after').top);
+          return {
+            coarse: window.matchMedia('(pointer: coarse)').matches,
+            size: el.getBoundingClientRect().height - inset * 2,
+          };
+        });
+        expect(target.size).toBeGreaterThanOrEqual(target.coarse ? 44 : 28);
+        await handle.tap();
+        await expect(tip).toBeVisible();
+        await expect(handle).toHaveAttribute('aria-expanded', 'true');
+        snap = await readFrontierTip(page);
+        expect(snap.insideFrame).toBe(true);
+        expect(snap.horizontalOverflow).toBe(false);
+
+        // Tapping outside the stage dismisses it too.
+        await page.getByTestId('toggle-labels').tap();
+        await expect(tip).toBeHidden();
+        await page.getByTestId('toggle-labels').tap();
+
+        // Sealed 16K frontier: the plate still fits the phone frame with its three methods.
+        await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').tap();
+        await page.waitForTimeout(1000);
+        await handle.tap();
+        await expect(tip).toBeVisible();
+        snap = await readFrontierTip(page);
+        expect(snap.text).toContain('Full KV (Oracle) to CFv2 Unified Compression +7.19x');
+        expect(snap.text).toContain('Atomic Spans (P1) 8.20x');
+        expect(snap.insideFrame).toBe(true);
+        expect(snap.horizontalOverflow).toBe(false);
+        expect(errors).toEqual([]);
+      });
+    }
+  });
+
   test('honors prefers-reduced-motion: reduce with immediate settle', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -499,6 +748,16 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     // Immediately settled without decode frames.
     await expect(page.getByTestId('metric-comp')).toContainText('6.70x');
     await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.84');
+
+    // The frontier ridge is fully drawn at once, and its plate opens without a fade.
+    const handle = page.locator('.p3d-frontier-handle');
+    await expect(handle).toHaveCSS('opacity', '1');
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    const tip = page.locator('.p3d-frontier-tip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveCSS('transition-duration', '0s');
+    await expect(tip).toContainText('3D Pareto Frontier');
   });
 });
 

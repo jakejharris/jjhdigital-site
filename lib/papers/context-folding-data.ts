@@ -359,7 +359,60 @@ export function computeParetoFrontier(points: readonly ParetoPoint[]): ParetoPoi
             (q.comp > p.comp || q.retr > p.retr || q.agg > p.agg),
         ),
     )
-    .sort((a, b) => a.comp - b.comp);
+    // Ordered by compression so the ridge reads left to right along the x axis. The
+    // tie-breakers keep the path deterministic if two methods ever share a ratio.
+    .sort(
+      (a, b) =>
+        a.comp - b.comp || b.retr - a.retr || b.agg - a.agg || a.id.localeCompare(b.id),
+    );
+}
+
+export const FRONTIER_TITLE = '3D Pareto Frontier';
+
+export const FRONTIER_EXPLAINER =
+  'The ridge links the methods that no other tested method beats on all three axes at once: compression, retrieval, and aggregation.';
+
+export type FrontierSegment = {
+  from: ParetoPoint;
+  to: ParetoPoint;
+  // Change from `from` to `to`: compression in x, retrieval and aggregation in points.
+  dComp: number;
+  dRetr: number;
+  dAgg: number;
+};
+
+export type FrontierSummary = {
+  methods: ParetoPoint[];
+  segments: FrontierSegment[];
+  countLabel: string;
+};
+
+export function describeFrontier(points: readonly ParetoPoint[]): FrontierSummary {
+  const methods = computeParetoFrontier(points);
+  const segments: FrontierSegment[] = [];
+  for (let i = 0; i < methods.length - 1; i++) {
+    const from = methods[i];
+    const to = methods[i + 1];
+    segments.push({
+      from,
+      to,
+      dComp: to.comp - from.comp,
+      dRetr: to.retr - from.retr,
+      dAgg: to.agg - from.agg,
+    });
+  }
+  return {
+    methods,
+    segments,
+    countLabel: `${methods.length} non-dominated ${methods.length === 1 ? 'method' : 'methods'}`,
+  };
+}
+
+// "+6.19x", "-10.4 pts", "0.0 pts": explicit sign, plain hyphen-minus, never a dash glyph.
+export function formatSignedDelta(value: number, digits: number, unit: string): string {
+  const rounded = Number(value.toFixed(digits));
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '-' : '';
+  return `${sign}${Math.abs(rounded).toFixed(digits)}${unit}`;
 }
 
 export function percentOfFullKv(memMib: number, fullKvMib: number): string {

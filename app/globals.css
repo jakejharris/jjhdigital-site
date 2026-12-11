@@ -1896,6 +1896,217 @@ button.homepage-email-button {
   font-size: 9.5px;
 }
 
+/* 3D Pareto frontier: ridge handle, hovered-point leader, and drafting-plate tooltip */
+.p3d-frontier-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.p3d-frontier-handle::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  border: 1.5px solid var(--homepage-accent);
+  background: var(--homepage-background, #f6f4ee);
+  rotate: 45deg;
+}
+
+.p3d-frontier-handle::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.p3d-frontier-handle:hover::before,
+.p3d-frontier-handle.is-active::before {
+  background: var(--homepage-accent);
+}
+
+.p3d-frontier-handle:focus-visible {
+  outline: 2px solid var(--homepage-accent);
+  outline-offset: 4px;
+}
+
+@media (pointer: coarse) {
+  .p3d-frontier-handle::after {
+    inset: -16px;
+  }
+}
+
+.p3d-frontier-leader {
+  stroke: var(--homepage-accent);
+  stroke-width: 1.5;
+}
+
+.p3d-frontier-anchor {
+  fill: var(--homepage-background, #f6f4ee);
+  stroke: var(--homepage-accent);
+  stroke-width: 1.5;
+}
+
+.p3d-frontier-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: min(308px, calc(100% - 24px));
+  padding: 8px 10px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 32%, transparent);
+  box-shadow: inset 2px 0 0 var(--homepage-accent);
+  background: var(--homepage-background, #f6f4ee);
+  color: var(--homepage-ink);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms linear,
+    visibility 0s linear 120ms;
+}
+
+.p3d-frontier-tip[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p3d-frontier-tip {
+    transition: none;
+  }
+}
+
+.p3d-ft-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.p3d-ft-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--homepage-ink);
+}
+
+.p3d-ft-count {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--homepage-accent);
+  white-space: nowrap;
+}
+
+.p3d-ft-explainer {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--homepage-body);
+}
+
+.p3d-ft-segment,
+.p3d-ft-list {
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 16%, transparent);
+}
+
+.p3d-ft-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+  font-size: 11px;
+}
+
+.p3d-ft-pair-name {
+  font-weight: 600;
+  color: var(--homepage-ink);
+}
+
+.p3d-ft-pair-arrow {
+  color: var(--homepage-body);
+}
+
+.p3d-ft-deltas {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 0 8px;
+  margin: 4px 0 0;
+}
+
+.p3d-ft-delta dt {
+  font-size: 9.5px;
+  color: var(--homepage-body);
+}
+
+.p3d-ft-delta dd {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--homepage-ink);
+  white-space: nowrap;
+}
+
+.p3d-ft-list {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 2px 6px;
+  list-style: none;
+}
+
+.p3d-ft-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.p3d-ft-swatch {
+  width: 6px;
+  height: 6px;
+}
+
+.p3d-ft-name {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--homepage-body);
+  white-space: nowrap;
+}
+
+.p3d-ft-row.is-endpoint .p3d-ft-name {
+  font-weight: 600;
+  color: var(--homepage-ink);
+}
+
+.p3d-ft-values {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--homepage-body);
+  text-align: right;
+  white-space: nowrap;
+}
+
 .p3d-fallback,
 .p3d-noscript {
   padding: 24px;
@@ -2778,6 +2989,10 @@ button.homepage-email-button {
   }
   .p3d-vol-label {
     font-size: 10px;
+  }
+  .p3d-frontier-tip {
+    max-width: min(292px, calc(100% - 16px));
+    padding: 8px 8px 8px 10px;
   }
   .specimen-btn {
     padding: 0 9px;

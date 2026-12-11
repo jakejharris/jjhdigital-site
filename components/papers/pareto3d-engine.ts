@@ -1,11 +1,19 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
-  computeParetoFrontier,
+  describeFrontier,
   shortPointName,
+  type FrontierSummary,
   type ParetoData,
   type ParetoPoint,
 } from '@/lib/papers/context-folding-data';
+import {
+  createFrontierRidge,
+  placeFrontierTip,
+  renderFrontierTip,
+  type FrontierPick,
+  type FrontierRidge,
+} from './pareto3d-frontier';
 
 export type CameraPreset = 'hero' | 'top' | 'side' | 'front';
 
@@ -31,6 +39,7 @@ export type Pareto3DEngineState = {
   autoOrbit: boolean;
   selectedPointId: string | null;
   hoveredPointId: string | null;
+  frontierActive: boolean;
 };
 
 export type Pareto3DEngineHandle = {
@@ -253,13 +262,7 @@ type PointEntry = {
   lastLine: string;
 };
 
-type FrontierDash = {
-  mesh: THREE.Mesh;
-  edge: THREE.LineSegments;
-  mat: THREE.MeshStandardMaterial;
-  edgeMat: THREE.LineBasicMaterial;
-  frac: number;
-};
+let frontierTipSeq = 0;
 
 function createLineSegments(
   positions: number[],
@@ -297,7 +300,8 @@ export function mountPareto3DEngine(
   // --- DOM shell inside the stage container ---
   const root = document.createElement('div');
   root.className = 'p3d-stage';
-  root.setAttribute('role', 'img');
+  // A labelled group, not an image: the stage holds real buttons (callouts, frontier handle).
+  root.setAttribute('role', 'group');
   root.setAttribute(
     'aria-label',
     'Interactive 3D voxel Pareto frontier comparing KV compression ratio, exact retrieval, and distributed aggregation.',
@@ -314,6 +318,36 @@ export function mountPareto3DEngine(
   leaderSvg.setAttribute('aria-hidden', 'true');
   overlay.appendChild(leaderSvg);
   root.appendChild(overlay);
+
+  // Frontier tooltip: a drafting plate with a leader to the hovered point on the ridge, and a
+  // small focusable handle on the ridge so keyboard and touch users can open the same plate.
+  frontierTipSeq += 1;
+  const frontierTipEl = document.createElement('div');
+  frontierTipEl.className = 'p3d-frontier-tip';
+  frontierTipEl.id = `p3d-frontier-tip-${frontierTipSeq}`;
+  frontierTipEl.setAttribute('role', 'tooltip');
+  frontierTipEl.dataset.open = 'false';
+  overlay.appendChild(frontierTipEl);
+
+  const frontierHandleEl = document.createElement('button');
+  frontierHandleEl.type = 'button';
+  frontierHandleEl.className = 'p3d-frontier-handle';
+  frontierHandleEl.setAttribute('aria-describedby', frontierTipEl.id);
+  frontierHandleEl.setAttribute('aria-expanded', 'false');
+  frontierHandleEl.style.opacity = '0';
+  frontierHandleEl.style.pointerEvents = 'none';
+  frontierHandleEl.tabIndex = -1;
+  overlay.appendChild(frontierHandleEl);
+
+  const frontierLeader = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  frontierLeader.setAttribute('class', 'p3d-frontier-leader');
+  frontierLeader.setAttribute('opacity', '0');
+  const frontierAnchor = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  frontierAnchor.setAttribute('class', 'p3d-frontier-anchor');
+  frontierAnchor.setAttribute('width', '7');
+  frontierAnchor.setAttribute('height', '7');
+  frontierAnchor.setAttribute('opacity', '0');
+  leaderSvg.append(frontierLeader, frontierAnchor);
 
   container.appendChild(root);
 
@@ -658,6 +692,10 @@ export function mountPareto3DEngine(
     autoOrbitPausedUntil: 0,
     hoveredId: null as string | null,
     pinnedId: options.initialSelectedId ?? null as string | null,
+    // Frontier ridge: hover follows the pointer or keyboard focus, pinned survives it.
+    frontierHover: null as FrontierPick | null,
+    frontierPinned: null as FrontierPick | null,
+    frontierMix: 0,
     introStart: performance.now(),
     introDone: prefersReducedMotion,
     camAnim: null as null | {
@@ -687,7 +725,17 @@ export function mountPareto3DEngine(
   let dominatedEdgeMat: THREE.LineBasicMaterial | null = null;
   let dominatedCornerMat: THREE.MeshBasicMaterial | null = null;
   const dominatedTopCenter = new THREE.Vector3();
-  let frontierDashes: FrontierDash[] = [];
+  let frontier: FrontierRidge | null = null;
+  let frontierSummary: FrontierSummary | null = null;
+  let frontierDirty = false;
+  let frontierTipSegment = -1;
+  let frontierTipW = 0;
+  let frontierTipH = 0;
+  let frontierTipDirty = true;
+  let frontierTipTransform = '';
+  let frontierHandleTransform = '';
+  let frontierHandleShown = false;
+  let frontierLeaderSig = '';
   let heroGuideLines: THREE.LineSegments | null = null;
 
   function emitState() {
@@ -699,6 +747,7 @@ export function mountPareto3DEngine(
       autoOrbit: state.autoOrbitEnabled,
       selectedPointId: state.pinnedId,
       hoveredPointId: state.hoveredId,
+      frontierActive: Boolean(state.frontierHover ?? state.frontierPinned),
     });
   }
 
@@ -747,10 +796,13 @@ export function mountPareto3DEngine(
     if (heroGuideLines) {
       (heroGuideLines.material as THREE.LineBasicMaterial).color.copy(theme.accent);
     }
-    for (const fd of frontierDashes) {
-      fd.mat.color.copy(theme.accent);
-      fd.edgeMat.color.copy(theme.ink);
+    if (frontier) {
+      frontier.applyTheme(theme.accent, theme.ink, theme.isDark);
+      frontierDirty = true;
     }
+    // Swatches in the frontier plate follow the paper too.
+    frontierTipSegment = -1;
+    syncFrontierUi();
 
     for (const entry of pointEntries) {
       const hex = resolvePointColor(entry.point, theme);
@@ -778,7 +830,12 @@ export function mountPareto3DEngine(
     }
     pointEntries = [];
     hitMeshes = [];
-    frontierDashes = [];
+    frontier = null;
+    frontierSummary = null;
+    state.frontierHover = null;
+    state.frontierPinned = null;
+    state.frontierMix = 0;
+    frontierTipSegment = -1;
     dominatedGroup = null;
     dominatedFillMat = null;
     dominatedTopMat = null;
@@ -1095,6 +1152,7 @@ export function mountPareto3DEngine(
       });
       labelEl.addEventListener('click', (e) => {
         e.stopPropagation();
+        setFrontierPinned(null);
         selectPoint(p.id);
       });
       if (!state.showLabels) {
@@ -1173,66 +1231,31 @@ export function mountPareto3DEngine(
       dataGroup.add(heroGuideLines);
     }
 
-    // 4. Stepped Voxel 3D Pareto Frontier Ridge (non-dominated set)
-    const frontier = computeParetoFrontier(points);
-    if (frontier.length >= 2) {
-      const ridgeGroup = new THREE.Group();
-      const dashGeo = new THREE.BoxGeometry(0.085, 1, 0.085);
-      const dashEdgeGeo = new THREE.EdgesGeometry(dashGeo);
-
-      for (let s = 0; s < frontier.length - 1; s++) {
-        const a = frontier[s];
-        const b = frontier[s + 1];
-        const pA = new THREE.Vector3(mapX(a.comp), mapY(a.agg), mapZ(a.retr));
-        const pB = new THREE.Vector3(mapX(b.comp), mapY(b.agg), mapZ(b.retr));
-        const dir = pB.clone().sub(pA);
-        const dist = dir.length();
-        const dirNorm = dir.clone().normalize();
-        const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirNorm);
-
-        const dashLen = 0.36;
-        const gapLen = 0.28;
-        const stride = dashLen + gapLen;
-        const startOffset = 0.34;
-        const count = Math.max(2, Math.floor((dist - 0.68) / stride));
-
-        for (let i = 0; i < count; i++) {
-          const d0 = startOffset + i * stride;
-          const d1 = Math.min(dist - 0.34, d0 + dashLen);
-          const len = d1 - d0;
-          if (len < 0.08) continue;
-
-          const mid = pA.clone().addScaledVector(dirNorm, d0 + len / 2);
-          const frac = (d0 + len / 2) / dist;
-
-          const mat = new THREE.MeshStandardMaterial({
-            color: theme.accent,
-            roughness: 0.65,
-            metalness: 0.04,
-            transparent: true,
-            opacity: 0.94,
-          });
-          const mesh = new THREE.Mesh(dashGeo, mat);
-          mesh.position.copy(mid);
-          mesh.quaternion.copy(quat);
-          mesh.scale.set(1, len, 1);
-
-          const edgeMat = new THREE.LineBasicMaterial({
-            color: theme.ink,
-            transparent: true,
-            opacity: 0.35,
-          });
-          const edge = new THREE.LineSegments(dashEdgeGeo, edgeMat);
-          edge.position.copy(mid);
-          edge.quaternion.copy(quat);
-          edge.scale.set(1, len, 1);
-
-          ridgeGroup.add(mesh, edge);
-          frontierDashes.push({ mesh, edge, mat, edgeMat, frac });
-        }
-      }
-      dataGroup.add(ridgeGroup);
+    // 4. 3D Pareto frontier ridge: a continuous beam through the exact cap centre of every
+    // non-dominated pillar, ordered by compression, with a collar around each of those caps.
+    frontierSummary = describeFrontier(points);
+    const ridgeVertices = frontierSummary.methods.flatMap((method) => {
+      const entry = pointEntries.find((e) => e.point.id === method.id);
+      return entry
+        ? [
+            {
+              pos: new THREE.Vector3(entry.wx, entry.targetHeight, entry.wz),
+              collarHalf: entry.capSize * 0.95,
+            },
+          ]
+        : [];
+    });
+    if (ridgeVertices.length >= 2) {
+      frontier = createFrontierRidge(ridgeVertices);
+      frontier.setThickness(frontierThickness());
+      frontier.applyTheme(theme.accent, theme.ink, theme.isDark);
+      dataGroup.add(frontier.group);
     }
+    frontierHandleEl.setAttribute(
+      'aria-label',
+      `3D Pareto frontier, ${frontierSummary.countLabel}. Show details.`,
+    );
+    syncFrontierUi();
 
     state.introStart = performance.now();
     state.introDone = prefersReducedMotion;
@@ -1266,24 +1289,93 @@ export function mountPareto3DEngine(
       dominatedGroup.scale.set(1, Math.max(0.01, easeOutCubic(raw)), 1);
     }
 
-    for (const fd of frontierDashes) {
-      const raw = prefersReducedMotion ? 1 : clamp((elapsedSec - 0.24 - fd.frac * 0.3) / 0.2, 0, 1);
+    // The ridge draws itself from the lowest-compression pillar once the caps have risen.
+    if (frontier) {
+      const raw = prefersReducedMotion ? 1 : clamp((elapsedSec - 0.4) / 0.42, 0, 1);
       if (raw < 1) allDone = false;
-      const vis = easeOutCubic(raw);
-      fd.mesh.visible = vis > 0.01;
-      fd.edge.visible = vis > 0.01;
-      fd.mat.opacity = 0.94 * vis;
-      fd.edgeMat.opacity = 0.35 * vis;
+      frontier.update(easeInOutCubic(raw), state.frontierMix);
+      frontierDirty = false;
     }
 
     if (allDone) state.introDone = true;
     shadowDirty = true;
   }
 
+  function frontierThickness(): number {
+    // Phones sit further from the stage, so the beam is drawn a little heavier to stay legible.
+    return state.width < 640 ? 1.45 : 1;
+  }
+
+  function activeFrontier(): FrontierPick | null {
+    return state.frontierHover ?? state.frontierPinned;
+  }
+
+  function syncHoverCursor() {
+    canvasWrap.classList.toggle(
+      'p3d-hovering',
+      Boolean(state.hoveredId) || Boolean(state.frontierHover),
+    );
+  }
+
+  // Brings the plate, handle, and curtain in line with the frontier hover / pin state. The
+  // plate always holds the active dataset's frontier, even while closed, because the handle
+  // points assistive tech at it through aria-describedby.
+  function syncFrontierUi() {
+    const active = frontier && frontierSummary ? activeFrontier() : null;
+    if (!frontier || !frontierSummary) {
+      if (frontierTipSegment !== -1 || frontierTipEl.childElementCount > 0) {
+        frontierTipEl.replaceChildren();
+        frontierTipSegment = -1;
+      }
+    } else {
+      const segment = active
+        ? active.segment
+        : frontierTipSegment >= 0
+          ? frontierTipSegment
+          : frontier.midpoint.segment;
+      if (frontierTipSegment !== segment) {
+        renderFrontierTip(frontierTipEl, frontierSummary, segment, (p) =>
+          resolvePointColor(p, theme),
+        );
+        frontier.setActiveSegment(segment);
+        frontierTipSegment = segment;
+        frontierTipDirty = true;
+      }
+    }
+    const open = active ? 'true' : 'false';
+    if (frontierTipEl.dataset.open !== open) frontierTipEl.dataset.open = open;
+    frontierHandleEl.classList.toggle('is-active', Boolean(active));
+    frontierHandleEl.setAttribute('aria-expanded', String(Boolean(state.frontierPinned)));
+    syncHoverCursor();
+  }
+
+  function setFrontierHover(pick: FrontierPick | null) {
+    if (!pick && !state.frontierHover) return;
+    state.frontierHover = pick;
+    if (pick) pauseAutoOrbit(5500);
+    syncFrontierUi();
+    emitState();
+    scheduleRender();
+  }
+
+  function setFrontierPinned(pick: FrontierPick | null) {
+    if (!pick && !state.frontierPinned) return;
+    state.frontierPinned = pick;
+    if (pick) pauseAutoOrbit(9000);
+    syncFrontierUi();
+    emitState();
+    scheduleRender();
+  }
+
+  function dismissFrontier() {
+    setFrontierHover(null);
+    setFrontierPinned(null);
+  }
+
   function setHovered(pointId: string | null) {
     if (state.hoveredId === pointId) return;
     state.hoveredId = pointId;
-    canvasWrap.classList.toggle('p3d-hovering', Boolean(pointId));
+    syncHoverCursor();
     if (pointId) pauseAutoOrbit(5500);
     updateCrosshair();
     const ds = data.datasets[state.datasetKey];
@@ -1368,6 +1460,7 @@ export function mountPareto3DEngine(
     const heroPt = ds.points.find((p) => p.hero) ?? ds.points[0] ?? null;
     state.hoveredId = null;
     state.pinnedId = heroPt ? heroPt.id : null;
+    dismissFrontier();
     state.autoOrbitEnabled = false;
     setLabelsVisible(true);
     setDominatedVolumeVisible(false);
@@ -1397,14 +1490,35 @@ export function mountPareto3DEngine(
   let pointerDownPos = { x: 0, y: 0 };
   let isDragging = false;
 
-  function pickAtEvent(e: PointerEvent): string | null {
+  type PointerPick = { pointId: string | null; frontier: FrontierPick | null };
+
+  // World units covered by one CSS pixel at a given distance from the camera.
+  const worldPerPixel = (distance: number) =>
+    (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, state.height);
+
+  // One ray, two targets. A pillar's generous hit box wins, except where the pointer sits
+  // right on the beam and the beam is nearer the camera than that pillar. Past the pillars,
+  // the ridge answers to a much wider hit tube, so the thin beam never needs pixel hunting.
+  function pickAtEvent(e: PointerEvent): PointerPick {
     const rect = renderer.domElement.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
+    if (rect.width <= 0 || rect.height <= 0) return { pointId: null, frontier: null };
     pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointerNDC, camera);
+
     const hits = raycaster.intersectObjects(hitMeshes, false);
-    return hits.length > 0 ? (hits[0].object.userData.pointId as string) : null;
+    const pillar = hits.length > 0 ? hits[0] : null;
+    const coarse = e.pointerType !== 'mouse';
+    const ridge =
+      frontier && state.introDone
+        ? frontier.pick(raycaster.ray, worldPerPixel, coarse ? 24 : 14)
+        : null;
+
+    if (pillar && ridge && ridge.pixelGap <= (coarse ? 9 : 5) && ridge.depth < pillar.distance) {
+      return { pointId: null, frontier: ridge };
+    }
+    if (pillar) return { pointId: pillar.object.userData.pointId as string, frontier: null };
+    return { pointId: null, frontier: ridge };
   }
 
   const onPointerDown = (e: PointerEvent) => {
@@ -1426,7 +1540,9 @@ export function mountPareto3DEngine(
       return;
     }
     if (e.pointerType === 'touch') return;
-    setHovered(pickAtEvent(e));
+    const pick = pickAtEvent(e);
+    setHovered(pick.pointId);
+    setFrontierHover(pick.frontier);
   };
 
   const onPointerUp = (e: PointerEvent) => {
@@ -1439,9 +1555,13 @@ export function mountPareto3DEngine(
       scheduleRender();
     }
     if (Math.hypot(dx, dy) < 6 && canvasWrap.contains(e.target as Node)) {
-      const hitId = pickAtEvent(e);
-      if (hitId) {
-        selectPoint(hitId);
+      const pick = pickAtEvent(e);
+      if (pick.pointId) {
+        setFrontierPinned(null);
+        selectPoint(pick.pointId);
+      } else {
+        // A tap on the ridge pins its plate; a second tap, or a tap anywhere else, lets it go.
+        setFrontierPinned(pick.frontier && !state.frontierPinned ? pick.frontier : null);
       }
     }
   };
@@ -1449,6 +1569,30 @@ export function mountPareto3DEngine(
   const onPointerLeave = () => {
     isDragging = false;
     if (state.hoveredId) setHovered(null);
+    setFrontierHover(null);
+  };
+
+  const onDocumentKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && activeFrontier()) dismissFrontier();
+  };
+
+  const onDocumentClick = (e: MouseEvent) => {
+    if (state.frontierPinned && !root.contains(e.target as Node)) setFrontierPinned(null);
+  };
+
+  const onHandleEnter = () => {
+    if (frontier) setFrontierHover(frontier.midpoint);
+  };
+  const onHandleLeave = () => setFrontierHover(null);
+  const onHandleFocus = () => {
+    if (frontier && frontierHandleEl.matches(':focus-visible')) {
+      setFrontierHover(frontier.midpoint);
+    }
+  };
+  const onHandleClick = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (!frontier) return;
+    setFrontierPinned(state.frontierPinned ? null : frontier.midpoint);
   };
 
   const onWheel = () => {
@@ -1475,6 +1619,13 @@ export function mountPareto3DEngine(
   window.addEventListener('pointerup', onPointerUp);
   canvasWrap.addEventListener('pointerleave', onPointerLeave);
   canvasWrap.addEventListener('wheel', onWheel, { passive: true });
+  document.addEventListener('keydown', onDocumentKeyDown);
+  document.addEventListener('click', onDocumentClick);
+  frontierHandleEl.addEventListener('pointerenter', onHandleEnter);
+  frontierHandleEl.addEventListener('pointerleave', onHandleLeave);
+  frontierHandleEl.addEventListener('focus', onHandleFocus);
+  frontierHandleEl.addEventListener('blur', onHandleLeave);
+  frontierHandleEl.addEventListener('click', onHandleClick);
   controls.addEventListener('start', onControlStart);
   controls.addEventListener('change', onControlChange);
 
@@ -1558,7 +1709,112 @@ export function mountPareto3DEngine(
       e.cachedW = e.labelEl.offsetWidth || 104;
       e.cachedH = e.labelEl.offsetHeight || 26;
     }
+    frontierTipDirty = true;
     overlayMetricsDirty = false;
+  }
+
+  function hideFrontierLeader() {
+    if (frontierLeaderSig !== 'hidden') {
+      frontierLeader.setAttribute('opacity', '0');
+      frontierAnchor.setAttribute('opacity', '0');
+      frontierLeaderSig = 'hidden';
+    }
+  }
+
+  // Projects the ridge handle and, while the frontier is hovered or pinned, the plate and its
+  // leader. The plate is clamped so it can never leave the stage, at any size or camera angle.
+  // Returns where the handle sits, so method callouts can be laid out around it.
+  function updateFrontierOverlay(
+    W: number,
+    H: number,
+    isMobile: boolean,
+  ): { x: number; y: number } | null {
+    let handleShown = false;
+    let handleAt: { x: number; y: number } | null = null;
+    if (frontier && state.introDone) {
+      const hp = projectToScreen(frontier.midpoint.point);
+      if (hp.inFront && hp.x > 12 && hp.x < W - 12 && hp.y > 12 && hp.y < H - 12) {
+        handleShown = true;
+        handleAt = { x: Math.round(hp.x), y: Math.round(hp.y) };
+        const tf = `translate3d(${handleAt.x}px, ${handleAt.y}px, 0)`;
+        if (frontierHandleTransform !== tf) {
+          frontierHandleEl.style.transform = tf;
+          frontierHandleTransform = tf;
+        }
+      }
+    }
+    if (handleShown !== frontierHandleShown) {
+      frontierHandleEl.style.opacity = handleShown ? '1' : '0';
+      frontierHandleEl.style.pointerEvents = handleShown ? 'auto' : 'none';
+      frontierHandleEl.tabIndex = handleShown ? 0 : -1;
+      frontierHandleShown = handleShown;
+    }
+
+    const ridge = frontier;
+    const active = ridge ? activeFrontier() : null;
+    if (!ridge || !active) {
+      hideFrontierLeader();
+      return handleAt;
+    }
+
+    if (frontierTipDirty) {
+      frontierTipW = frontierTipEl.offsetWidth || 280;
+      frontierTipH = frontierTipEl.offsetHeight || 180;
+      frontierTipDirty = false;
+    }
+
+    const ap = projectToScreen(active.point);
+    const pad = isMobile ? 8 : 12;
+    const ax = clamp(ap.x, pad, W - pad);
+    const ay = clamp(ap.y, pad, H - pad);
+    // Keep the hovered stretch of ridge and its two pillar caps readable beside the plate.
+    const segStart = projectToScreen(ridge.vertexAt(active.segment));
+    const segEnd = projectToScreen(ridge.vertexAt(active.segment + 1));
+    const clear = 14;
+    const { left, top } = placeFrontierTip({
+      keepClear: {
+        left: Math.min(segStart.x, segEnd.x) - clear,
+        top: Math.min(segStart.y, segEnd.y) - clear,
+        right: Math.max(segStart.x, segEnd.x) + clear,
+        bottom: Math.max(segStart.y, segEnd.y) + clear,
+      },
+      anchorX: ax,
+      anchorY: ay,
+      width: frontierTipW,
+      height: frontierTipH,
+      stageWidth: W,
+      stageHeight: H,
+      pad,
+      gap: isMobile ? 16 : 20,
+    });
+    const tf = `translate3d(${left}px, ${top}px, 0)`;
+    if (frontierTipTransform !== tf) {
+      frontierTipEl.style.transform = tf;
+      frontierTipTransform = tf;
+    }
+
+    // Leader from the nearest edge of the plate to the hovered point on the ridge.
+    const cx = clamp(ax, left + 10, Math.max(left + 10, left + frontierTipW - 10));
+    const cy = clamp(ay, top, top + frontierTipH);
+    const inside = ax > left && ax < left + frontierTipW && ay > top && ay < top + frontierTipH;
+    const sig =
+      inside || !ap.inFront
+        ? 'hidden'
+        : `${cx.toFixed(1)},${cy.toFixed(1)},${ax.toFixed(1)},${ay.toFixed(1)}`;
+    if (sig === 'hidden') {
+      hideFrontierLeader();
+    } else if (frontierLeaderSig !== sig) {
+      frontierLeader.setAttribute('x1', cx.toFixed(1));
+      frontierLeader.setAttribute('y1', cy.toFixed(1));
+      frontierLeader.setAttribute('x2', ax.toFixed(1));
+      frontierLeader.setAttribute('y2', ay.toFixed(1));
+      frontierLeader.setAttribute('opacity', '1');
+      frontierAnchor.setAttribute('x', (ax - 3.5).toFixed(1));
+      frontierAnchor.setAttribute('y', (ay - 3.5).toFixed(1));
+      frontierAnchor.setAttribute('opacity', '1');
+      frontierLeaderSig = sig;
+    }
+    return handleAt;
   }
 
   function projectToScreen(vec3: THREE.Vector3) {
@@ -1744,6 +2000,13 @@ export function mountPareto3DEngine(
     } else if (volLastOpacity !== '0') {
       volLabelEl.style.opacity = '0';
       volLastOpacity = '0';
+    }
+
+    // Callouts keep clear of the ridge handle, so it is never buried under a label.
+    const handleAt = updateFrontierOverlay(W, H, isMobile);
+    if (handleAt) {
+      const reach = isMobile ? 30 : 24;
+      fixedObstacles.push({ x: handleAt.x, y: handleAt.y, w: reach, h: reach });
     }
 
     // 3. Method labels: hide cleanly when toggled off; on mobile (< 640px) show Hero + Oracle + currently active/pinned
@@ -2047,6 +2310,7 @@ export function mountPareto3DEngine(
       !prefersReducedMotion &&
       !isDragging &&
       !state.hoveredId &&
+      !state.frontierHover &&
       now > state.autoOrbitPausedUntil &&
       state.activePreset === 'hero'
     ) {
@@ -2061,7 +2325,13 @@ export function mountPareto3DEngine(
       keepGoing = true;
     } else if (state.autoOrbitEnabled && !prefersReducedMotion && state.activePreset === 'hero') {
       // Do not burn RAF while paused on hover or drag; schedule a single timer once pause expires.
-      if (!isDragging && !state.hoveredId && now <= state.autoOrbitPausedUntil && orbitResumeTimer === null) {
+      if (
+        !isDragging &&
+        !state.hoveredId &&
+        !state.frontierHover &&
+        now <= state.autoOrbitPausedUntil &&
+        orbitResumeTimer === null
+      ) {
         const waitMs = Math.max(16, Math.ceil(state.autoOrbitPausedUntil - now));
         orbitResumeTimer = setTimeout(() => {
           orbitResumeTimer = null;
@@ -2088,6 +2358,26 @@ export function mountPareto3DEngine(
         const s = 1 + e.hoverMix * 0.18;
         e.capGroup.scale.setScalar(s);
       }
+    }
+
+    // Frontier highlight: the beam thickens and its vellum curtain fades in while active.
+    const frontierTarget = frontier && activeFrontier() ? 1 : 0;
+    const frontierDiff = frontierTarget - state.frontierMix;
+    if (Math.abs(frontierDiff) > 0.004) {
+      state.frontierMix += prefersReducedMotion
+        ? frontierDiff
+        : frontierDiff * Math.min(1, dt * 13);
+      keepGoing = keepGoing || !prefersReducedMotion;
+      frontierDirty = true;
+    } else if (state.frontierMix !== frontierTarget) {
+      state.frontierMix = frontierTarget;
+      frontierDirty = true;
+    }
+    if (frontierDirty && frontier && state.introDone) {
+      frontier.update(1, state.frontierMix);
+      frontierDirty = false;
+      // The shadow map only needs to catch up once the beam has settled at its new weight.
+      if (state.frontierMix === frontierTarget) shadowDirty = true;
     }
 
     if (state.dampingFrames > 0) {
@@ -2130,6 +2420,13 @@ export function mountPareto3DEngine(
       controls.update();
     }
     overlayMetricsDirty = true;
+    if (frontier) {
+      frontier.setThickness(frontierThickness());
+      if (state.introDone) {
+        frontier.update(1, state.frontierMix);
+        shadowDirty = true;
+      }
+    }
     // Render synchronously after setSize() because resizing clears the WebGL drawing buffer;
     // waiting for rAF would paint a visible blank flash frame.
     if (state.isVisible) {
@@ -2246,6 +2543,8 @@ export function mountPareto3DEngine(
     window.removeEventListener('pointerup', onPointerUp);
     canvasWrap.removeEventListener('pointerleave', onPointerLeave);
     canvasWrap.removeEventListener('wheel', onWheel);
+    document.removeEventListener('keydown', onDocumentKeyDown);
+    document.removeEventListener('click', onDocumentClick);
     controls.removeEventListener('start', onControlStart);
     controls.removeEventListener('change', onControlChange);
     controls.dispose();
@@ -2287,6 +2586,7 @@ export function mountPareto3DEngine(
       autoOrbit: state.autoOrbitEnabled,
       selectedPointId: state.pinnedId,
       hoveredPointId: state.hoveredId,
+      frontierActive: Boolean(state.frontierHover ?? state.frontierPinned),
     }),
     dispose,
   };

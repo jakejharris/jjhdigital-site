@@ -532,8 +532,8 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       )}
 
       <p className="specimen-caption">
-        Drag to orbit, pinch or scroll to zoom, or tap any pillar to inspect. Toggle Volume to
-        highlight the dominated O(1) region.
+        Drag to orbit, pinch or scroll to zoom, or tap any pillar to inspect. Hover or tap the
+        frontier ridge to read its tradeoffs. Toggle Volume to highlight the dominated O(1) region.
       </p>
     </section>
   );

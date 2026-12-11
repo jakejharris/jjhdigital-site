@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONCEPT_GUIDE_TOPICS,
+  FRONTIER_EXPLAINER,
+  FRONTIER_TITLE,
   METHOD_GUIDES,
   MODEL_LINKS,
   PAPER_PDF_URL,
   computeParetoFrontier,
   contextFoldingParetoData,
+  describeFrontier,
+  formatSignedDelta,
   getMethodGuide,
   percentOfFullKv,
+  shortPointName,
 } from '../papers/context-folding-data';
 
 describe('context folding sealed blind_test dataset', () => {
@@ -90,6 +95,65 @@ describe('context folding sealed blind_test dataset', () => {
       expect(frontier.map((p) => p.id), `Frontier mismatch for ${key}`).toEqual(
         expectedFrontiers[key],
       );
+    }
+  });
+
+  it('describes each frontier as compression-ordered segments with exact per-axis tradeoffs', () => {
+    const summary = describeFrontier(contextFoldingParetoData.datasets.qwen2_5_3b.points);
+    expect(summary.countLabel).toBe('3 non-dominated methods');
+    expect(summary.methods.map(shortPointName)).toEqual([
+      'Full KV (Oracle)',
+      'CFv2 Calibrated',
+      'CFv1',
+    ]);
+    expect(summary.segments).toHaveLength(2);
+
+    const [first, second] = summary.segments;
+    expect(first.from.id).toBe('full_kv');
+    expect(first.to.id).toBe('cf2_c2c_calibrated');
+    expect(formatSignedDelta(first.dComp, 2, 'x')).toBe('+6.19x');
+    expect(formatSignedDelta(first.dRetr, 1, ' pts')).toBe('-10.4 pts');
+    expect(formatSignedDelta(first.dAgg, 1, ' pts')).toBe('+5.3 pts');
+    expect(second.from.id).toBe('cf2_c2c_calibrated');
+    expect(second.to.id).toBe('hybrid_novel');
+    expect(formatSignedDelta(second.dComp, 2, 'x')).toBe('+0.19x');
+
+    for (const [key, ds] of Object.entries(contextFoldingParetoData.datasets)) {
+      const { methods, segments, countLabel } = describeFrontier(ds.points);
+      expect(segments, `Segments for ${key}`).toHaveLength(methods.length - 1);
+      expect(countLabel).toBe(`${methods.length} non-dominated methods`);
+      for (const segment of segments) {
+        // The ridge always runs toward higher compression, so every segment gives something up.
+        expect(segment.dComp).toBeGreaterThan(0);
+        expect(Math.min(segment.dRetr, segment.dAgg)).toBeLessThan(0);
+      }
+    }
+
+    expect(describeFrontier([]).countLabel).toBe('0 non-dominated methods');
+    expect(describeFrontier(contextFoldingParetoData.datasets.qwen2_5_3b.points.slice(0, 1)))
+      .toMatchObject({ countLabel: '1 non-dominated method', segments: [] });
+  });
+
+  it('formats signed deltas with a plain sign and no dash glyphs', () => {
+    expect(formatSignedDelta(0.004, 2, 'x')).toBe('0.00x');
+    expect(formatSignedDelta(-0.04, 1, ' pts')).toBe('0.0 pts');
+    expect(formatSignedDelta(-81.2, 1, ' pts')).toBe('-81.2 pts');
+    expect(formatSignedDelta(7.02, 2, 'x')).toBe('+7.02x');
+  });
+
+  it('keeps frontier tooltip copy plain: no em dashes, no retired branding', () => {
+    expect(FRONTIER_TITLE).toBe('3D Pareto Frontier');
+    expect(FRONTIER_EXPLAINER).toContain('compression, retrieval, and aggregation');
+    const copy = [
+      FRONTIER_TITLE,
+      FRONTIER_EXPLAINER,
+      ...Object.values(contextFoldingParetoData.datasets).flatMap((ds) =>
+        describeFrontier(ds.points).methods.map(shortPointName),
+      ),
+    ];
+    for (const text of copy) {
+      expect(text).not.toMatch(/[\u2012-\u2015]/);
+      expect(text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
     }
   });
 
