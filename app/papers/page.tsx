@@ -88,11 +88,11 @@ export default function PapersIndexPage() {
                 </Link>
               </h2>
               <p className="paper-list-summary">
-                O(1) key-value cache compression evaluated across three model scales: Qwen2.5-7B
-                GQA 7:1 (7.37x, 30.5 MiB, 77.2% agg at 4K; #1 O(1) macro at 8K; 50.0% S-NIAH at
-                16K), Qwen2.5-3B GQA 8:1 (7.38x, 19.6 MiB, 66.4% agg), and SmolLM2-1.7B MHA
-                (7.80x, 99.1 MiB, 38.5% agg). Includes the interactive 3D Pareto frontier and all
-                six sealed tabular runs.
+                Zero-parameter O(1) key-value cache compression on sealed query-blind splits across
+                three model scales: CFv2 on Qwen2.5-3B (7.19x, 20.1 MiB, 78.0% macro and 100%
+                S-NIAH at 4K; 8.19x, 64.9% macro at 16K) plus CFv1 scaling on Qwen2.5-7B and
+                SmolLM2-1.7B. Includes the interactive 3D Pareto frontier, animated mechanism
+                explainer, and all seven sealed tabular runs.
               </p>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />

@@ -72,6 +72,21 @@
           "note": "Zero-param RHT-Q4 + spectral-RoPE Ward + pinned atoms-win replay: 87.5% exact retrieval, 81.0% fwe_agg, 41.7% QA containment, 74.4% macro, 11.89 PPL at 7.19x (20.1 MiB)."
         },
         {
+          "id": "h2o_q4",
+          "name": "H2O-Q4 (reimpl.)",
+          "group": "baseline",
+          "color": "#B45309",
+          "comp": 6.69,
+          "retr": 43.8,
+          "agg": 59.6,
+          "memMib": 21.58,
+          "macro": 44.1,
+          "ppl": 11.68,
+          "qaExactContainment": 29.2,
+          "hero": false,
+          "note": "Matched 4-bit RHT-Q4 storage (identical to CFv2) + age-normalized H2O eviction with zero folding or replay (21.6 MiB, 6.69x): 4.2% s_niah, 83.3% mk_niah_overflow, 59.6% fwe_agg, 29.2% QA containment, 44.1% 4-task macro, 11.68 PPL."
+        },
+        {
           "id": "hybrid_novel",
           "name": "CFv1",
           "group": "ours",
@@ -102,8 +117,38 @@
           "note": "Uncompressed BF16 KV cache (100% O(L) upper bound) on Qwen2.5-3B GQA 8:1: 100.0% retr, 77.5% fwe_agg, 70.8% QA containment, 87.1% 4-task macro, 11.26 PPL."
         },
         {
+          "id": "kivi_2bit",
+          "name": "KIVI-2bit (reimpl.)",
+          "group": "baseline",
+          "color": "#7C3AED",
+          "comp": 6.97,
+          "retr": 22.9,
+          "agg": 45.6,
+          "memMib": 20.72,
+          "macro": 22.9,
+          "ppl": 19.28,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Strict-byte reimplementation of KIVI 2-bit asymmetric per-channel Key / per-token Value (G=128) keeping 100% of 4K tokens (~14.3% bytes, 20.7 MiB, 6.97x): 4.2% s_niah, 41.7% mk_niah_overflow, 45.6% fwe_agg, 0.0% QA containment, 22.9% 4-task macro, 19.28 PPL."
+        },
+        {
+          "id": "d2o_merge",
+          "name": "D2O (reimpl.)",
+          "group": "baseline",
+          "color": "#059669",
+          "comp": 6.69,
+          "retr": 25,
+          "agg": 37.8,
+          "memMib": 21.58,
+          "macro": 21.9,
+          "ppl": 15.45,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Strict-byte reimplementation of D2O exponential-cosine KV merging at matched H2O bytes (21.6 MiB, 6.69x): 8.3% s_niah, 41.7% mk_niah_overflow, 37.8% fwe_agg, 0.0% QA containment, 21.9% 4-task macro, 15.45 PPL."
+        },
+        {
           "id": "kvmerger_cosine",
-          "name": "KVMerger (arXiv:2407.08454)",
+          "name": "KVMerger (reimpl.)",
           "group": "baseline",
           "color": "#EA580C",
           "comp": 6.69,
@@ -300,6 +345,21 @@
           "note": "Uncompressed BF16 KV cache (100% bytes, 576.5 MiB at L=16384): 95.8% retr, 91.7% fwe_agg, 83.3% QA containment, 91.7% 4-task macro, 12.11 PPL."
         },
         {
+          "id": "h2o_q4",
+          "name": "H2O-Q4 (reimpl.)",
+          "group": "baseline",
+          "color": "#B45309",
+          "comp": 8.01,
+          "retr": 41.7,
+          "agg": 61.4,
+          "memMib": 71.99,
+          "macro": 40.4,
+          "ppl": 12.44,
+          "qaExactContainment": 16.7,
+          "hero": false,
+          "note": "Matched 4-bit RHT-Q4 storage + age-normalized H2O eviction at 16K (72.0 MiB, 8.01x): 8.3% s_niah, 75.0% mk_niah_overflow, 61.4% fwe_agg, 16.7% QA containment, 40.4% 4-task macro, 12.44 PPL."
+        },
+        {
           "id": "hybrid_novel",
           "name": "CFv1",
           "group": "ours",
@@ -345,8 +405,38 @@
           "note": "Attention sinks + recent window at 16K (8.01x, 72.0 MiB): 16.7% s_niah, 29.2% retr, 19.4% fwe_agg, 19.4% 4-task macro, 13.84 PPL."
         },
         {
+          "id": "d2o_merge",
+          "name": "D2O (reimpl.)",
+          "group": "baseline",
+          "color": "#059669",
+          "comp": 8.01,
+          "retr": 20.8,
+          "agg": 34.7,
+          "memMib": 72,
+          "macro": 21.2,
+          "ppl": 16.38,
+          "qaExactContainment": 8.3,
+          "hero": false,
+          "note": "Strict-byte reimplementation of D2O exponential-cosine KV merging at 16K (72.0 MiB, 8.01x): 0.0% s_niah, 41.7% mk_niah_overflow, 34.7% fwe_agg, 8.3% QA containment, 21.2% 4-task macro, 16.38 PPL."
+        },
+        {
+          "id": "kivi_2bit",
+          "name": "KIVI-2bit (reimpl.)",
+          "group": "baseline",
+          "color": "#7C3AED",
+          "comp": 8.03,
+          "retr": 16.7,
+          "agg": 46.4,
+          "memMib": 71.78,
+          "macro": 19.9,
+          "ppl": 25.04,
+          "qaExactContainment": 0,
+          "hero": false,
+          "note": "Strict-byte reimplementation of KIVI 2-bit asymmetric per-channel Key / per-token Value (G=128) at 16K (~88% tokens kept, 71.8 MiB, 8.03x): 0.0% s_niah, 33.3% mk_niah_overflow, 46.4% fwe_agg, 0.0% QA containment, 19.9% 4-task macro, 25.04 PPL."
+        },
+        {
           "id": "kvmerger_cosine",
-          "name": "KVMerger (arXiv:2407.08454)",
+          "name": "KVMerger (reimpl.)",
           "group": "baseline",
           "color": "#EA580C",
           "comp": 8.01,

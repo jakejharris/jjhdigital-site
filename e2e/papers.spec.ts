@@ -465,7 +465,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const smallButtons = await page.evaluate(() => {
       const buttons = Array.from(
         document.querySelectorAll(
-          '.specimen-btn, .specimen-paper-btn, .paper-back-link, .concept-guide-tab, .specimen-ref-link, .paper-protocol-link',
+          '.specimen-btn, .specimen-paper-btn, .paper-nav a, .concept-guide-tab, .specimen-ref-link, .paper-protocol-link',
         ),
       );
       return buttons
@@ -792,14 +792,17 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('.concept-guide')).toContainText('strict_byte_match=True');
 
     // Complete sealed blind_test tables are readable in SSR HTML without JS.
-    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(13);
-    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(9);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(16);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(12);
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('H2O-Q4 (reimpl.)');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('KIVI-2bit (reimpl.)');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('D2O (reimpl.)');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
       'CFv2 Calibrated',
     );
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
-      'KVMerger (arXiv:2407.08454)',
+      'KVMerger (reimpl.)',
     );
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('8.19x');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('64.9%');

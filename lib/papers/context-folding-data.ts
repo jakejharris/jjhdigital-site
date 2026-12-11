@@ -134,6 +134,39 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
       },
     ],
   },
+  h2o_q4: {
+    explainer:
+      'Strict-byte control pairing the exact same 4-bit RHT-Q4 storage used by CFv2 with age-normalized H2O eviction, with zero folding and zero replay. It isolates how much gain comes from 4-bit quantization alone (44.1% 4K / 40.4% 16K macro) versus Context Folding (+33.9pp at 4K, +24.5pp at 16K).',
+    references: [
+      {
+        label: 'H2O paper (arXiv:2306.14048)',
+        href: 'https://arxiv.org/abs/2306.14048',
+        kind: 'paper',
+      },
+    ],
+  },
+  kivi_2bit: {
+    explainer:
+      'Strict-byte reimplementation of KIVI 2-bit asymmetric quantization (per-channel keys, per-token values, group size 128). Keeping nearly all tokens at 2 bits avoids eviction, yet heavy quantization noise collapses macro accuracy to 22.9% at 4K (19.28 PPL) and 19.9% at 16K (25.04 PPL).',
+    references: [
+      {
+        label: 'KIVI paper (arXiv:2402.02750)',
+        href: 'https://arxiv.org/abs/2402.02750',
+        kind: 'paper',
+      },
+    ],
+  },
+  d2o_merge: {
+    explainer:
+      'Strict-byte reimplementation of Dynamic Discriminative Operations (D2O), which merges evicted KV entries into retained tokens via exponential-cosine weights. Under query-blind compression it reaches 21.9% macro at 4K and 21.2% at 16K.',
+    references: [
+      {
+        label: 'D2O paper (arXiv:2406.13035)',
+        href: 'https://arxiv.org/abs/2406.13035',
+        kind: 'paper',
+      },
+    ],
+  },
   full_kv: {
     explainer:
       'Standard Transformers store every past token Key and Value tensor uncompressed in memory. That sets the upper-bound accuracy ceiling at the cost of linear O(L) VRAM growth, reaching roughly 193 GiB at 1M tokens on SmolLM2-1.7B.',
@@ -325,6 +358,9 @@ export const SHORT_POINT_NAMES: Record<string, string> = {
   hybrid_novel: 'CFv1',
   cf2_c2c_calibrated: 'CFv2 Calibrated',
   cf2_c2b_unified: 'CFv2 Unified',
+  h2o_q4: 'H2O-Q4',
+  kivi_2bit: 'KIVI-2bit',
+  d2o_merge: 'D2O',
   kvmerger_cosine: 'KVMerger',
   full_kv: 'Full KV (Oracle)',
   quest_query_aware: 'Quest (106% KV)',

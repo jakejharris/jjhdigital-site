@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
+import StudioButton from '@/components/StudioButton';
 import ConceptGuide from '@/components/papers/ConceptGuide';
 import MechanismDiagram from '@/components/papers/MechanismDiagram';
 import Pareto3DClient from '@/components/papers/Pareto3DClient';
@@ -103,15 +104,9 @@ export default function ContextFoldingPaperPage() {
         }}
       />
       <div className="paper-sheet-inner">
-        <nav className="paper-nav" aria-label="Breadcrumb">
-          <Link href="/" className="paper-back-link">
-            <span className="voxel-arrow" aria-hidden="true">←</span>
-            <span>{site.name}</span>
-          </Link>
-          <span className="paper-nav-sep" aria-hidden="true">/</span>
-          <Link href="/papers" className="paper-back-link">
-            <span>Papers</span>
-          </Link>
+        <nav className="paper-nav paper-nav-actions" aria-label="Navigation">
+          <StudioButton href="/papers" label="Back to Papers" direction="back" />
+          <StudioButton href="/" label={site.name} />
         </nav>
 
         <header className="paper-header">

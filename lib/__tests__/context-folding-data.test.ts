@@ -42,7 +42,28 @@ describe('context folding sealed blind_test dataset', () => {
     expect(ds3b).toBeDefined();
     expect(ds3b.status).toBe('sealed_complete');
     expect(ds3b.splitDigest).toBe('60918a87c5c51aa3');
-    expect(ds3b.points).toHaveLength(13);
+    expect(ds3b.points).toHaveLength(16);
+    expect(ds3b.points.find((p) => p.id === 'h2o_q4')).toMatchObject({
+      name: 'H2O-Q4 (reimpl.)',
+      comp: 6.69,
+      retr: 43.8,
+      agg: 59.6,
+      macro: 44.1,
+      ppl: 11.68,
+    });
+    expect(ds3b.points.find((p) => p.id === 'kivi_2bit')).toMatchObject({
+      name: 'KIVI-2bit (reimpl.)',
+      comp: 6.97,
+      macro: 22.9,
+      ppl: 19.28,
+    });
+    expect(ds3b.points.find((p) => p.id === 'd2o_merge')).toMatchObject({
+      name: 'D2O (reimpl.)',
+      comp: 6.69,
+      macro: 21.9,
+      ppl: 15.45,
+    });
+    expect(ds3b.points.find((p) => p.id === 'kvmerger_cosine')?.name).toBe('KVMerger (reimpl.)');
 
     const cf2Cal = ds3b.points.find((p) => p.id === 'cf2_c2c_calibrated');
     expect(cf2Cal).toMatchObject({
@@ -61,7 +82,26 @@ describe('context folding sealed blind_test dataset', () => {
     expect(ds3b16k).toBeDefined();
     expect(ds3b16k.status).toBe('sealed_complete');
     expect(ds3b16k.splitDigest).toBe('2c2d90fb9e33b087');
-    expect(ds3b16k.points).toHaveLength(9);
+    expect(ds3b16k.points).toHaveLength(12);
+    expect(ds3b16k.points.find((p) => p.id === 'h2o_q4')).toMatchObject({
+      name: 'H2O-Q4 (reimpl.)',
+      comp: 8.01,
+      macro: 40.4,
+      ppl: 12.44,
+    });
+    expect(ds3b16k.points.find((p) => p.id === 'd2o_merge')).toMatchObject({
+      name: 'D2O (reimpl.)',
+      comp: 8.01,
+      macro: 21.2,
+      ppl: 16.38,
+    });
+    expect(ds3b16k.points.find((p) => p.id === 'kivi_2bit')).toMatchObject({
+      name: 'KIVI-2bit (reimpl.)',
+      comp: 8.03,
+      macro: 19.9,
+      ppl: 25.04,
+    });
+    expect(ds3b16k.points.find((p) => p.id === 'kvmerger_cosine')?.name).toBe('KVMerger (reimpl.)');
     expect(ds3b.points.find((p) => p.id === 'hybrid_novel')?.macro).toBe(38.5);
     expect(ds3b.points.find((p) => p.id === 'snapkv_maxpool5')?.macro).toBe(9.4);
     expect(ds3b16k.points.find((p) => p.id === 'cf2_c2b_unified')).toMatchObject({
@@ -242,6 +282,9 @@ describe('context folding sealed blind_test dataset', () => {
     expect(METHOD_GUIDES.streaming_rerotated.references[0].href).toBe('https://arxiv.org/abs/2309.17453');
     expect(METHOD_GUIDES.hybrid_delta.references[0].href).toBe('https://arxiv.org/abs/2406.06484');
     expect(METHOD_GUIDES.kvmerger_cosine.references[0].href).toBe('https://arxiv.org/abs/2407.08454');
+    expect(METHOD_GUIDES.h2o_q4.references[0].href).toBe('https://arxiv.org/abs/2306.14048');
+    expect(METHOD_GUIDES.kivi_2bit.references[0].href).toBe('https://arxiv.org/abs/2402.02750');
+    expect(METHOD_GUIDES.d2o_merge.references[0].href).toBe('https://arxiv.org/abs/2406.13035');
   });
 
   it('ships four plain-English Concept Guide topics with zero em dashes', () => {
