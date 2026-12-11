@@ -12,7 +12,7 @@ import DecodeText from './DecodeText';
 import styles from './MechanismDiagram.module.css';
 
 type StageId = 'mass-store' | 'phase-readout' | 'atoms-replay';
-type AnimState = 'running' | 'paused' | 'offscreen' | 'reduced';
+type AnimState = 'running' | 'paused' | 'offscreen' | 'reduced' | 'settled';
 
 type StageMeta = {
   id: StageId;
@@ -113,6 +113,7 @@ function useReducedMotion(): boolean {
 
 function useMechanismClock(
   sectionRef: RefObject<HTMLElement | null>,
+  hydrated: boolean,
   paused: boolean,
   reducedMotion: boolean,
   resetKey: number,
@@ -149,13 +150,15 @@ function useMechanismClock(
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
-  const animState: AnimState = reducedMotion
-    ? 'reduced'
-    : paused
-      ? 'paused'
-      : !inView || !tabVisible
-        ? 'offscreen'
-        : 'running';
+  const animState: AnimState = !hydrated
+    ? 'settled'
+    : reducedMotion
+      ? 'reduced'
+      : paused
+        ? 'paused'
+        : !inView || !tabVisible
+          ? 'offscreen'
+          : 'running';
 
   useEffect(() => {
     if (animState !== 'running') return;
@@ -242,12 +245,22 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
   const [replayActive, setReplayActive] = useState(true);
   const [paused, setPaused] = useState(false);
   const [cycleResetKey, setCycleResetKey] = useState(0);
+  const [hydrated, setHydrated] = useState(false);
+  const [hoveredGroup, setHoveredGroup] = useState<number | null>(null);
+  const [pinnedGroup, setPinnedGroup] = useState<number | null>(null);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  const settled = !hydrated || reducedMotion;
   const { elapsedMs, animState } = useMechanismClock(
     sectionRef,
+    hydrated,
     paused,
     reducedMotion,
     cycleResetKey,
@@ -255,10 +268,20 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
 
   const activeStage = STAGES[stageIndex];
 
+  const toggleMassGroup = useCallback((group: number) => {
+    setPinnedGroup((prev) => {
+      const next = prev === group ? null : group;
+      if (next === null) setHoveredGroup(null);
+      return next;
+    });
+  }, []);
+
   const selectStage = useCallback((nextIndex: number, focusTab = false) => {
     setStageIndex(nextIndex);
     setSwitchTick((t) => t + 1);
     setCycleResetKey((k) => k + 1);
+    setHoveredGroup(null);
+    setPinnedGroup(null);
     const tab = tabRefs.current[nextIndex];
     if (tab) {
       if (focusTab) tab.focus();
@@ -475,15 +498,19 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
             {activeStage.id === 'mass-store' && (
               <MassStoreSvg
                 elapsedMs={elapsedMs}
-                reducedMotion={reducedMotion}
+                settled={settled}
                 animState={animState}
+                hoveredGroup={hoveredGroup}
+                pinnedGroup={pinnedGroup}
+                onHoverGroup={setHoveredGroup}
+                onToggleGroup={toggleMassGroup}
               />
             )}
             {activeStage.id === 'phase-readout' && (
               <PhaseReadoutSvg
                 mode={phaseMode}
                 elapsedMs={elapsedMs}
-                reducedMotion={reducedMotion}
+                settled={settled}
                 animState={animState}
               />
             )}
@@ -491,12 +518,51 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
               <AtomsReplaySvg
                 replayActive={replayActive}
                 elapsedMs={elapsedMs}
-                reducedMotion={reducedMotion}
+                settled={settled}
                 animState={animState}
               />
             )}
           </div>
         </div>
+
+        {activeStage.id === 'mass-store' && (
+          <div
+            className={styles.traceBar}
+            role="group"
+            aria-label="Trace Stage 01 mass store paths"
+            data-testid="mass-trace-controls"
+          >
+            <span className={styles.traceBarLabel}>Trace path</span>
+            {MASS_SLOTS.map((slot) => {
+              const isPinned = pinnedGroup === slot.group;
+              const btnClass = [
+                'specimen-btn',
+                styles.traceBarBtn,
+                isPinned ? 'is-active' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+              return (
+                <button
+                  key={slot.tag}
+                  type="button"
+                  data-testid={`mass-trace-btn-${slot.group}`}
+                  aria-pressed={isPinned}
+                  aria-label={`Trace ${slot.tag} path, multiplicity n equals ${slot.finalN}, softmax bias ${slot.finalLogN}`}
+                  className={btnClass}
+                  onMouseEnter={() => setHoveredGroup(slot.group)}
+                  onMouseLeave={() => setHoveredGroup(null)}
+                  onClick={() => toggleMassGroup(slot.group)}
+                >
+                  {slot.accent && <span className={styles.traceDot} aria-hidden="true" />}
+                  <span>
+                    {slot.tag} · n={slot.finalN}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <dl className="mechanism-metrics">
           {activeStage.metrics.map((m) => (
@@ -513,8 +579,15 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
 
 type StageSvgProps = {
   elapsedMs: number;
-  reducedMotion: boolean;
+  settled: boolean;
   animState: AnimState;
+};
+
+type MassStoreSvgProps = StageSvgProps & {
+  hoveredGroup: number | null;
+  pinnedGroup: number | null;
+  onHoverGroup: (group: number | null) => void;
+  onToggleGroup: (group: number) => void;
 };
 
 type TokenStreamDef = {
@@ -663,17 +736,23 @@ function formatLogBias(n: number): string {
   return `+${Math.log(n).toFixed(2)}`;
 }
 
-function MassStoreSvg({ elapsedMs, reducedMotion, animState }: StageSvgProps) {
-  const [hoveredGroup, setHoveredGroup] = useState<number | null>(null);
-  const [pinnedGroup, setPinnedGroup] = useState<number | null>(null);
+function MassStoreSvg({
+  elapsedMs,
+  settled,
+  animState,
+  hoveredGroup,
+  pinnedGroup,
+  onHoverGroup,
+  onToggleGroup,
+}: MassStoreSvgProps) {
   const activeGroup = hoveredGroup ?? pinnedGroup;
 
-  const progress = reducedMotion ? 0.82 : (elapsedMs % MASS_CYCLE_MS) / MASS_CYCLE_MS;
-  const resetDecay = !reducedMotion && progress > 0.93 ? 1 - easeInOutCubic((progress - 0.93) / 0.07) : 1;
+  const progress = settled ? 0.82 : (elapsedMs % MASS_CYCLE_MS) / MASS_CYCLE_MS;
+  const resetDecay = !settled && progress > 0.93 ? 1 - easeInOutCubic((progress - 0.93) / 0.07) : 1;
 
   // Compute gate rotation energy whenever non-pinned packets traverse the RHT-Q4 column
   let gateEnergy = 0;
-  if (reducedMotion) {
+  if (settled) {
     gateEnergy = 1;
   } else {
     for (const st of MASS_STREAMS) {
@@ -691,10 +770,10 @@ function MassStoreSvg({ elapsedMs, reducedMotion, animState }: StageSvgProps) {
   const flatHeights = [8, 8, 8, 8];
   const specHeights = rawHeights.map((raw, i) => raw + (flatHeights[i] - raw) * easeOutCubic(gateEnergy));
 
-  // Per-slot arrival state
+  // Per-slot arrival state (renders exact settled totals on SSR/no-JS and reduced motion)
   const slotStates = MASS_SLOTS.map((slot) => {
     const groupStreams = MASS_STREAMS.filter((s) => s.group === slot.group);
-    if (reducedMotion) {
+    if (settled) {
       return {
         n: slot.finalN,
         biasLabel: slot.finalLogN,
@@ -738,27 +817,10 @@ function MassStoreSvg({ elapsedMs, reducedMotion, animState }: StageSvgProps) {
     };
   });
 
-  const toggleGroup = (group: number) => {
-    setPinnedGroup((prev) => {
-      const next = prev === group ? null : group;
-      if (next === null) setHoveredGroup(null);
-      return next;
-    });
-  };
-
-  const handleGroupKey = (event: KeyboardEvent<SVGGElement>, group: number) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      toggleGroup(group);
-    } else if (event.key === 'Escape') {
-      setPinnedGroup(null);
-    }
-  };
-
   const footerMessage =
     activeGroup !== null
       ? MASS_SLOTS[activeGroup].traceText
-      : 'Hover or tap any token or slot to trace its stream -> RHT-Q4 -> +log(n_i) bias path.';
+      : 'Use Trace path below or hover a stream to isolate stream -> RHT-Q4 -> +log(n_i) bias.';
 
   return (
     <svg
@@ -816,7 +878,7 @@ function MassStoreSvg({ elapsedMs, reducedMotion, animState }: StageSvgProps) {
       })}
 
       {/* Animated traveling token packets along exact Bezier curves (rendered behind RHT-Q4 gate housing) */}
-      {!reducedMotion &&
+      {!settled &&
         MASS_STREAMS.map((st) => {
           const u = (progress - st.tStart) / (st.tEnd - st.tStart);
           if (u <= 0 || u >= 1) return null;
@@ -881,10 +943,10 @@ function MassStoreSvg({ elapsedMs, reducedMotion, animState }: StageSvgProps) {
         </text>
       </g>
 
-      {/* Input token boxes (interactive hover/tap to highlight group) */}
+      {/* Input token boxes (desktop pointer-fine hover/click; mobile uses >=44px HTML Trace path buttons) */}
       {MASS_STREAMS.map((tok) => {
         const u = (progress - tok.tStart) / (tok.tEnd - tok.tStart);
-        const launching = !reducedMotion && u > -0.04 && u < 0.16;
+        const launching = !settled && u > -0.04 && u < 0.16;
         const isAccent = tok.group === 1;
         const isDim = activeGroup !== null && activeGroup !== tok.group;
         const boxClass = isAccent
@@ -901,9 +963,9 @@ function MassStoreSvg({ elapsedMs, reducedMotion, animState }: StageSvgProps) {
             data-testid={`mass-token-${tok.id}`}
             data-group={tok.group}
             className={`${styles.interactiveGroup} ${isDim ? styles.isDimmed : styles.isHighlighted}`}
-            onMouseEnter={() => setHoveredGroup(tok.group)}
-            onMouseLeave={() => setHoveredGroup(null)}
-            onClick={() => toggleGroup(tok.group)}
+            onMouseEnter={() => onHoverGroup(tok.group)}
+            onMouseLeave={() => onHoverGroup(null)}
+            onClick={() => onToggleGroup(tok.group)}
           >
             <rect x="20" y={tok.y} width="84" height="24" className={boxClass} />
             <text x="30" y={tok.y + 16} className="msvg-mono">
@@ -913,7 +975,7 @@ function MassStoreSvg({ elapsedMs, reducedMotion, animState }: StageSvgProps) {
         );
       })}
 
-      {/* Packed mass store slots + Boltzmann softmax bias bars (interactive) */}
+      {/* Packed mass store slots + Boltzmann softmax bias bars (non-focusable visual layer; keyboard/touch use HTML Trace path buttons) */}
       {MASS_SLOTS.map((slot, idx) => {
         const state = slotStates[idx];
         const isDim = activeGroup !== null && activeGroup !== slot.group;
@@ -935,22 +997,16 @@ function MassStoreSvg({ elapsedMs, reducedMotion, animState }: StageSvgProps) {
         return (
           <g
             key={slot.tag}
-            role="button"
-            tabIndex={0}
-            aria-pressed={pinnedGroup === slot.group}
-            aria-label={`Highlight ${slot.tag} path, multiplicity n equals ${slot.finalN}, softmax bias ${slot.finalLogN}`}
             data-testid={`mass-slot-${slot.group}`}
             data-group={slot.group}
             data-highlighted={isHighlighted ? 'true' : 'false'}
             className={`${styles.interactiveGroup} ${isDim ? styles.isDimmed : styles.isHighlighted}`}
-            onMouseEnter={() => setHoveredGroup(slot.group)}
-            onMouseLeave={() => setHoveredGroup(null)}
-            onClick={() => toggleGroup(slot.group)}
-            onKeyDown={(e) => handleGroupKey(e, slot.group)}
+            onMouseEnter={() => onHoverGroup(slot.group)}
+            onMouseLeave={() => onHoverGroup(null)}
+            onClick={() => onToggleGroup(slot.group)}
           >
-            {/* Full-row transparent hit target so hovering/clicking the slot, arrow, or bar never hits a dead gap */}
+            {/* Full-row transparent hit target for desktop pointer-fine hover/click */}
             <rect x="248" y={slot.y} width="492" height="48" fill="transparent" />
-            <rect x="245" y={slot.y - 3} width="240" height="54" className={styles.focusRing} />
             <rect x="248" y={slot.y} width="234" height="48" className={slotClass} />
             <text x="262" y={slot.y + 20} className="msvg-mono-strong">
               {slot.tag}
@@ -1046,15 +1102,15 @@ type PhaseReadoutSvgProps = StageSvgProps & {
   mode: 'cf2' | 'naive';
 };
 
-function PhaseReadoutSvg({ mode, elapsedMs, reducedMotion, animState }: PhaseReadoutSvgProps) {
+function PhaseReadoutSvg({ mode, elapsedMs, settled, animState }: PhaseReadoutSvgProps) {
   const isCf2 = mode === 'cf2';
-  const modeBlend = useSmoothScalar(isCf2 ? 1 : 0, 440, reducedMotion);
+  const modeBlend = useSmoothScalar(isCf2 ? 1 : 0, 440, settled);
 
   const cx = 186;
   const cy = 152;
   const r = 80;
 
-  const tSec = reducedMotion ? 0 : elapsedMs / 1000;
+  const tSec = settled ? 0 : elapsedMs / 1000;
   const driftDeg = tSec * 20;
 
   // Live RoPE high-frequency phase vectors fanning across opposite quadrants
@@ -1100,7 +1156,7 @@ function PhaseReadoutSvg({ mode, elapsedMs, reducedMotion, animState }: PhaseRea
 
   // Bessel envelope ring radius and rotating dash offset
   const envelopeR = r * (0.2 + 0.64 * modeBlend);
-  const ringDashOffset = reducedMotion ? 0 : -(tSec * 14);
+  const ringDashOffset = settled ? 0 : -(tSec * 14);
 
   return (
     <svg
@@ -1351,35 +1407,35 @@ type AtomsReplaySvgProps = StageSvgProps & {
 function AtomsReplaySvg({
   replayActive,
   elapsedMs,
-  reducedMotion,
+  settled,
   animState,
 }: AtomsReplaySvgProps) {
-  const replayBlend = useSmoothScalar(replayActive ? 1 : 0, 380, reducedMotion);
+  const replayBlend = useSmoothScalar(replayActive ? 1 : 0, 380, settled);
   const lastActiveExactRef = useRef(1.0);
 
-  const cycle = reducedMotion ? 0.82 : (elapsedMs % REPLAY_CYCLE_MS) / REPLAY_CYCLE_MS;
-  const resetDecay = !reducedMotion && cycle > 0.94 ? 1 - easeInOutCubic((cycle - 0.94) / 0.06) : 1;
+  const cycle = settled ? 0.82 : (elapsedMs % REPLAY_CYCLE_MS) / REPLAY_CYCLE_MS;
+  const resetDecay = !settled && cycle > 0.94 ? 1 - easeInOutCubic((cycle - 0.94) / 0.06) : 1;
 
   // Compute live extraction milestones when replayActive is enabled
   const scanProgress = replayActive
-    ? reducedMotion
+    ? settled
       ? 1
       : clamp01(cycle / 0.22)
     : 0;
-  const locked = replayActive && (reducedMotion || (cycle >= 0.22 && cycle <= 0.94));
+  const locked = replayActive && (settled || (cycle >= 0.22 && cycle <= 0.94));
   const arcAU = replayActive
-    ? reducedMotion
+    ? settled
       ? 1
       : clamp01((cycle - 0.34) / 0.16)
     : 0;
   const arcBU = replayActive
-    ? reducedMotion
+    ? settled
       ? 1
       : clamp01((cycle - 0.48) / 0.16)
     : 0;
 
-  const slotAActive = replayActive && (reducedMotion || (arcAU >= 0.98 && resetDecay > 0.25));
-  const slotBActive = replayActive && (reducedMotion || (arcBU >= 0.98 && resetDecay > 0.25));
+  const slotAActive = replayActive && (settled || (arcAU >= 0.98 && resetDecay > 0.25));
+  const slotBActive = replayActive && (settled || (arcBU >= 0.98 && resetDecay > 0.25));
 
   const pinnedCount = (slotAActive ? 1 : 0) + (slotBActive ? 1 : 0);
   const clusterN = replayActive ? 7 - pinnedCount : 7;
@@ -1388,7 +1444,7 @@ function AtomsReplaySvg({
   // Smooth exact-match readout bar (32% folded baseline -> 66% on Slot A arrival -> 100% on Slot B arrival)
   const snapA = clamp01((arcAU - 0.72) / 0.28);
   const snapB = clamp01((arcBU - 0.72) / 0.28);
-  const cycleExact = reducedMotion
+  const cycleExact = settled
     ? 1.0
     : 0.32 + (0.34 * easeOutCubic(snapA) + 0.34 * easeOutCubic(snapB)) * resetDecay;
   if (replayActive) {
@@ -1411,11 +1467,11 @@ function AtomsReplaySvg({
 
   // Scanner X coordinate sweeps from x=36 across the tape and locks onto KEY-492 / = 8814
   const scanX = 36 + easeInOutCubic(scanProgress) * 178;
-  const showScanHead = replayActive && !reducedMotion && cycle < 0.24;
+  const showScanHead = replayActive && !settled && cycle < 0.24;
 
   // Brief deduction flash badges (-1) on parent cluster when each atom lands
-  const deductFlashA = replayActive && !reducedMotion && cycle >= 0.48 && cycle < 0.58;
-  const deductFlashB = replayActive && !reducedMotion && cycle >= 0.62 && cycle < 0.72;
+  const deductFlashA = replayActive && !settled && cycle >= 0.48 && cycle < 0.58;
+  const deductFlashB = replayActive && !settled && cycle >= 0.62 && cycle < 0.72;
   const deductFlash = deductFlashA || deductFlashB;
 
   const statusTag = !replayActive
@@ -1436,11 +1492,11 @@ function AtomsReplaySvg({
 
   // Traveling packet coordinates along Bezier arcs
   const pktA =
-    replayActive && !reducedMotion && arcAU > 0 && arcAU < 1
+    replayActive && !settled && arcAU > 0 && arcAU < 1
       ? evalCubicBezier(ARC_A.p0, ARC_A.p1, ARC_A.p2, ARC_A.p3, easeInOutCubic(arcAU))
       : null;
   const pktB =
-    replayActive && !reducedMotion && arcBU > 0 && arcBU < 1
+    replayActive && !settled && arcBU > 0 && arcBU < 1
       ? evalCubicBezier(ARC_B.p0, ARC_B.p1, ARC_B.p2, ARC_B.p3, easeInOutCubic(arcBU))
       : null;
 

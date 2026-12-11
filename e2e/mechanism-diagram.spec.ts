@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('MechanismDiagram interactive animations', () => {
-  test('renders all 3 animated stages, playback controls, path highlighting, and mode transitions on desktop', async ({
+  test('renders all 3 animated stages, playback controls, accessible path tracing, ARIA cleanliness, and mode transitions on desktop', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -21,9 +21,12 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(mech).not.toContainText('—');
     await expect(mech).not.toContainText(/Frank-Wolfe/i);
 
-    // Stage 01: Mass Store + RHT-Q4 renders packets, RHT-Q4 gate, and interactive slot highlighting
+    // Stage 01: Mass Store + RHT-Q4 renders packets, RHT-Q4 gate, and zero interactive descendants inside <svg role="img">
     const stage1Svg = mech.getByTestId('mass-store-svg');
     await expect(stage1Svg).toBeVisible();
+    await expect(
+      stage1Svg.locator('[tabindex], button, a, [role="button"]'),
+    ).toHaveCount(0);
 
     // Replay cycle and verify packets animate along paths
     await mech.getByTestId('mechanism-replay').click();
@@ -39,12 +42,22 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(mech).toHaveAttribute('data-anim-state', 'paused');
     await expect(playPauseBtn).toContainText('Play');
 
-    // Interactive tap on Pinned Atom slot highlights its exact stream -> slot -> bias path
-    const pinnedSlot = mech.getByTestId('mass-slot-1');
-    await pinnedSlot.click();
+    // Real HTML Trace path buttons highlight exact stream -> slot -> bias path cleanly
+    const tracePinnedBtn = mech.getByTestId('mass-trace-btn-1');
+    await tracePinnedBtn.click();
+    await expect(tracePinnedBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(stage1Svg).toHaveAttribute('data-highlighted-group', '1');
     await expect(mech.getByTestId('mass-trace-note')).toContainText('Pinned Atom');
-    await pinnedSlot.click();
+    await tracePinnedBtn.click();
+    await expect(tracePinnedBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(stage1Svg).toHaveAttribute('data-highlighted-group', 'none');
+
+    // Pointer-fine desktop SVG slot click also highlights cleanly
+    const clusterASlot = mech.getByTestId('mass-slot-0');
+    await clusterASlot.click();
+    await expect(stage1Svg).toHaveAttribute('data-highlighted-group', '0');
+    await expect(mech.getByTestId('mass-trace-note')).toContainText('Cluster A');
+    await clusterASlot.click();
     await expect(stage1Svg).toHaveAttribute('data-highlighted-group', 'none');
 
     // Resume playback
@@ -56,6 +69,7 @@ test.describe('MechanismDiagram interactive animations', () => {
     await mech.locator('button[data-stage="phase-readout"]').click();
     const stage2Svg = mech.getByTestId('phase-readout-svg');
     await expect(stage2Svg).toBeVisible();
+    await expect(stage2Svg.locator('[tabindex], button, a, [role="button"]')).toHaveCount(0);
     await expect(stage2Svg).toHaveAttribute('data-phase-mode', 'cf2');
     await expect(mech).toContainText('quenched Fenton-Wilkinson');
 
@@ -88,6 +102,7 @@ test.describe('MechanismDiagram interactive animations', () => {
     await mech.locator('button[data-stage="atoms-replay"]').click();
     const stage3Svg = mech.getByTestId('atoms-replay-svg');
     await expect(stage3Svg).toBeVisible();
+    await expect(stage3Svg.locator('[tabindex], button, a, [role="button"]')).toHaveCount(0);
     await expect(stage3Svg).toHaveAttribute('data-replay-active', 'true');
 
     // Wait for extraction to complete in the active cycle (takes ~3.5s)
@@ -153,7 +168,9 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(mech.getByTestId('replay-scan-head')).toHaveCount(0);
   });
 
-  test('renders cleanly with zero horizontal page overflow on mobile 390x844', async ({ page }) => {
+  test('renders cleanly with zero horizontal page overflow and >= 44px touch targets on mobile 390x844', async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
@@ -167,16 +184,70 @@ test.describe('MechanismDiagram interactive animations', () => {
     await mech.scrollIntoViewIfNeeded();
     await expect(mech).toBeVisible();
 
+    // Verify Stage 01 trace controls work and meet >= 44px touch target floor
+    const traceBtn1 = mech.getByTestId('mass-trace-btn-1');
+    await expect(traceBtn1).toBeVisible();
+    await traceBtn1.click();
+    await expect(mech.getByTestId('mass-store-svg')).toHaveAttribute('data-highlighted-group', '1');
+    await traceBtn1.click();
+
     for (const stage of ['mass-store', 'phase-readout', 'atoms-replay'] as const) {
       await mech.locator(`button[data-stage="${stage}"]`).click();
       await page.waitForTimeout(160);
-      const overflow = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-      }));
-      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
+      const check = await page.evaluate(() => {
+        const root = document.querySelector('[data-testid="mechanism-diagram"]');
+        const buttons = root ? Array.from(root.querySelectorAll('button')) : [];
+        const undersized = buttons
+          .filter((btn) => btn.getBoundingClientRect().height < 43.5)
+          .map(
+            (btn) =>
+              `${btn.textContent?.trim()}: ${Math.round(btn.getBoundingClientRect().height)}px`,
+          );
+        const svgInteractive = root
+          ? root.querySelectorAll('svg[role="img"] [tabindex], svg[role="img"] [role="button"]')
+              .length
+          : -1;
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          undersized,
+          svgInteractive,
+          buttonCount: buttons.length,
+        };
+      });
+      expect(check.scrollWidth).toBeLessThanOrEqual(check.innerWidth + 1);
+      expect(check.undersized, `Undersized touch targets on ${stage}`).toEqual([]);
+      expect(check.svgInteractive).toBe(0);
+      expect(check.buttonCount).toBeGreaterThanOrEqual(5);
     }
 
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('MechanismDiagram SSR / no-JS settled output', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('serves complete settled Stage 01 counts and exact softmax biases without JS', async ({
+    page,
+  }) => {
+    const res = await page.goto('/papers/context-folding');
+    expect(res?.status()).toBe(200);
+
+    const mech = page.getByTestId('mechanism-diagram');
+    await expect(mech).toBeVisible();
+    await expect(mech).toHaveAttribute('data-anim-state', 'settled');
+
+    // Settled counts and Boltzmann biases in server-rendered HTML
+    await expect(mech.getByTestId('mass-chip-0')).toHaveText('n=4');
+    await expect(mech.getByTestId('mass-chip-1')).toHaveText('n=1');
+    await expect(mech.getByTestId('mass-chip-2')).toHaveText('n=7');
+    await expect(mech.getByTestId('mass-store-svg')).toContainText('bias +1.39');
+    await expect(mech.getByTestId('mass-store-svg')).toContainText('bias +0.00');
+    await expect(mech.getByTestId('mass-store-svg')).toContainText('bias +1.95');
+    await expect(mech.locator('[data-testid^="mass-packet-"]')).toHaveCount(0);
+    await expect(
+      mech.locator('svg[role="img"] [tabindex], svg[role="img"] [role="button"]'),
+    ).toHaveCount(0);
   });
 });

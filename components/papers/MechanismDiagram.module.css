@@ -74,25 +74,50 @@
   stroke-width: 1;
 }
 
-/* Interactive group highlighting (Stage 01) */
 .interactiveGroup {
-  cursor: pointer;
   transition: opacity 180ms ease;
-  outline: none;
 }
 
-.interactiveGroup:focus-visible .focusRing {
-  stroke: var(--homepage-accent);
-  stroke-width: 2;
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .interactiveGroup {
+    cursor: pointer;
+  }
 }
 
-.focusRing {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 2;
-  opacity: 0;
-  pointer-events: none;
+@media (hover: none), (pointer: coarse) {
+  .interactiveGroup {
+    pointer-events: none;
+  }
+}
+
+.traceBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.traceBarLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--homepage-body);
+  margin-right: 4px;
+}
+
+.traceBarBtn {
+  min-height: 44px;
+}
+
+.traceDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  background: var(--homepage-accent);
+  flex: 0 0 auto;
 }
 
 .isDimmed {
@@ -452,6 +477,11 @@
   .controlsCluster {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .traceBarLabel {
+    flex: 1 0 100%;
+    margin-right: 0;
   }
 
   .draftingSvg {
