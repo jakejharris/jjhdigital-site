@@ -598,6 +598,7 @@ export function mountPareto3DEngine(
     const el = document.createElement('div');
     el.className = className;
     el.textContent = text;
+    el.dataset.axis = axis;
     el.setAttribute('aria-hidden', 'true');
     overlay.appendChild(el);
     axisMarkers.push({
@@ -1490,7 +1491,6 @@ export function mountPareto3DEngine(
   };
 
   const onWheel = () => {
-    state.userHasOrbited = true;
     state.camAnim = null;
     pauseAutoOrbit(6000);
     state.dampingFrames = 3;
@@ -1897,6 +1897,9 @@ export function mountPareto3DEngine(
         m.lastTransform = tf;
       }
       placedAxisBoxes.push(box);
+      if (!isMobile) {
+        fixedObstacles.push({ x: left + ew / 2, y: top + eh / 2, w: ew + 4, h: eh + 4 });
+      }
     }
 
     // Callouts keep clear of the ridge handle, so it is never buried under a label.
@@ -1989,11 +1992,11 @@ export function mountPareto3DEngine(
         ox = lw * 0.68 + 26;
         oy = -lh * 0.35;
       } else if (e.point.id === 'd2o_merge') {
-        ox = -lw * 0.72 - 26;
-        oy = -lh * 0.35;
+        ox = state.activePreset === 'front' ? -lw * 0.45 - 12 : -lw * 0.72 - 26;
+        oy = state.activePreset === 'front' ? -lh * 1.45 - 24 : -lh * 0.35;
       } else if (e.point.id === 'kvmerger_cosine') {
-        ox = -lw * 0.68 - 24;
-        oy = 8;
+        ox = state.activePreset === 'front' ? lw * 0.65 + 24 : -lw * 0.68 - 24;
+        oy = state.activePreset === 'front' ? -lh * 0.35 : 8;
       } else if (e.point.id === 'sparse_only') {
         ox = isMobile ? -10 : lw * 0.55 + 22;
         oy = isMobile ? 26 : -14;
@@ -2001,20 +2004,30 @@ export function mountPareto3DEngine(
         ox = lw * 0.52 + 20;
         oy = 18;
       } else if (e.point.id === 'quest_query_aware') {
-        ox = state.activePreset === 'side' ? lw * 0.48 + 14 : 28;
-        oy = state.activePreset === 'side' ? 10 : -lh * 0.65 - 12;
+        ox = state.activePreset === 'side' ? lw * 0.56 + 24 : 28;
+        oy = state.activePreset === 'side' ? -lh - 14 : -lh * 0.65 - 12;
       } else if (e.point.id === 'h2o_age_norm') {
-        ox = -lw * 0.58 - 20;
+        ox = state.activePreset === 'side' ? -lw * 0.42 - 10 : -lw * 0.58 - 20;
         oy = -lh * 0.6 - 12;
       } else if (e.point.id === 'streaming_rerotated') {
-        ox = -lw * 0.68 - 24;
-        oy = -16;
+        ox = state.activePreset === 'front' ? -lw * 0.42 - 10 : -lw * 0.68 - 24;
+        oy = state.activePreset === 'front' ? -lh * 0.45 : -16;
       } else if (e.point.id === 'snapkv_maxpool5') {
-        ox = -lw * 0.68 - 24;
-        oy = -6;
+        ox =
+          state.activePreset === 'front'
+            ? lw * 0.56 + 18
+            : state.activePreset === 'side'
+              ? -lw * 1.45 - 24
+              : -lw * 0.68 - 24;
+        oy = state.activePreset === 'front' ? -lh * 0.45 : -6;
       } else if (e.point.id === 'token_topk_surprise') {
-        ox = -lw * 0.16;
-        oy = 26;
+        ox =
+          state.activePreset === 'front'
+            ? lw * 0.58 + 20
+            : state.activePreset === 'side'
+              ? lw * 0.62 + 24
+              : -lw * 0.16;
+        oy = state.activePreset === 'front' ? -lh * 0.2 : state.activePreset === 'side' ? 12 : -lh * 0.9 - 14;
       } else if (e.point.id === 'fixed_grid_ablation') {
         ox = lw * 0.66 + 24;
         oy = -lh * 0.55 - 8;
@@ -2040,12 +2053,12 @@ export function mountPareto3DEngine(
       });
     }
 
-    // 36-iteration 2D overlap repulsion solver (label-vs-label AND label-vs-fixed obstacles).
-    // Final 20 iterations run pure hard separation without spring-back so dense 16-method
-    // clusters separate completely and never pull back onto fixed axis titles or each other.
+    // 56-iteration 2D overlap repulsion solver (label-vs-label AND label-vs-fixed obstacles).
+    // Final 40 iterations run pure hard separation without spring-back so dense 16-method
+    // chains diffuse completely and never pull back onto fixed axis titles, ticks, or each other.
     const gapX = isMobile ? 8 : 8;
-    const gapY = isMobile ? 8 : 7;
-    for (let iter = 0; iter < 36; iter++) {
+    const gapY = isMobile ? 8 : 5;
+    for (let iter = 0; iter < 56; iter++) {
       for (let i = 0; i < items.length; i++) {
         for (let j = i + 1; j < items.length; j++) {
           const a = items[i];

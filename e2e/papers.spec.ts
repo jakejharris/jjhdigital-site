@@ -302,6 +302,87 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(700);
     await assertNoOverlayClipping(page);
 
+    // Pure wheel zoom in Front view keeps the viewing direction unchanged: Aggregation (z) ticks
+    // remain on the left edge and Exact Retrieval (y) ticks remain along the bottom, with no
+    // callout covering numeric ticks.
+    const frontFrameBox = (await page.getByTestId('pareto3d-frame').boundingBox())!;
+    const readFrontTickLayout = () =>
+      page.evaluate(() => {
+        const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
+        const fRect = frame.getBoundingClientRect();
+        const midX = fRect.left + fRect.width / 2;
+        const midY = fRect.top + fRect.height / 2;
+        const visible = (sel: string) =>
+          Array.from(frame.querySelectorAll(sel))
+            .filter((el) => {
+              const st = getComputedStyle(el);
+              return st.display !== 'none' && Number(st.opacity) >= 0.1;
+            })
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return {
+                axis: (el as HTMLElement).dataset.axis || '',
+                text: el.textContent?.trim() || '',
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+                cx: r.left + r.width / 2,
+                cy: r.top + r.height / 2,
+              };
+            });
+        const ticks = visible('.p3d-axis-tick');
+        const labels = visible('.p3d-label');
+        const zTicks = ticks.filter((t) => t.axis === 'z');
+        const yTicks = ticks.filter((t) => t.axis === 'y');
+        const overlaps = (a: { left: number; top: number; right: number; bottom: number }, b: { left: number; top: number; right: number; bottom: number }) =>
+          a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+        const labelTickCollisions: string[] = [];
+        for (const l of labels) {
+          for (const t of ticks) {
+            if (overlaps(l, t)) labelTickCollisions.push(`${l.text} <-> tick(${t.text})`);
+          }
+        }
+        return {
+          zCount: zTicks.length,
+          yCount: yTicks.length,
+          allZLeft: zTicks.length > 0 && zTicks.every((t) => t.cx < midX),
+          allYBottom: yTicks.length > 0 && yTicks.every((t) => t.cy > midY),
+          yLeftToRight:
+            yTicks.length >= 2 &&
+            yTicks
+              .slice()
+              .sort((a, b) => Number(a.text) - Number(b.text))
+              .every((t, idx, arr) => idx === 0 || t.cx > arr[idx - 1].cx),
+          labelTickCollisions,
+        };
+      });
+
+    const frontBeforeWheel = await readFrontTickLayout();
+    expect(frontBeforeWheel).toEqual({
+      zCount: expect.any(Number),
+      yCount: expect.any(Number),
+      allZLeft: true,
+      allYBottom: true,
+      yLeftToRight: true,
+      labelTickCollisions: [],
+    });
+    expect(frontBeforeWheel.zCount).toBeGreaterThanOrEqual(4);
+    expect(frontBeforeWheel.yCount).toBeGreaterThanOrEqual(4);
+
+    await page.mouse.move(frontFrameBox.x + frontFrameBox.width / 2, frontFrameBox.y + frontFrameBox.height / 2);
+    await page.mouse.wheel(0, -180);
+    await page.waitForTimeout(300);
+    await assertNoOverlayClipping(page);
+    const frontAfterWheel = await readFrontTickLayout();
+    expect(frontAfterWheel.allZLeft).toBe(true);
+    expect(frontAfterWheel.allYBottom).toBe(true);
+    expect(frontAfterWheel.yLeftToRight).toBe(true);
+    expect(frontAfterWheel.zCount).toBeGreaterThanOrEqual(4);
+    expect(frontAfterWheel.yCount).toBeGreaterThanOrEqual(4);
+    await page.mouse.wheel(0, 180);
+    await page.waitForTimeout(250);
+
     await page.locator('button[data-preset="top"]').click();
     await expect(page.locator('button[data-preset="top"]')).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(700);
