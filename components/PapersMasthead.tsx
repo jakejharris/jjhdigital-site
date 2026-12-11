@@ -13,7 +13,6 @@ import {
   type LiveSnapshot,
   type PixelMorph,
 } from '@/components/pixel-morph';
-import DecodeText from '@/components/papers/DecodeText';
 import { useIsomorphicLayoutEffect } from '@/components/wordmark-shared';
 import { DIE_ASCII_GLYPHS } from '@/lib/die-physics';
 import {
@@ -506,7 +505,13 @@ export default function PapersMasthead({
         />
       </div>
 
-      <div className="editorial-masthead-colophon" aria-hidden="true">
+      <div
+        className="editorial-masthead-colophon"
+        aria-hidden="true"
+        onClick={(event) => {
+          advanceFace('user', event.detail > 0 ? event.clientX : undefined);
+        }}
+      >
         <span className="pip-stamp-wrap">
           <span ref={pipStampRef} className="pip-stamp" data-pips={face.pips}>
             <span className="pip-stamp-grid">
@@ -543,12 +548,6 @@ export default function PapersMasthead({
             ))}
           </span>
         </span>
-        <DecodeText
-          text={`${face.code} · ${face.label}`}
-          mode="control"
-          trigger={transitionCount}
-          className="editorial-masthead-caption"
-        />
       </div>
 
       <span id="papers-masthead-hint" className="sr-only">

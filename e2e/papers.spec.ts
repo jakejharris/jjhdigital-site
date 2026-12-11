@@ -1662,6 +1662,8 @@ test.describe('Dynamic editorial typography mastheads on /papers and /models', (
     const masthead = page.getByTestId('papers-masthead');
     await expect(masthead).toHaveAttribute('data-ready', 'true');
     await expect(masthead).toHaveAttribute('data-face-index', '0');
+    await expect(masthead.locator('.editorial-masthead-caption')).toHaveCount(0);
+    await expect(masthead).not.toContainText(/Folio Serif|01\/06/i);
 
     const trigger = masthead.locator('.editorial-masthead-trigger');
     const initialMastheadBox = (await masthead.boundingBox())!;
@@ -1736,6 +1738,8 @@ test.describe('Dynamic editorial typography mastheads on /papers and /models', (
     await expect(masthead).toHaveAttribute('data-ready', 'true');
     await expect(masthead).toHaveAttribute('data-state-index', '0');
     await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
+    await expect(masthead.locator('.editorial-masthead-caption')).toHaveCount(0);
+    await expect(masthead).not.toContainText(/FP16|Greedy Decode/i);
     await expect(page.locator('body')).not.toContainText('—');
 
     const trigger = masthead.locator('.editorial-masthead-trigger');

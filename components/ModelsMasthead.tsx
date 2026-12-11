@@ -12,7 +12,6 @@ import {
   type ModelDecodeEngine,
 } from '@/components/model-decode-canvas';
 import { sampleWordmark, type GlyphLayout } from '@/components/pixel-morph';
-import DecodeText from '@/components/papers/DecodeText';
 import { useIsomorphicLayoutEffect } from '@/components/wordmark-shared';
 import {
   MODEL_STATES,
@@ -403,7 +402,13 @@ export default function ModelsMasthead({
         />
       </div>
 
-      <div className="editorial-masthead-colophon" aria-hidden="true">
+      <div
+        className="editorial-masthead-colophon"
+        aria-hidden="true"
+        onClick={() => {
+          advanceState('user');
+        }}
+      >
         <span className="weight-matrix-stamp" data-precision={currentState.precision}>
           {currentState.matrix.map((level, idx) => (
             <span
@@ -416,12 +421,6 @@ export default function ModelsMasthead({
             />
           ))}
         </span>
-        <DecodeText
-          text={`${currentState.precision} · ${currentState.label}`}
-          mode="metric"
-          trigger={passCount}
-          className="editorial-masthead-caption"
-        />
       </div>
 
       <span id="models-masthead-hint" className="sr-only">
