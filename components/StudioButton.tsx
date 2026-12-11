@@ -11,6 +11,7 @@ export type StudioButtonProps = {
   label: string;
   href: string;
   direction?: 'forward' | 'back';
+  iconOnly?: boolean;
   className?: string;
 };
 
@@ -47,6 +48,7 @@ export default function StudioButton({
   label,
   href,
   direction = 'forward',
+  iconOnly = false,
   className,
 }: StudioButtonProps) {
   const [cells, setCells] = useState<DecodedCell[] | null>(null);
@@ -65,7 +67,7 @@ export default function StudioButton({
   }, []);
 
   const runDecode = useCallback((mode: DecodeMode) => {
-    if (!allowsMotion()) return;
+    if (iconOnly || !allowsMotion()) return;
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     const total = decodeLength(label, mode);
     if (total <= 0) return;
@@ -133,12 +135,19 @@ export default function StudioButton({
     }
   };
 
-  const classes = ['studio-btn', 'studio-btn-decode', className].filter(Boolean).join(' ');
+  const classes = [
+    'studio-btn',
+    'studio-btn-decode',
+    iconOnly ? 'studio-btn-icon' : undefined,
+    className,
+  ].filter(Boolean).join(' ');
 
   return (
     <Link
       href={href}
       className={classes}
+      aria-label={iconOnly ? label : undefined}
+      title={iconOnly ? label : undefined}
       data-decoding={cells ? 'true' : undefined}
       data-pressed={pressed ? 'true' : undefined}
       data-confirm={confirming ? 'true' : undefined}
@@ -152,19 +161,21 @@ export default function StudioButton({
     >
       <span className="studio-btn-inner">
         {direction === 'back' && <PixelArrow direction="back" />}
-        <span className="studio-btn-label">
-          <span className="studio-btn-text">{label}</span>
-          {cells && (
-            <span className="studio-btn-overlay" aria-hidden="true">
-              {cells.map((cell, i) => (
-                <span key={i} className="studio-btn-slot" data-state={cell.state}>
-                  <span className="studio-btn-measure">{cell.target}</span>
-                  <span className="studio-btn-glyph">{cell.char}</span>
-                </span>
-              ))}
-            </span>
-          )}
-        </span>
+        {!iconOnly && (
+          <span className="studio-btn-label">
+            <span className="studio-btn-text">{label}</span>
+            {cells && (
+              <span className="studio-btn-overlay" aria-hidden="true">
+                {cells.map((cell, i) => (
+                  <span key={i} className="studio-btn-slot" data-state={cell.state}>
+                    <span className="studio-btn-measure">{cell.target}</span>
+                    <span className="studio-btn-glyph">{cell.char}</span>
+                  </span>
+                ))}
+              </span>
+            )}
+          </span>
+        )}
         {direction === 'forward' && <PixelArrow direction="forward" />}
       </span>
       <span className="studio-btn-rule" aria-hidden="true">

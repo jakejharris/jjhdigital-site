@@ -1,0 +1,1834 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function assertNoOverlayClipping(page: Page) {
+  const result = await page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]');
+    if (!frame) return { ok: false, reason: 'missing frame', clipped: [] as string[], collisions: [] as string[] };
+    const fRect = frame.getBoundingClientRect();
+    const els = Array.from(
+      frame.querySelectorAll('.p3d-label, .p3d-axis-title, .p3d-axis-tick'),
+    );
+    const clipped: string[] = [];
+    let visibleCount = 0;
+
+    for (const el of els) {
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || Number(style.opacity) < 0.1) continue;
+      visibleCount += 1;
+      const r = el.getBoundingClientRect();
+      // Allow 1px subpixel rounding tolerance inside the frame border.
+      if (
+        r.left < fRect.left - 1 ||
+        r.right > fRect.right + 1 ||
+        r.top < fRect.top - 1 ||
+        r.bottom > fRect.bottom + 1
+      ) {
+        clipped.push(
+          `${el.className}("${el.textContent?.trim()}"): [${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}] vs frame [${Math.round(fRect.left)},${Math.round(fRect.top)},${Math.round(fRect.right)},${Math.round(fRect.bottom)}]`,
+        );
+      }
+    }
+    const overlaps = (
+      a: { left: number; top: number; right: number; bottom: number },
+      b: { left: number; top: number; right: number; bottom: number },
+      tol = 0.5,
+    ) =>
+      a.left < b.right - tol &&
+      a.right > b.left + tol &&
+      a.top < b.bottom - tol &&
+      a.bottom > b.top + tol;
+
+    const getVisibleRects = (sel: string) =>
+      Array.from(frame.querySelectorAll(sel))
+        .filter((el) => {
+          const st = getComputedStyle(el);
+          return st.display !== 'none' && Number(st.opacity) >= 0.1;
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            text: el.textContent?.trim() || '',
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+          };
+        });
+
+    const labels = getVisibleRects('.p3d-label');
+    const titles = getVisibleRects('.p3d-axis-title');
+    const ticks = getVisibleRects('.p3d-axis-tick');
+    const collisions: string[] = [];
+
+    for (const l of labels) {
+      for (const t of titles) {
+        if (overlaps(l, t)) collisions.push(`label("${l.text}") <-> title("${t.text}")`);
+      }
+    }
+    for (let i = 0; i < labels.length; i++) {
+      for (let j = i + 1; j < labels.length; j++) {
+        if (overlaps(labels[i], labels[j])) {
+          collisions.push(`label("${labels[i].text}") <-> label("${labels[j].text}")`);
+        }
+      }
+    }
+    for (let i = 0; i < ticks.length; i++) {
+      for (let j = i + 1; j < ticks.length; j++) {
+        if (overlaps(ticks[i], ticks[j])) {
+          collisions.push(`tick("${ticks[i].text}") <-> tick("${ticks[j].text}")`);
+        }
+      }
+      for (const t of titles) {
+        if (overlaps(ticks[i], t)) {
+          collisions.push(`tick("${ticks[i].text}") <-> title("${t.text}")`);
+        }
+      }
+    }
+
+    const horizontalOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+    return {
+      ok: clipped.length === 0 && collisions.length === 0 && visibleCount > 0 && !horizontalOverflow,
+      visibleCount,
+      clipped,
+      collisions,
+      horizontalOverflow,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    };
+  });
+
+  expect(result.clipped, `Clipped overlays: ${result.clipped.join('; ')}`).toEqual([]);
+  expect(result.collisions, `Overlapping overlays: ${result.collisions.join('; ')}`).toEqual([]);
+  expect(result.horizontalOverflow, `Horizontal overflow: ${result.scrollWidth} > ${result.innerWidth}`).toBe(false);
+  expect(result.visibleCount).toBeGreaterThan(0);
+}
+
+type FrontierTipSnapshot = {
+  open: boolean;
+  text: string;
+  insideFrame: boolean;
+  horizontalOverflow: boolean;
+};
+
+async function readFrontierTip(page: Page): Promise<FrontierTipSnapshot> {
+  return page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+    const tip = frame.querySelector('.p3d-frontier-tip') as HTMLElement;
+    const f = frame.getBoundingClientRect();
+    const r = tip.getBoundingClientRect();
+    return {
+      open: tip.dataset.open === 'true' && getComputedStyle(tip).visibility === 'visible',
+      text: tip.innerText.replace(/\s+/g, ' ').trim(),
+      // Strictly inside: the plate may not touch or cross the frame's border box.
+      insideFrame:
+        r.width > 0 &&
+        r.left > f.left &&
+        r.right < f.right &&
+        r.top > f.top &&
+        r.bottom < f.bottom,
+      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    };
+  });
+}
+
+type MethodPopoverSnapshot = {
+  open: boolean;
+  pointId: string;
+  text: string;
+  insideFrame: boolean;
+  horizontalOverflow: boolean;
+};
+
+async function readMethodPopover(page: Page): Promise<MethodPopoverSnapshot> {
+  return page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+    const pop = frame.querySelector('[data-testid="method-detail-popover"]') as HTMLElement;
+    const f = frame.getBoundingClientRect();
+    const r = pop.getBoundingClientRect();
+    return {
+      open: pop.dataset.open === 'true' && getComputedStyle(pop).visibility === 'visible',
+      pointId: pop.dataset.pointId || '',
+      text: pop.innerText.replace(/\s+/g, ' ').trim(),
+      insideFrame:
+        r.width > 0 &&
+        r.height > 0 &&
+        r.left > f.left &&
+        r.right < f.right &&
+        r.top > f.top &&
+        r.bottom < f.bottom,
+      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    };
+  });
+}
+
+async function visibleLabelIds(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]');
+    if (!frame) return [];
+    return Array.from(frame.querySelectorAll('.p3d-label'))
+      .filter((el) => {
+        const st = getComputedStyle(el);
+        return st.display !== 'none' && Number(st.opacity) >= 0.5;
+      })
+      .map((el) => (el as HTMLElement).dataset.pointId || '');
+  });
+}
+
+async function pillarClientPoint(
+  page: Page,
+  pointId: string,
+): Promise<{ x: number; y: number; hitTag: string }> {
+  return page.evaluate((id) => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+    const label = frame.querySelector(`.p3d-label[data-point-id="${id}"]`) as HTMLElement;
+    const f = frame.getBoundingClientRect();
+    const px = Number(label.dataset.pillarX);
+    const py = Number(label.dataset.pillarY);
+    const x = f.left + px;
+    const y = f.top + py;
+    return { x, y, hitTag: document.elementFromPoint(x, y)?.tagName || '' };
+  }, pointId);
+}
+
+// Canvas points on a ring around the ridge handle. The ridge passes through the handle, so
+// some of these lie on the beam itself, away from every DOM label and the handle.
+async function ridgeProbePoints(page: Page): Promise<{ x: number; y: number }[]> {
+  const handle = page.locator('.p3d-frontier-handle');
+  await expect(handle).toHaveCSS('opacity', '1');
+  const box = (await handle.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const points: { x: number; y: number }[] = [];
+  for (const radius of [44, 70, 28, 100]) {
+    for (let i = 0; i < 36; i++) {
+      const angle = (i / 36) * Math.PI * 2;
+      points.push({ x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius });
+    }
+  }
+  const onCanvas = await page.evaluate(
+    (pts) => pts.map((pt) => document.elementFromPoint(pt.x, pt.y)?.tagName === 'CANVAS'),
+    points,
+  );
+  return points.filter((_, i) => onCanvas[i]);
+}
+
+async function activateRidge(page: Page, mode: 'hover' | 'tap'): Promise<{ x: number; y: number }> {
+  for (const pt of await ridgeProbePoints(page)) {
+    if (mode === 'hover') await page.mouse.move(pt.x, pt.y);
+    else await page.touchscreen.tap(pt.x, pt.y);
+    await page.waitForTimeout(60);
+    if ((await readFrontierTip(page)).open) return pt;
+  }
+  throw new Error(`No point on the frontier ridge opened its tooltip by ${mode}.`);
+}
+
+function expectFrontierCopy(text: string) {
+  expect(text).toContain('3D Pareto Frontier');
+  expect(text).toContain('3 non-dominated methods');
+  expect(text).toContain('no other tested method beats on all three axes at once');
+  // Frontier methods ordered by compression, with their sealed values.
+  const order = ['Full KV (Oracle) 1.00x', 'CFv2 Calibrated 7.19x', 'CFv1 7.38x'].map((row) =>
+    text.lastIndexOf(row),
+  );
+  expect(order.every((idx) => idx >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  expect(text).toContain('7.19x · 89.6% R · 82.8% A');
+  // The hovered segment's tradeoff: one of the two sealed 4K segments.
+  expect(text).toMatch(
+    /Full KV \(Oracle\) to CFv2 Calibrated Compression \+6\.19x Retrieval -10\.4 pts Aggregation \+5\.3 pts|CFv2 Calibrated to CFv1 Compression \+0\.19x Retrieval -47\.9 pts Aggregation -16\.4 pts/,
+  );
+  expect(text).not.toMatch(/[\u2012-\u2015]/);
+  expect(text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
+}
+
+test.describe('Papers index and Context Folding 3D Pareto figure', () => {
+  test('renders /papers index with Read paper wording and click-to-reveal footer Email', async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const res = await page.goto('/papers');
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle('Papers | JJH DIGITAL');
+    await expect(page.getByRole('heading', { level: 1, name: 'Papers' })).toBeVisible();
+    await expect(page.locator('.paper-lead')).toHaveCount(0);
+    await expect(page.locator('.paper-list-meta')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('Qwen2.5-7B, Qwen2.5-3B & SmolLM2-1.7B');
+    await expect(page.locator('body')).not.toContainText(
+      'Research notes and evaluations published by JJH DIGITAL.',
+    );
+    await expect(page.locator('.paper-list-title')).toContainText(
+      'Folding KV Caches into Fixed Memory without Retraining',
+    );
+    await expect(page.locator('.paper-list-summary')).toContainText(
+      'Context Folding delivers zero-parameter KV cache compression in fixed memory',
+    );
+    await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
+      'href',
+      '/papers/context-folding',
+    );
+    await expect(page.locator('body')).not.toContainText(/Open specimen/i);
+    await expect(page.locator('body')).not.toContainText('—');
+
+    // Footer click-to-reveal Email button copies site.email and expands without navigating to mailto:
+    const emailBtn = page.locator('.paper-footer button.homepage-email-button');
+    await expect(emailBtn).toBeVisible();
+    await expect(emailBtn).toHaveAttribute('data-variant', 'click-reveal');
+    await expect(emailBtn).not.toHaveAttribute('data-expanded', 'true');
+    await emailBtn.click();
+    await expect(emailBtn).toHaveAttribute('data-expanded', 'true');
+    await expect(emailBtn).toHaveAttribute('data-copied', 'true');
+    await expect(page.locator('.paper-footer .email-feedback')).toHaveText('Copied to clipboard');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('jake@jjhdigital.com');
+    await expect(page).toHaveURL(/\/papers$/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('renders interactive 3D voxel Pareto frontier, clickable labels, method explainers, guide tabs, and zero clipping on desktop 1440x900', async ({
+    page,
+    context,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const res = await page.goto('/papers/context-folding');
+    expect(res?.status()).toBe(200);
+
+    // No AI-style kicker tag, clean paper link slot, and verified Hugging Face model links in header.
+    await expect(page.locator('.paper-kicker')).toHaveCount(0);
+    await expect(page.getByTestId('paper-link-slot')).toContainText('Paper (PDF forthcoming)');
+    await expect(
+      page.locator('.paper-protocol a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]'),
+    ).toBeVisible();
+    await expect(
+      page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]'),
+    ).toBeVisible();
+    await expect(
+      page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct"]'),
+    ).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('—');
+
+    const canvas = page.locator('[data-testid="pareto3d-frame"] canvas');
+    await expect(canvas).toBeVisible({ timeout: 10_000 });
+
+    // Wait briefly for entrance voxel rise to finish.
+    await page.waitForTimeout(850);
+    await assertNoOverlayClipping(page);
+
+    // Verify Hero 3D +X/+Y/+Z octant: KV Compression (x) 1->9 left-to-right,
+    // Exact Retrieval (y) 0->100 left-to-right, and Distributed Aggregation (z)
+    // 0->100 bottom-to-top on the far-left edge.
+    const heroAxes = await page.evaluate(() => {
+      const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
+      const fRect = frame.getBoundingClientRect();
+      const midX = fRect.left + fRect.width / 2;
+      const ticks = Array.from(frame.querySelectorAll('.p3d-axis-tick'))
+        .filter((el) => {
+          const st = getComputedStyle(el);
+          return st.display !== 'none' && Number(st.opacity) >= 0.1;
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            axis: (el as HTMLElement).dataset.axis || '',
+            val: Number(el.textContent?.trim()),
+            cx: r.left + r.width / 2,
+            cy: r.top + r.height / 2,
+          };
+        });
+      const byAxis = (ax: string) =>
+        ticks.filter((t) => t.axis === ax).sort((a, b) => a.val - b.val);
+      const x = byAxis('x');
+      const y = byAxis('y');
+      const z = byAxis('z');
+      return {
+        xCount: x.length,
+        yCount: y.length,
+        zCount: z.length,
+        xLeftToRight: x.length >= 2 && x.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
+        yLeftToRight: y.length >= 2 && y.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
+        zLeftEdge: z.length > 0 && z.every((t) => t.cx < midX),
+        zBottomToTop: z.length >= 2 && z.every((t, i, arr) => i === 0 || t.cy < arr[i - 1].cy),
+      };
+    });
+    expect(heroAxes).toEqual({
+      xCount: 9,
+      yCount: 6,
+      zCount: 6,
+      xLeftToRight: true,
+      yLeftToRight: true,
+      zLeftEdge: true,
+      zBottomToTop: true,
+    });
+
+    // Verify default pinned inspector displays sealed CFv2 Qwen2.5-3B 4K hero + Fenton-Wilkinson explainer.
+    const inspector = page.getByTestId('pareto3d-inspector');
+    await expect(inspector).toContainText('CFv2 Calibrated');
+    await expect(page.locator('body')).not.toContainText(/\(Ours\)/i);
+    await expect(page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByTestId('metric-comp')).toContainText('7.19x');
+    await expect(page.getByTestId('metric-retr')).toContainText('89.6%');
+    await expect(page.getByTestId('metric-agg')).toContainText('82.8%');
+    await expect(page.getByTestId('metric-mem')).toContainText('20.1 MiB');
+    await expect(page.getByTestId('metric-macro')).toContainText('78.0%');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 11.81');
+    await expect(page.getByTestId('method-explainer')).toContainText('Fenton-Wilkinson');
+    await expect(page.getByTestId('method-references')).toContainText('Paper PDF · forthcoming');
+    await expect(page.locator('body')).not.toContainText(/Context Folding 2\.0/i);
+
+    // Default mode is Labels: Hover with ONLY Hero + Oracle visible at rest.
+    const labelsBtn = page.getByTestId('toggle-labels');
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(labelsBtn).toContainText('Hover');
+    const restVisible = await visibleLabelIds(page);
+    expect(restVisible.sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+
+    // Cycle to Labels: All so all 16 method labels render with zero overlaps across all 4 camera views.
+    await labelsBtn.click();
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'all');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(labelsBtn).toContainText('All');
+    await page.waitForTimeout(260);
+    expect((await visibleLabelIds(page)).length).toBe(16);
+    await assertNoOverlayClipping(page);
+
+    // Clicking a floating 3D label (Quest) pins that method, opens the detail popover, and updates the inspector.
+    const questLabel = page.locator('.p3d-label[data-point-id="quest_query_aware"]');
+    await expect(questLabel).toBeVisible();
+    await questLabel.click();
+    await page.waitForTimeout(260);
+    await expect(inspector).toContainText('Quest (106% Stored KV)');
+    await expect(page.getByTestId('method-explainer')).toContainText('min and max metadata');
+    const questRef = page.locator(
+      '[data-testid="method-references"] a[href="https://arxiv.org/abs/2406.10774"]',
+    );
+    await expect(questRef).toBeVisible();
+    await expect(questRef).toHaveAttribute('target', '_blank');
+    await expect(questRef).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'false');
+
+    // Switch camera presets and check zero clipping on Side, Front & Top-Down views.
+    await page.locator('button[data-preset="side"]').click();
+    await expect(page.locator('button[data-preset="side"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(700);
+    await assertNoOverlayClipping(page);
+    const sideAxes = await page.evaluate(() => {
+      const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
+      const fRect = frame.getBoundingClientRect();
+      const midX = fRect.left + fRect.width / 2;
+      const midY = fRect.top + fRect.height / 2;
+      const ticks = Array.from(frame.querySelectorAll('.p3d-axis-tick'))
+        .filter((el) => {
+          const st = getComputedStyle(el);
+          return st.display !== 'none' && Number(st.opacity) >= 0.1;
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            axis: (el as HTMLElement).dataset.axis || '',
+            val: Number(el.textContent?.trim()),
+            cx: r.left + r.width / 2,
+            cy: r.top + r.height / 2,
+          };
+        });
+      const x = ticks.filter((t) => t.axis === 'x').sort((a, b) => a.val - b.val);
+      const z = ticks.filter((t) => t.axis === 'z').sort((a, b) => a.val - b.val);
+      return {
+        xCount: x.length,
+        zCount: z.length,
+        allXBottom: x.length > 0 && x.every((t) => t.cy > midY),
+        xLeftToRight: x.length >= 2 && x.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
+        allZLeft: z.length > 0 && z.every((t) => t.cx < midX),
+        zBottomToTop: z.length >= 2 && z.every((t, i, arr) => i === 0 || t.cy < arr[i - 1].cy),
+      };
+    });
+    expect(sideAxes).toEqual({
+      xCount: 9,
+      zCount: 6,
+      allXBottom: true,
+      xLeftToRight: true,
+      allZLeft: true,
+      zBottomToTop: true,
+    });
+
+    await page.locator('button[data-preset="front"]').click();
+    await expect(page.locator('button[data-preset="front"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(700);
+    await assertNoOverlayClipping(page);
+
+    // Pure wheel zoom in Front view keeps the viewing direction unchanged: Aggregation (z) ticks
+    // remain on the left edge and Exact Retrieval (y) ticks remain along the bottom, with no
+    // callout covering numeric ticks.
+    await page.getByTestId('pareto3d-frame').scrollIntoViewIfNeeded();
+    const frontFrameBox = (await page.getByTestId('pareto3d-frame').boundingBox())!;
+    const readFrontTickLayout = () =>
+      page.evaluate(() => {
+        const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
+        const fRect = frame.getBoundingClientRect();
+        const midX = fRect.left + fRect.width / 2;
+        const midY = fRect.top + fRect.height / 2;
+        const visible = (sel: string) =>
+          Array.from(frame.querySelectorAll(sel))
+            .filter((el) => {
+              const st = getComputedStyle(el);
+              return st.display !== 'none' && Number(st.opacity) >= 0.1;
+            })
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return {
+                axis: (el as HTMLElement).dataset.axis || '',
+                text: el.textContent?.trim() || '',
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+                cx: r.left + r.width / 2,
+                cy: r.top + r.height / 2,
+              };
+            });
+        const ticks = visible('.p3d-axis-tick');
+        const labels = visible('.p3d-label');
+        const zTicks = ticks.filter((t) => t.axis === 'z').sort((a, b) => Number(a.text) - Number(b.text));
+        const yTicks = ticks.filter((t) => t.axis === 'y').sort((a, b) => Number(a.text) - Number(b.text));
+        const overlaps = (a: { left: number; top: number; right: number; bottom: number }, b: { left: number; top: number; right: number; bottom: number }) =>
+          a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+        const labelTickCollisions: string[] = [];
+        for (const l of labels) {
+          for (const t of ticks) {
+            if (overlaps(l, t)) labelTickCollisions.push(`${l.text} <-> tick(${t.text})`);
+          }
+        }
+        return {
+          zCount: zTicks.length,
+          yCount: yTicks.length,
+          ySpan: yTicks.length >= 2 ? yTicks[yTicks.length - 1].cx - yTicks[0].cx : 0,
+          allZLeft: zTicks.length > 0 && zTicks.every((t) => t.cx < midX),
+          allYBottom: yTicks.length > 0 && yTicks.every((t) => t.cy > midY),
+          yLeftToRight:
+            yTicks.length >= 2 &&
+            yTicks.every((t, idx, arr) => idx === 0 || t.cx > arr[idx - 1].cx),
+          labelTickCollisions,
+        };
+      });
+
+    const frontBeforeWheel = await readFrontTickLayout();
+    expect(frontBeforeWheel).toEqual({
+      zCount: expect.any(Number),
+      yCount: expect.any(Number),
+      ySpan: expect.any(Number),
+      allZLeft: true,
+      allYBottom: true,
+      yLeftToRight: true,
+      labelTickCollisions: [],
+    });
+    expect(frontBeforeWheel.zCount).toBeGreaterThanOrEqual(4);
+    expect(frontBeforeWheel.yCount).toBeGreaterThanOrEqual(4);
+
+    // Target an unobstructed point on the WebGL canvas (avoiding floating .p3d-label buttons).
+    const frontCanvasX = frontFrameBox.x + 96;
+    const frontCanvasY = frontFrameBox.y + frontFrameBox.height / 2;
+    expect(
+      await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+        [frontCanvasX, frontCanvasY],
+      ),
+    ).toBe('CANVAS');
+    await page.mouse.move(frontCanvasX, frontCanvasY);
+    await page.mouse.wheel(0, -180);
+    await page.waitForTimeout(300);
+    await assertNoOverlayClipping(page);
+    const frontAfterWheel = await readFrontTickLayout();
+    expect(frontAfterWheel.ySpan).toBeGreaterThan(frontBeforeWheel.ySpan + 4);
+    expect(frontAfterWheel.allZLeft).toBe(true);
+    expect(frontAfterWheel.allYBottom).toBe(true);
+    expect(frontAfterWheel.yLeftToRight).toBe(true);
+    expect(frontAfterWheel.zCount).toBeGreaterThanOrEqual(4);
+    expect(frontAfterWheel.yCount).toBeGreaterThanOrEqual(4);
+    await page.mouse.wheel(0, 180);
+    await page.waitForTimeout(250);
+
+    // A small 6px drag in Front view keeps Aggregation on the left and Exact Retrieval on the bottom.
+    await page.mouse.move(frontCanvasX, frontCanvasY);
+    await page.mouse.down();
+    await page.mouse.move(frontCanvasX + 6, frontCanvasY, { steps: 3 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    await assertNoOverlayClipping(page);
+    const frontAfterDrag = await readFrontTickLayout();
+    expect(frontAfterDrag.allZLeft).toBe(true);
+    expect(frontAfterDrag.allYBottom).toBe(true);
+    expect(frontAfterDrag.yLeftToRight).toBe(true);
+    expect(frontAfterDrag.zCount).toBeGreaterThanOrEqual(4);
+    expect(frontAfterDrag.yCount).toBeGreaterThanOrEqual(4);
+
+    await page.locator('button[data-preset="top"]').click();
+    await expect(page.locator('button[data-preset="top"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(700);
+    await page.getByTestId('pareto3d-frame').scrollIntoViewIfNeeded();
+    await assertNoOverlayClipping(page);
+
+    // Top-Down keeps KV Compression (x) 1->9 along bottom and Exact Retrieval (y) 0->100
+    // bottom-to-top on the left edge; wheel zoom changes projected scale while preserving
+    // those axes, and a small 6px drag never flips the Retrieval axis off the left edge.
+    const readTopTickLayout = () =>
+      page.evaluate(() => {
+        const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
+        const fRect = frame.getBoundingClientRect();
+        const midX = fRect.left + fRect.width / 2;
+        const midY = fRect.top + fRect.height / 2;
+        const ticks = Array.from(frame.querySelectorAll('.p3d-axis-tick'))
+          .filter((el) => {
+            const st = getComputedStyle(el);
+            return st.display !== 'none' && Number(st.opacity) >= 0.1;
+          })
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return {
+              axis: (el as HTMLElement).dataset.axis || '',
+              val: Number(el.textContent?.trim()),
+              cx: r.left + r.width / 2,
+              cy: r.top + r.height / 2,
+            };
+          });
+        const x = ticks.filter((t) => t.axis === 'x').sort((a, b) => a.val - b.val);
+        const y = ticks.filter((t) => t.axis === 'y').sort((a, b) => a.val - b.val);
+        return {
+          xCount: x.length,
+          yCount: y.length,
+          xSpan: x.length >= 2 ? x[x.length - 1].cx - x[0].cx : 0,
+          ySpan: y.length >= 2 ? y[0].cy - y[y.length - 1].cy : 0,
+          allXBottom: x.length > 0 && x.every((t) => t.cy > midY),
+          xLeftToRight: x.length >= 2 && x.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
+          allYLeft: y.length > 0 && y.every((t) => t.cx < midX),
+          yBottomToTop: y.length >= 2 && y.every((t, i, arr) => i === 0 || t.cy < arr[i - 1].cy),
+        };
+      });
+    const topBeforeWheel = await readTopTickLayout();
+    expect(topBeforeWheel).toEqual({
+      xCount: 9,
+      yCount: 6,
+      xSpan: expect.any(Number),
+      ySpan: expect.any(Number),
+      allXBottom: true,
+      xLeftToRight: true,
+      allYLeft: true,
+      yBottomToTop: true,
+    });
+    const topFrameBox = (await page.getByTestId('pareto3d-frame').boundingBox())!;
+    const topCanvasX = topFrameBox.x + 96;
+    const topCanvasY = topFrameBox.y + topFrameBox.height / 2;
+    expect(
+      await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+        [topCanvasX, topCanvasY],
+      ),
+    ).toBe('CANVAS');
+    await page.mouse.move(topCanvasX, topCanvasY);
+    await page.mouse.wheel(0, -180);
+    await page.waitForTimeout(300);
+    await assertNoOverlayClipping(page);
+    const topAfterWheel = await readTopTickLayout();
+    expect(topAfterWheel.xSpan).toBeGreaterThan(topBeforeWheel.xSpan + 4);
+    expect(topAfterWheel.ySpan).toBeGreaterThan(topBeforeWheel.ySpan + 4);
+    expect(topAfterWheel.allXBottom).toBe(true);
+    expect(topAfterWheel.xLeftToRight).toBe(true);
+    expect(topAfterWheel.allYLeft).toBe(true);
+    expect(topAfterWheel.yBottomToTop).toBe(true);
+    await page.mouse.wheel(0, 180);
+    await page.waitForTimeout(250);
+
+    // Small 6px drag in Top-Down keeps Exact Retrieval anchored on the left edge.
+    await page.mouse.move(topCanvasX, topCanvasY);
+    await page.mouse.down();
+    await page.mouse.move(topCanvasX + 6, topCanvasY, { steps: 3 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    await assertNoOverlayClipping(page);
+    const topAfterDrag = await readTopTickLayout();
+    expect(topAfterDrag.allXBottom).toBe(true);
+    expect(topAfterDrag.xLeftToRight).toBe(true);
+    expect(topAfterDrag.allYLeft).toBe(true);
+    expect(topAfterDrag.yBottomToTop).toBe(true);
+    expect(topAfterDrag.yCount).toBe(6);
+
+    await page.locator('button[data-preset="hero"]').click();
+    await page.waitForTimeout(650);
+
+    // Volume toggle is removed; verify toolbar only exposes presets + Labels, Orbit, Reset.
+    await expect(page.getByTestId('toggle-dominated-volume')).toHaveCount(0);
+    await expect(page.getByTestId('toggle-auto-orbit')).toBeVisible();
+
+    // Cycle Labels: All -> Labels: Off and verify callouts + leaders hide cleanly,
+    // then Reset restores default Labels: Hover (2 anchor labels).
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'all');
+    await labelsBtn.click();
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'off');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(labelsBtn).toContainText('Off');
+    await page.waitForTimeout(450);
+    const hiddenCheck = await page.evaluate(() => {
+      const labels = Array.from(document.querySelectorAll('.p3d-label'));
+      const leaders = Array.from(document.querySelectorAll('.p3d-leaders line'));
+      return {
+        visibleLabels: labels.filter((el) => Number(getComputedStyle(el).opacity) > 0.05).length,
+        visibleLeaders: leaders.filter((el) => Number(el.getAttribute('opacity') || '0') > 0.05).length,
+        allAriaHidden: labels.every((el) => el.getAttribute('aria-hidden') === 'true'),
+      };
+    });
+    expect(hiddenCheck).toEqual({
+      visibleLabels: 0,
+      visibleLeaders: 0,
+      allAriaHidden: true,
+    });
+    // Cycling once more returns to Labels: Hover.
+    await labelsBtn.click();
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(labelsBtn).toContainText('Hover');
+    // Reset restores default Labels: Hover with ONLY Hero + Oracle visible.
+    await page.getByTestId('reset-view').click();
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(450);
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    await assertNoOverlayClipping(page);
+
+    // Select Full KV via inspector dropdown and verify model-specific Hugging Face link updates across datasets.
+    await page.getByLabel('Inspect method').selectOption('full_kv');
+    await page.waitForTimeout(260);
+    await expect(inspector).toContainText('Full KV (100% Oracle)');
+    await expect(page.getByTestId('metric-comp')).toContainText('1.00x');
+    await expect(page.getByTestId('metric-mem')).toContainText('144.4 MiB');
+    await expect(
+      page.locator(
+        '[data-testid="method-references"] a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]',
+      ),
+    ).toBeVisible();
+
+    // Switch to sealed CF2 Qwen2.5-3B (16K) tab and verify 8.19x metrics + KVMerger arXiv link.
+    const qwen3b16kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]');
+    await qwen3b16kTab.click();
+    await expect(qwen3b16kTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(page.getByTestId('metric-mem')).toContainText('576.5 MiB');
+    await page.getByLabel('Inspect method').selectOption('cf2_c2b_unified');
+    await page.waitForTimeout(260);
+    await expect(page.getByTestId('metric-comp')).toContainText('8.19x');
+    await expect(page.getByTestId('metric-retr')).toContainText('79.2%');
+    await expect(page.getByTestId('metric-agg')).toContainText('76.1%');
+    await expect(page.getByTestId('metric-macro')).toContainText('64.9%');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 12.71');
+    await page.getByLabel('Inspect method').selectOption('kvmerger_cosine');
+    await page.waitForTimeout(260);
+    await expect(
+      page.locator('[data-testid="method-references"] a[href="https://arxiv.org/abs/2407.08454"]'),
+    ).toBeVisible();
+    await assertNoOverlayClipping(page);
+
+    // Switch to Qwen2.5-7B (4K, 8K, 16K) sealed tabs and verify CFv1 scaling metrics.
+    const qwen7bTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]');
+    await qwen7bTab.click();
+    await expect(qwen7bTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(inspector).toContainText('CFv1');
+    await expect(page.getByTestId('metric-comp')).toContainText('7.37x');
+    await expect(page.getByTestId('metric-agg')).toContainText('77.2%');
+    await assertNoOverlayClipping(page);
+
+    const qwen7b16kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_16k"]');
+    await qwen7b16kTab.click();
+    await expect(qwen7b16kTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(page.getByTestId('metric-comp')).toContainText('8.28x');
+    await expect(page.getByTestId('metric-mem')).toContainText('108.4 MiB');
+    await assertNoOverlayClipping(page);
+
+    const qwen7b8kTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b_8k"]');
+    await qwen7b8kTab.click();
+    await expect(qwen7b8kTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(850);
+    await expect(page.getByTestId('metric-comp')).toContainText('8.62x');
+    await expect(page.getByTestId('metric-agg')).toContainText('51.7%');
+    await assertNoOverlayClipping(page);
+
+    // Switch to SmolLM2-1.7B (4K) cleanly and verify HF link on Full KV.
+    const smolTab = page.locator('button[role="tab"][data-dataset="smollm2_1_7b"]');
+    await smolTab.click();
+    await expect(smolTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('metric-comp')).toContainText('7.80x');
+    await expect(page.getByTestId('metric-mem')).toContainText('99.1 MiB');
+    await page.getByLabel('Inspect method').selectOption('full_kv');
+    await page.waitForTimeout(260);
+    await expect(
+      page.locator(
+        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]',
+      ),
+    ).toBeVisible();
+
+    // Interactive 3-Stage Mechanism Visual switches stages and phase/replay comparison toggles cleanly.
+    const mech = page.getByTestId('mechanism-diagram');
+    await expect(mech).toBeVisible();
+    await mech.locator('button[data-stage="phase-readout"]').click();
+    await expect(mech).toContainText('quenched Fenton-Wilkinson');
+    await expect(mech).toContainText('SCHEMATIC BAND RETENTION');
+    await mech.getByTestId('phase-mode-naive').click();
+    await expect(mech).toContainText('Naive average cancels opposite phases');
+    await mech.locator('button[data-stage="atoms-replay"]').click();
+    await expect(mech).toContainText('zero double-counting');
+    await mech.getByTestId('replay-mode-off').click();
+    await expect(mech).toContainText('Toggle Query Replay On');
+
+    // Concept Guide tabs switch cleanly across all 4 topics (click + keyboard ArrowRight).
+    const guide = page.getByTestId('concept-guide');
+    const guideTabs = guide.locator('[role="tab"]');
+    await expect(guideTabs).toHaveCount(4);
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('193 GiB');
+
+    await guideTabs.nth(1).click();
+    await expect(guideTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('Pareto dominance');
+
+    await guideTabs.nth(1).press('ArrowRight');
+    await expect(guideTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('1D dynamic programming');
+
+    await guideTabs.nth(3).click();
+    await expect(guideTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('strict_byte_match=True');
+
+    // Footer shows StudioButton links (< Back to Papers + JJH DIGITAL >) alongside click-to-reveal Email.
+    const footerBack = page.locator('.paper-footer a.studio-btn[href="/papers"]');
+    const footerHome = page.locator('.paper-footer a.studio-btn[href="/"]');
+    await expect(footerBack).toBeVisible();
+    await expect(footerBack).toContainText('Back to Papers');
+    await expect(footerHome).toBeVisible();
+    await expect(footerHome).toContainText('JJH DIGITAL');
+
+    const footerEmail = page.locator('.paper-footer button.homepage-email-button');
+    await expect(footerEmail).toHaveAttribute('data-variant', 'click-reveal');
+    await footerEmail.click();
+    await expect(footerEmail).toHaveAttribute('data-expanded', 'true');
+    await expect(footerEmail).toHaveAttribute('data-copied', 'true');
+    await expect(page.locator('.paper-footer .email-feedback')).toHaveText('Copied to clipboard');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('jake@jjhdigital.com');
+    await expect(page).toHaveURL(/\/papers\/context-folding$/);
+
+    // Verify all controls, disclosure toggle, and reference links meet >= 44px touch target height.
+    const smallButtons = await page.evaluate(() => {
+      const buttons = Array.from(
+        document.querySelectorAll(
+          '.specimen-btn, .specimen-paper-btn, .paper-nav a, .paper-footer a.studio-btn, [data-testid="cfv1-disclosure-toggle"], .concept-guide-tab, .specimen-ref-link, .paper-protocol-link',
+        ),
+      );
+      return buttons
+        .filter((el) => el.getBoundingClientRect().height < 43.5)
+        .map((el) => `${el.textContent?.trim()}: ${Math.round(el.getBoundingClientRect().height)}px`);
+    });
+    expect(smallButtons).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  for (const vp of [
+    { name: '402x874', width: 402, height: 874 },
+    { name: '390x844', width: 390, height: 844 },
+  ]) {
+    test(`keeps projected labels strictly inside frame with zero horizontal overflow at ${vp.name}`, async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (err) => errors.push(err.message));
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') errors.push(msg.text());
+      });
+
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/papers/context-folding');
+      await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(850);
+      await assertNoOverlayClipping(page);
+
+      // Select Atomic Spans Only (P1) on default sealed CF2 3B 4K and verify strict containment.
+      await page.getByLabel('Inspect method').selectOption('sparse_only');
+      await page.waitForTimeout(260);
+      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
+      await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
+      await assertNoOverlayClipping(page);
+
+      // Verify all mobile tab rails are bounded to viewport width and actually scroll horizontally.
+      const scrollCheck = await page.evaluate(() => {
+        const rails = ['.specimen-datasets', '.mechanism-tablist', '.concept-guide-tablist'];
+        return rails.map((sel) => {
+          const el = document.querySelector(sel) as HTMLElement | null;
+          if (!el) return { sel, missing: true };
+          const before = el.scrollLeft;
+          el.scrollLeft = 180;
+          const after = el.scrollLeft;
+          el.scrollLeft = 0;
+          return {
+            sel,
+            bounded: el.clientWidth <= window.innerWidth,
+            overflows: el.scrollWidth > el.clientWidth,
+            scrolled: after > before,
+          };
+        });
+      });
+      for (const r of scrollCheck) {
+        expect(r).toEqual({ sel: r.sel, bounded: true, overflows: true, scrolled: true });
+      }
+
+      // Verify vertical touch scroll is not trapped by OrbitControls on mobile, and iOS
+      // address-bar viewport height shifts do not resize the 3D frame or clear the WebGL buffer.
+      const touchAction = await page.evaluate(() => {
+        const canvas = document.querySelector('[data-testid="pareto3d-frame"] canvas') as HTMLCanvasElement | null;
+        return canvas ? getComputedStyle(canvas).touchAction : '';
+      });
+      expect(touchAction).toBe('pan-y');
+
+      const stableBefore = await page.evaluate(() => {
+        const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+        const canvas = frame.querySelector('canvas') as HTMLCanvasElement;
+        return {
+          h: Math.round(frame.getBoundingClientRect().height),
+          cw: canvas.width,
+          ch: canvas.height,
+        };
+      });
+      for (const h of [vp.height - 84, vp.height - 40, vp.height]) {
+        await page.setViewportSize({ width: vp.width, height: h });
+        await page.waitForTimeout(60);
+        const snap = await page.evaluate(() => {
+          const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+          const canvas = frame.querySelector('canvas') as HTMLCanvasElement;
+          return {
+            h: Math.round(frame.getBoundingClientRect().height),
+            cw: canvas.width,
+            ch: canvas.height,
+          };
+        });
+        expect(snap).toEqual(stableBefore);
+      }
+
+      // Switch to sealed CF2 3B 16K on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
+      await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').click();
+      await page.waitForTimeout(850);
+      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
+      await expect(page.getByTestId('metric-agg')).toContainText('22.8%');
+      await page.getByLabel('Inspect method').selectOption('cf2_c2b_unified');
+      await page.waitForTimeout(260);
+      await expect(page.getByTestId('metric-agg')).toContainText('76.1%');
+      await assertNoOverlayClipping(page);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('shows the 3D Pareto frontier tooltip on hover, click, and keyboard, strictly inside the frame at 1440x900', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/papers/context-folding');
+    const frame = page.getByTestId('pareto3d-frame');
+    await expect(frame.locator('canvas')).toBeVisible({ timeout: 10_000 });
+    await frame.scrollIntoViewIfNeeded();
+
+    const tip = frame.locator('.p3d-frontier-tip');
+    const handle = frame.locator('.p3d-frontier-handle');
+    await expect(tip).toBeHidden();
+    expect((await readFrontierTip(page)).open).toBe(false);
+
+    // Hovering the ridge on the canvas (not a label, not the handle) opens the plate.
+    const ridgePoint = await activateRidge(page, 'hover');
+    await expect(tip).toBeVisible();
+    let snap = await readFrontierTip(page);
+    expectFrontierCopy(snap.text);
+    expect(snap.insideFrame).toBe(true);
+    expect(snap.horizontalOverflow).toBe(false);
+    await expect(frame.locator('.p3d-canvas-wrap')).toHaveClass(/p3d-hovering/);
+    // The ridge is not a method: the inspector stays on the pinned hero.
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('CFv2 Calibrated');
+    await expect(page.getByTestId('metric-comp')).toContainText('7.19x');
+
+    // Leaving the ridge closes it again.
+    await page.mouse.move(ridgePoint.x, (await frame.boundingBox())!.y + 6);
+    await expect(tip).toBeHidden();
+
+    // Pillars keep hit-test priority: a method callout still hovers that method, not the ridge.
+    await frame.locator('.p3d-label[data-point-id="full_kv"]').hover();
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Full KV (100% Oracle)');
+    await expect(tip).toBeHidden();
+
+    // A click pins the plate so it survives the pointer leaving; Escape dismisses it.
+    await page.mouse.move(ridgePoint.x, ridgePoint.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(ridgePoint.x, (await frame.boundingBox())!.y + 6);
+    await page.waitForTimeout(200);
+    await expect(tip).toBeVisible();
+    await expect(handle).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await expect(handle).toHaveAttribute('aria-expanded', 'false');
+
+    // Keyboard: the ridge handle is a real button that opens the same plate.
+    await expect(handle).toHaveAttribute('aria-label', /3D Pareto frontier, 3 non-dominated methods/);
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    await expect(tip).toBeVisible();
+    await expect(handle).toHaveAttribute('aria-expanded', 'true');
+    snap = await readFrontierTip(page);
+    expectFrontierCopy(snap.text);
+    expect(snap.insideFrame).toBe(true);
+
+    // The plate stays inside the frame from every camera preset and on dark paper.
+    for (const preset of ['top', 'side', 'front', 'hero']) {
+      await page.locator(`button[data-preset="${preset}"]`).focus();
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(700);
+      await handle.focus();
+      await page.keyboard.press('Enter');
+      await expect(tip).toBeVisible();
+      snap = await readFrontierTip(page);
+      expect(snap.insideFrame, `Tooltip left the frame in ${preset} view`).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(tip).toBeHidden();
+    }
+
+    // Switching benchmark rebuilds the ridge and its copy; nothing stays pinned.
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    await expect(tip).toBeVisible();
+    await page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]').click();
+    await expect(tip).toBeHidden();
+    await page.waitForTimeout(1000);
+    await activateRidge(page, 'hover');
+    snap = await readFrontierTip(page);
+    expect(snap.text).toContain('2 non-dominated methods');
+    expect(snap.text).toContain('Full KV (Oracle) to CFv1 Compression +6.37x');
+    expect(snap.insideFrame).toBe(true);
+
+    await expect(page.locator('body')).not.toContainText('—');
+    expect(errors).toEqual([]);
+  });
+
+  test.describe('frontier tooltip on touch', () => {
+    test.use({ hasTouch: true });
+
+    for (const vp of [
+      { name: '390x844', width: 390, height: 844 },
+      { name: '375x667', width: 375, height: 667 },
+    ]) {
+      test(`pins the 3D Pareto frontier tooltip on tap, strictly inside the frame with zero horizontal overflow at ${vp.name}`, async ({
+        page,
+      }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (err) => errors.push(err.message));
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') errors.push(msg.text());
+        });
+
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.goto('/papers/context-folding');
+        const frame = page.getByTestId('pareto3d-frame');
+        await expect(frame.locator('canvas')).toBeVisible({ timeout: 10_000 });
+        await frame.scrollIntoViewIfNeeded();
+
+        const tip = frame.locator('.p3d-frontier-tip');
+        const handle = frame.locator('.p3d-frontier-handle');
+        await expect(tip).toBeHidden();
+
+        // Tapping the ridge itself pins the plate.
+        await activateRidge(page, 'tap');
+        await expect(tip).toBeVisible();
+        let snap = await readFrontierTip(page);
+        expectFrontierCopy(snap.text);
+        expect(snap.insideFrame).toBe(true);
+        expect(snap.horizontalOverflow).toBe(false);
+        await assertNoOverlayClipping(page);
+
+        // Tapping empty paper elsewhere in the stage dismisses it.
+        const box = (await frame.boundingBox())!;
+        await page.touchscreen.tap(box.x + 12, box.y + box.height - 12);
+        await expect(tip).toBeHidden();
+
+        // The ridge handle opens the same plate; on coarse pointers it is a 44px target.
+        const target = await handle.evaluate((el) => {
+          const inset = parseFloat(getComputedStyle(el, '::after').top);
+          return {
+            coarse: window.matchMedia('(pointer: coarse)').matches,
+            size: el.getBoundingClientRect().height - inset * 2,
+          };
+        });
+        expect(target.size).toBeGreaterThanOrEqual(target.coarse ? 44 : 28);
+        await handle.tap();
+        await expect(tip).toBeVisible();
+        await expect(handle).toHaveAttribute('aria-expanded', 'true');
+        snap = await readFrontierTip(page);
+        expect(snap.insideFrame).toBe(true);
+        expect(snap.horizontalOverflow).toBe(false);
+
+        // Tapping outside the stage dismisses it too; cycle labels back to hover.
+        await page.getByTestId('toggle-labels').tap();
+        await expect(tip).toBeHidden();
+        await page.getByTestId('toggle-labels').tap();
+        await page.getByTestId('toggle-labels').tap();
+
+        // Sealed 16K frontier: the plate still fits the phone frame with its three methods.
+        await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').tap();
+        await page.waitForTimeout(1000);
+        await handle.tap();
+        await expect(tip).toBeVisible();
+        snap = await readFrontierTip(page);
+        expect(snap.text).toContain('Full KV (Oracle) to CFv2 Unified Compression +7.19x');
+        expect(snap.text).toContain('Atomic Spans (P1) 8.20x');
+        expect(snap.insideFrame).toBe(true);
+        expect(snap.horizontalOverflow).toBe(false);
+        expect(errors).toEqual([]);
+      });
+    }
+  });
+
+  test('honors prefers-reduced-motion: reduce with immediate settle', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/papers/context-folding');
+    await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
+    await page.getByLabel('Inspect method').selectOption('h2o_age_norm');
+    // Immediately settled without decode frames.
+    await expect(page.getByTestId('metric-comp')).toContainText('6.70x');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.84');
+
+    // The frontier ridge is fully drawn at once, and its plate opens without a fade.
+    const handle = page.locator('.p3d-frontier-handle');
+    await expect(handle).toHaveCSS('opacity', '1');
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    const tip = page.locator('.p3d-frontier-tip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveCSS('transition-duration', '0s');
+    await expect(tip).toContainText('3D Pareto Frontier');
+
+    // Floating labels and the inline detail popover also honor reduced motion (0s transitions).
+    const heroLabel = page.locator('.p3d-label[data-point-id="cf2_c2c_calibrated"]');
+    await expect(heroLabel).toHaveCSS('transition-duration', '0s');
+    await heroLabel.click();
+    const pop = page.getByTestId('method-detail-popover');
+    await expect(pop).toHaveAttribute('data-open', 'true');
+    await expect(pop).toHaveCSS('transition-duration', '0s');
+  });
+
+  test('reveals non-anchor labels on 3D pillar hover, holds >=3s after hover-out with label-hover pause, fades cleanly with zero idle rAF burn, and distinguishes node vs label clicks at 1440x900', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/papers/context-folding');
+    const frame = page.getByTestId('pareto3d-frame');
+    await expect(frame.locator('canvas')).toBeVisible({ timeout: 10_000 });
+    await frame.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(900);
+
+    // 1. Default Hover mode: ONLY Hero + Oracle visible at rest.
+    const labelsBtn = page.getByTestId('toggle-labels');
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+
+    const fBox = (await frame.boundingBox())!;
+    const emptyX = fBox.x + 16;
+    const emptyY = fBox.y + 16;
+
+    // 2. Hover a non-anchor 3D pillar (quest_query_aware) -> reveals its floating label immediately.
+    const questPt = await pillarClientPoint(page, 'quest_query_aware');
+    expect(questPt.hitTag).toBe('CANVAS');
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.waitForTimeout(220);
+
+    const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+    expect((await visibleLabelIds(page)).sort()).toEqual([
+      'cf2_c2c_calibrated',
+      'full_kv',
+      'quest_query_aware',
+    ]);
+    await assertNoOverlayClipping(page);
+
+    // 3. Move pointer off pillar onto empty canvas -> holds >=3s with ZERO idle rAF burn during hold.
+    await page.mouse.move(emptyX, emptyY);
+    await page.waitForTimeout(500);
+
+    const idleRafCount = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const origRaf = window.requestAnimationFrame.bind(window);
+          let calls = 0;
+          window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+            calls += 1;
+            return origRaf(cb);
+          }) as typeof window.requestAnimationFrame;
+          setTimeout(() => {
+            window.requestAnimationFrame = origRaf;
+            resolve(calls);
+          }, 900);
+        }),
+    );
+    expect(idleRafCount).toBe(0);
+
+    // At t ~ 1.4s after hover-out (inside 3s hold), label is STILL fully visible.
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+
+    // 4. Move pointer onto the lingering floating label itself -> pauses/cancels the 3s decay timer!
+    const qLabelBox = (await questLabel.boundingBox())!;
+    await page.mouse.move(qLabelBox.x + qLabelBox.width / 2, qLabelBox.y + qLabelBox.height / 2);
+    await page.waitForTimeout(3400);
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+
+    // 5. Move pointer off floating label -> holds >=3s, then fades cleanly back out after ~3.6s.
+    await page.mouse.move(emptyX, emptyY);
+    await page.waitForTimeout(1500);
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+
+    await page.waitForTimeout(2300);
+    await expect(questLabel).toHaveAttribute('data-shown', 'false');
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+
+    // 6. Distinct Click UX (Node): clicking a non-anchor 3D pillar PINS its label (survives >3.5s)
+    // and updates the inspector WITHOUT opening the detail popover.
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(emptyX, emptyY);
+    await page.waitForTimeout(220);
+
+    await expect(questLabel).toHaveClass(/is-pinned/);
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+    expect((await readMethodPopover(page)).open).toBe(false);
+
+    // Stays pinned well past 3.5s!
+    await page.waitForTimeout(3500);
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+    await expect(questLabel).toHaveClass(/is-pinned/);
+
+    // Clicking the same already-pinned non-anchor pillar again unpins it cleanly.
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(questLabel).not.toHaveClass(/is-pinned/);
+
+    // Re-pin Quest pillar, then test Distinct Click UX (Floating Label): opens drafting-plate popover.
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(180);
+    await expect(questLabel).toHaveClass(/is-pinned/);
+
+    await questLabel.click();
+    await page.waitForTimeout(220);
+
+    const popSnap = await readMethodPopover(page);
+    expect(popSnap.open).toBe(true);
+    expect(popSnap.pointId).toBe('quest_query_aware');
+    expect(popSnap.insideFrame).toBe(true);
+    expect(popSnap.horizontalOverflow).toBe(false);
+    expect(popSnap.text).toContain('Quest (106% Stored KV)');
+    expect(popSnap.text).toContain('O(L) Storage');
+    expect(popSnap.text).toContain('min and max metadata');
+    expect(popSnap.text).toContain('153.1 MiB');
+    expect(popSnap.text).not.toMatch(/[\u2012-\u2015]/);
+    expect(popSnap.text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
+
+    const popLink = page.locator(
+      '[data-testid="method-detail-popover"] a[href="https://arxiv.org/abs/2406.10774"]',
+    );
+    await expect(popLink).toBeVisible();
+    await expect(popLink).toHaveAttribute('target', '_blank');
+    await expect(popLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    // 7. Mutual exclusion with 3D Pareto Frontier tooltip.
+    const handle = frame.locator('.p3d-frontier-handle');
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(180);
+    expect((await readFrontierTip(page)).open).toBe(true);
+    expect((await readMethodPopover(page)).open).toBe(false);
+
+    // Clicking a visible floating label (Oracle) opens its popover, moves focus inside, and dismisses the frontier tooltip!
+    const oracleLabel = frame.locator('.p3d-label[data-point-id="full_kv"]');
+    await oracleLabel.click();
+    await page.waitForTimeout(180);
+    expect((await readMethodPopover(page)).open).toBe(true);
+    expect((await readMethodPopover(page)).pointId).toBe('full_kv');
+    expect((await readFrontierTip(page)).open).toBe(false);
+    await expect(page.locator('.p3d-mp-close')).toBeFocused();
+
+    // Escape dismisses the popover cleanly and restores keyboard focus to the triggering floating label.
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(180);
+    expect((await readMethodPopover(page)).open).toBe(false);
+    await expect(oracleLabel).toBeFocused();
+
+    // Closing via the Close button also restores focus to the triggering floating label.
+    await oracleLabel.click();
+    await expect(page.locator('.p3d-mp-close')).toBeFocused();
+    await page.locator('.p3d-mp-close').click();
+    expect((await readMethodPopover(page)).open).toBe(false);
+    await expect(oracleLabel).toBeFocused();
+
+    // 8. Re-open Quest popover and test View in table scroll + highlight + keyboard focus on target row.
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(160);
+    await questLabel.click();
+    await page.waitForTimeout(180);
+    expect((await readMethodPopover(page)).open).toBe(true);
+    await expect(page.locator('.p3d-mp-close')).toBeFocused();
+
+    await page.getByTestId('method-popover-jump-table').click();
+    const tableRow = page.locator(
+      '.paper-table[data-dataset="qwen2_5_3b"] tr[data-method-id="quest_query_aware"]',
+    );
+    await expect(tableRow).toHaveClass(/is-row-highlighted/);
+    await expect(tableRow).toHaveAttribute('tabindex', '-1');
+    await expect(tableRow).toBeFocused();
+    await expect
+      .poll(
+        () =>
+          tableRow.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top >= -40 && r.bottom <= window.innerHeight + 40;
+          }),
+        { timeout: 3000 },
+      )
+      .toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test.describe('mobile tap pillar and floating label popover UX', () => {
+    test.use({ hasTouch: true });
+
+    for (const vp of [
+      { name: '390x844', width: 390, height: 844 },
+      { name: '375x667', width: 375, height: 667 },
+    ]) {
+      test(`taps 3D pillar to pin label, taps label to open stage-clamped popover, and dismisses cleanly on ${vp.name}`, async ({
+        page,
+      }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (err) => errors.push(err.message));
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') errors.push(msg.text());
+        });
+
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.goto('/papers/context-folding');
+        const frame = page.getByTestId('pareto3d-frame');
+        await expect(frame.locator('canvas')).toBeVisible({ timeout: 10_000 });
+        await frame.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(900);
+
+        // Default Hover mode shows ONLY Hero + Oracle at rest.
+        expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+        await assertNoOverlayClipping(page);
+
+        // Tap a non-anchor 3D pillar (quest_query_aware) -> reveals & pins label + updates inspector.
+        const questPt = await pillarClientPoint(page, 'quest_query_aware');
+        expect(questPt.hitTag).toBe('CANVAS');
+        await page.touchscreen.tap(questPt.x, questPt.y);
+        await page.waitForTimeout(260);
+
+        const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
+        await expect(questLabel).toHaveAttribute('data-shown', 'true');
+        await expect(questLabel).toHaveClass(/is-pinned/);
+        await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+        expect((await readMethodPopover(page)).open).toBe(false);
+        await assertNoOverlayClipping(page);
+
+        // Tap the visible floating label -> opens stage-clamped detail popover with >=44px action buttons.
+        await questLabel.tap();
+        await page.waitForTimeout(260);
+
+        const popSnap = await readMethodPopover(page);
+        expect(popSnap.open).toBe(true);
+        expect(popSnap.pointId).toBe('quest_query_aware');
+        expect(popSnap.insideFrame).toBe(true);
+        expect(popSnap.horizontalOverflow).toBe(false);
+
+        const touchSizes = await page.evaluate(() => {
+          const closeBtn = document.querySelector('.p3d-mp-close') as HTMLElement;
+          const jumpBtn = document.querySelector('[data-testid="method-popover-jump-table"]') as HTMLElement;
+          return {
+            closeH: Math.round(closeBtn.getBoundingClientRect().height),
+            jumpH: Math.round(jumpBtn.getBoundingClientRect().height),
+          };
+        });
+        expect(touchSizes.closeH).toBeGreaterThanOrEqual(44);
+        expect(touchSizes.jumpH).toBeGreaterThanOrEqual(44);
+
+        // First tap on exposed empty stage canvas dismisses popover FIRST while keeping pinned label visible.
+        const emptyStagePt = await page.evaluate(() => {
+          const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+          const f = frame.getBoundingClientRect();
+          const candidates = [
+            { x: f.left + 12, y: f.bottom - 10 },
+            { x: f.left + 12, y: f.top + 10 },
+            { x: f.right - 12, y: f.bottom - 10 },
+            { x: f.right - 12, y: f.top + 10 },
+            { x: f.left + 4, y: f.top + f.height / 2 },
+          ];
+          for (const pt of candidates) {
+            if (document.elementFromPoint(pt.x, pt.y)?.tagName === 'CANVAS') return pt;
+          }
+          return { x: f.left + 12, y: f.bottom - 10 };
+        });
+        await page.touchscreen.tap(emptyStagePt.x, emptyStagePt.y);
+        await page.waitForTimeout(220);
+        expect((await readMethodPopover(page)).open).toBe(false);
+        await expect(questLabel).toHaveClass(/is-pinned/);
+
+        // Second tap on empty stage unpins the non-anchor label (back to 2 anchors).
+        await page.touchscreen.tap(emptyStagePt.x, emptyStagePt.y);
+        await page.waitForTimeout(450);
+        await expect(questLabel).not.toHaveClass(/is-pinned/);
+        expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+
+        // Labels: All on mobile is visibly distinct from Hover by revealing non-dominated Pareto frontier nodes without clipping.
+        const mobileLabelsBtn = page.getByTestId('toggle-labels');
+        await mobileLabelsBtn.tap();
+        await expect(mobileLabelsBtn).toHaveAttribute('data-label-mode', 'all');
+        await page.waitForTimeout(260);
+        expect((await visibleLabelIds(page)).sort()).toEqual([
+          'cf2_c2c_calibrated',
+          'full_kv',
+          'hybrid_novel',
+        ]);
+        await assertNoOverlayClipping(page);
+        expect(errors).toEqual([]);
+      });
+    }
+  });
+
+  test('renders clear CFv2 headings, collapsible CFv1 scaling archive with View in table auto-expand, and StudioButton footer on desktop and mobile', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/papers/context-folding');
+    await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
+
+    // Primary CFv2 headings are immediately visible and unmistakable.
+    await expect(page.getByRole('heading', { level: 2, name: 'Sealed CFv2 4K results' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Sealed CFv2 16K results' })).toBeVisible();
+
+    // CFv1 archive starts collapsed cleanly with aria-expanded="false".
+    const disclosure = page.getByTestId('cfv1-disclosure');
+    const toggle = page.getByTestId('cfv1-disclosure-toggle');
+    await expect(disclosure).toHaveAttribute('data-open', 'false');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toContainText('Earlier CFv1 scaling results (5 sealed runs)');
+    await expect(toggle).toContainText('Show 5 tables');
+
+    // Clicking toggles open revealing all 5 CFv1 tables with explicit CFv1 headings.
+    await toggle.click();
+    await expect(disclosure).toHaveAttribute('data-open', 'true');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toContainText('Hide 5 tables');
+    for (const heading of [
+      'CFv1 scaling: Qwen2.5-7B (4K)',
+      'CFv1 scaling: Qwen2.5-7B (8K)',
+      'CFv1 scaling: Qwen2.5-7B (16K)',
+      'CFv1 scaling: SmolLM2-1.7B (4K)',
+      'CFv1 scaling: SmolLM2-1.7B (8K)',
+    ]) {
+      await expect(disclosure.getByRole('heading', { level: 3, name: heading })).toBeVisible();
+    }
+
+    // Clicking toggles back closed cleanly.
+    await toggle.click();
+    await expect(disclosure).toHaveAttribute('data-open', 'false');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toContainText('Show 5 tables');
+
+    // View in table on a CFv1 dataset method auto-expands the CFv1 collapse, highlights, and scrolls to the row.
+    const qwen7bTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]');
+    await qwen7bTab.scrollIntoViewIfNeeded();
+    await qwen7bTab.click();
+    await page.waitForTimeout(850);
+
+    const cfv1HeroLabel = page.locator('.p3d-label[data-point-id="hybrid_novel"]');
+    await expect(cfv1HeroLabel).toBeVisible();
+    await cfv1HeroLabel.click();
+    await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'true');
+
+    await page.getByTestId('method-popover-jump-table').click();
+    await expect(disclosure).toHaveAttribute('data-open', 'true');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    const cfv1Row = page.locator(
+      '.paper-table[data-dataset="qwen2_5_7b"] tr[data-method-id="hybrid_novel"]',
+    );
+    await expect(cfv1Row).toHaveClass(/is-row-highlighted/);
+    await expect
+      .poll(
+        () =>
+          cfv1Row.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top >= -40 && r.bottom <= window.innerHeight + 40;
+          }),
+        { timeout: 3000 },
+      )
+      .toBe(true);
+
+    // Mobile 390x844: CFv1 collapse and StudioButton footer meet >=44px targets with zero horizontal overflow.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    const mobileMetrics = await page.evaluate(() => {
+      const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+      const backBtn = document.querySelector('.paper-footer a.studio-btn[href="/papers"]') as HTMLElement;
+      const homeBtn = document.querySelector('.paper-footer a.studio-btn[href="/"]') as HTMLElement;
+      const emailBtn = document.querySelector('.paper-footer button.homepage-email-button') as HTMLElement;
+      const disc = document.querySelector('[data-testid="cfv1-disclosure"]') as HTMLElement;
+      const discBtn = document.querySelector('[data-testid="cfv1-disclosure-toggle"]') as HTMLElement;
+      const titleSlot = discBtn.querySelector('.decode-slot') as HTMLElement;
+      const discRect = disc.getBoundingClientRect();
+      const titleRect = titleSlot.getBoundingClientRect();
+      return {
+        overflow,
+        titleInsideBox: titleRect.right <= discRect.right - 1 && titleRect.left >= discRect.left + 1,
+        backH: Math.round(backBtn.getBoundingClientRect().height),
+        homeH: Math.round(homeBtn.getBoundingClientRect().height),
+        emailH: Math.round(emailBtn.getBoundingClientRect().height),
+        discH: Math.round(discBtn.getBoundingClientRect().height),
+      };
+    });
+    expect(mobileMetrics.overflow).toBe(false);
+    expect(mobileMetrics.titleInsideBox).toBe(true);
+    expect(mobileMetrics.backH).toBeGreaterThanOrEqual(44);
+    expect(mobileMetrics.homeH).toBeGreaterThanOrEqual(44);
+    expect(mobileMetrics.emailH).toBeGreaterThanOrEqual(44);
+    expect(mobileMetrics.discH).toBeGreaterThanOrEqual(44);
+
+    await expect(page.locator('body')).not.toContainText('—');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Papers no-JS crawlability and SEO metadata', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('serves complete SSR results table, metadata, JSON-LD, and sitemap entries without JS', async ({
+    page,
+    request,
+  }) => {
+    const res = await page.goto('/papers/context-folding');
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle(
+      'Folding KV Caches into Fixed Memory without Retraining | JJH DIGITAL',
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://jjhdigital.com/papers/context-folding',
+    );
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      'https://jjhdigital.com/papers/context-folding',
+    );
+
+    // All four Concept Guide panels are visible and crawlable in HTML without JS.
+    const guidePanels = page.locator('.concept-guide-panel');
+    await expect(guidePanels).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      await expect(guidePanels.nth(i)).toBeVisible();
+    }
+    await expect(page.locator('.concept-guide')).toContainText('193 GiB');
+    await expect(page.locator('.concept-guide')).toContainText('Pareto dominance');
+    await expect(page.locator('.concept-guide')).toContainText('1D dynamic programming');
+    await expect(page.locator('.concept-guide')).toContainText('strict_byte_match=True');
+
+    // Complete sealed blind_test tables (all 7: 2 CFv2 + 5 archived CFv1) are visible and readable in SSR HTML without JS.
+    await expect(page.locator('.paper-table')).toHaveCount(7);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b_8k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b_16k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b_8k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(16);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(12);
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('H2O-Q4 (reimpl.)');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('KIVI-2bit (reimpl.)');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('D2O (reimpl.)');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
+      'CFv2 Calibrated',
+    );
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
+      'KVMerger (reimpl.)',
+    );
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('8.19x');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('64.9%');
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('CFv1');
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('7.80x');
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('99.1 MiB');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('7.38x');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('66.4%');
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('19.6 MiB');
+    await expect(page.locator('body')).not.toContainText(/Jake Harris/i);
+
+    const schema = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+    expect(schema['@context']).toBe('https://schema.org');
+    expect(schema['@graph'].some((n: { '@type': string }) => n['@type'] === 'ScholarlyArticle')).toBe(true);
+    expect(schema['@graph'].some((n: { '@type': string }) => n['@type'] === 'Dataset')).toBe(true);
+    expect(schema['@graph'].some((n: { '@type': string }) => n['@type'] === 'Person')).toBe(false);
+
+    const sitemap = await request.get('/sitemap.xml');
+    expect(sitemap.status()).toBe(200);
+    const xml = await sitemap.text();
+    expect(xml).toContain('<loc>https://jjhdigital.com/papers</loc>');
+    expect(xml).toContain('<loc>https://jjhdigital.com/papers/context-folding</loc>');
+  });
+
+  test('renders clean SSR Papers and Models headings without JS', async ({ page }) => {
+    const papersRes = await page.goto('/papers');
+    expect(papersRes?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: 'Papers' })).toBeVisible();
+    await expect(page.locator('h1')).toHaveText('Papers');
+    await expect(page.locator('body')).not.toContainText('Qwen2.5-7B, Qwen2.5-3B & SmolLM2-1.7B');
+    await expect(page.locator('body')).not.toContainText(
+      'Research notes and evaluations published by JJH DIGITAL.',
+    );
+    await expect(page.locator('body')).not.toContainText('—');
+
+    const modelsRes = await page.goto('/models');
+    expect(modelsRes?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
+    await expect(page.locator('h1')).toHaveText('Models');
+    await expect(page.locator('body')).not.toContainText('—');
+  });
+});
+
+test.describe('Dynamic editorial typography mastheads on /papers and /models', () => {
+  test('/papers masthead cycles 6 editorial faces on pointer & keyboard with zero CLS and zero mobile overflow', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/papers');
+    const masthead = page.getByTestId('papers-masthead');
+    await expect(masthead).toHaveAttribute('data-ready', 'true');
+    await expect(masthead).toHaveAttribute('data-face-index', '0');
+    await expect(masthead.locator('.editorial-masthead-caption')).toHaveCount(0);
+    await expect(masthead).not.toContainText(/Folio Serif|01\/06/i);
+
+    const trigger = masthead.locator('.editorial-masthead-trigger');
+    const initialMastheadBox = (await masthead.boundingBox())!;
+    const initialListBox = (await page.locator('.paper-index').boundingBox())!;
+
+    // Pointer click triggers die-inspired pixel morph and advances face cleanly.
+    const morphSeen = masthead.evaluate(
+      (node) =>
+        new Promise<boolean>((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (node.getAttribute('data-morphing') === 'true') {
+              observer.disconnect();
+              resolve(true);
+            }
+          });
+          observer.observe(node, { attributes: true, attributeFilter: ['data-morphing'] });
+          setTimeout(() => {
+            observer.disconnect();
+            resolve(false);
+          }, 1200);
+        }),
+    );
+
+    await trigger.click();
+    expect(await morphSeen).toBe(true);
+    await expect(masthead).toHaveAttribute('data-face-index', '1');
+    await expect(masthead).not.toHaveAttribute('data-morphing', 'true', { timeout: 2000 });
+
+    const afterClickBox = (await masthead.boundingBox())!;
+    const afterListBox = (await page.locator('.paper-index').boundingBox())!;
+    expect(Math.abs(afterClickBox.height - initialMastheadBox.height)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(afterListBox.y - initialListBox.y)).toBeLessThanOrEqual(0.5);
+
+    // Keyboard activation (Enter) advances to face 2 and settles cleanly.
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(masthead).toHaveAttribute('data-face-index', '2');
+    await expect(masthead).not.toHaveAttribute('data-morphing', 'true', { timeout: 2000 });
+
+    // Mobile 390x844: cycle across all 6 faces with zero horizontal overflow and zero height shift.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/papers');
+    await expect(masthead).toHaveAttribute('data-ready', 'true');
+    const mobileStart = (await masthead.boundingBox())!;
+    for (let step = 1; step <= 6; step++) {
+      await trigger.click();
+      await expect(masthead).toHaveAttribute('data-face-index', String(step % 6));
+      await expect(masthead).not.toHaveAttribute('data-morphing', 'true', { timeout: 2000 });
+      const curBox = (await masthead.boundingBox())!;
+      expect(Math.abs(curBox.height - mobileStart.height)).toBeLessThanOrEqual(0.5);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(overflow).toBe(false);
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test('/models masthead runs autoregressive quantized decode on pointer & keyboard with zero CLS and zero mobile overflow', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/models');
+    const masthead = page.getByTestId('models-masthead');
+    await expect(masthead).toHaveAttribute('data-ready', 'true');
+    await expect(masthead).toHaveAttribute('data-state-index', '0');
+    await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
+    await expect(masthead.locator('.editorial-masthead-caption')).toHaveCount(0);
+    await expect(masthead).not.toContainText(/FP16|Greedy Decode/i);
+    await expect(page.locator('body')).not.toContainText('—');
+
+    const trigger = masthead.locator('.editorial-masthead-trigger');
+    const initialBox = (await masthead.boundingBox())!;
+    const initialNoteBox = (await page.locator('.letterhead-note').boundingBox())!;
+
+    const samplingSeen = masthead.evaluate(
+      (node) =>
+        new Promise<boolean>((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (node.getAttribute('data-sampling') === 'true') {
+              observer.disconnect();
+              resolve(true);
+            }
+          });
+          observer.observe(node, { attributes: true, attributeFilter: ['data-sampling'] });
+          setTimeout(() => {
+            observer.disconnect();
+            resolve(false);
+          }, 1200);
+        }),
+    );
+
+    await trigger.click();
+    expect(await samplingSeen).toBe(true);
+    await expect(masthead).toHaveAttribute('data-state-index', '1');
+    await expect(masthead).toHaveAttribute('data-precision', 'INT8');
+    await expect(masthead).not.toHaveAttribute('data-sampling', 'true', { timeout: 2000 });
+
+    const afterBox = (await masthead.boundingBox())!;
+    const afterNoteBox = (await page.locator('.letterhead-note').boundingBox())!;
+    expect(Math.abs(afterBox.height - initialBox.height)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(afterNoteBox.y - initialNoteBox.y)).toBeLessThanOrEqual(0.5);
+
+    // Keyboard activation (Space) advances to state 2 (BF16).
+    await trigger.focus();
+    await page.keyboard.press('Space');
+    await expect(masthead).toHaveAttribute('data-state-index', '2');
+    await expect(masthead).toHaveAttribute('data-precision', 'BF16');
+    await expect(masthead).not.toHaveAttribute('data-sampling', 'true', { timeout: 2000 });
+
+    // Mobile 390x844: cycle across all 6 states with zero horizontal overflow and zero height shift.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/models');
+    await expect(masthead).toHaveAttribute('data-ready', 'true');
+    const mobileStart = (await masthead.boundingBox())!;
+    for (let step = 1; step <= 6; step++) {
+      await trigger.click();
+      await expect(masthead).toHaveAttribute('data-state-index', String(step % 6));
+      await expect(masthead).not.toHaveAttribute('data-sampling', 'true', { timeout: 2000 });
+      const curBox = (await masthead.boundingBox())!;
+      expect(Math.abs(curBox.height - mobileStart.height)).toBeLessThanOrEqual(0.5);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(overflow).toBe(false);
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test('both /papers and /models mastheads honor prefers-reduced-motion: reduce with zero looping motion', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.goto('/papers');
+    const papersMasthead = page.getByTestId('papers-masthead');
+    await expect(papersMasthead).toHaveAttribute('data-ready', 'true');
+    await expect(papersMasthead).toHaveAttribute('data-face-index', '0');
+    await page.waitForTimeout(3700);
+    // Must not auto-cycle under reduced motion.
+    await expect(papersMasthead).toHaveAttribute('data-face-index', '0');
+    await expect(papersMasthead).not.toHaveAttribute('data-morphing', 'true');
+    // Manual click still updates typeface immediately with zero canvas morph.
+    await papersMasthead.locator('.editorial-masthead-trigger').click();
+    await expect(papersMasthead).toHaveAttribute('data-face-index', '1');
+    await expect(papersMasthead).not.toHaveAttribute('data-morphing', 'true');
+
+    await page.goto('/models');
+    const modelsMasthead = page.getByTestId('models-masthead');
+    await expect(modelsMasthead).toHaveAttribute('data-ready', 'true');
+    await expect(modelsMasthead).toHaveAttribute('data-state-index', '0');
+    await page.waitForTimeout(4100);
+    await expect(modelsMasthead).toHaveAttribute('data-state-index', '0');
+    await expect(modelsMasthead).not.toHaveAttribute('data-sampling', 'true');
+    await modelsMasthead.locator('.editorial-masthead-trigger').click();
+    await expect(modelsMasthead).toHaveAttribute('data-state-index', '1');
+    await expect(modelsMasthead).not.toHaveAttribute('data-sampling', 'true');
+  });
+});

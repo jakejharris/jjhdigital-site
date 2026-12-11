@@ -27,6 +27,7 @@ are included beside the font in `public/fonts/`:
 The development-only font explorer can request other faces from Google
 Fonts. Those additional files are not redistributed in this repository.
 Lucide icons are provided by the `lucide-react` dependency under its ISC license.
+Interactive 3D figures use `three` under its MIT license.
 
 The MIT license covers this repository's code. Third-party assets retain their
 own licenses. The JJH DIGITAL name and branding identify the original site;
