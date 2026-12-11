@@ -65,12 +65,10 @@ async function assertNoOverlayClipping(page: Page) {
         if (overlaps(l, t)) collisions.push(`label("${l.text}") <-> title("${t.text}")`);
       }
     }
-    if (window.innerWidth < 640) {
-      for (let i = 0; i < labels.length; i++) {
-        for (let j = i + 1; j < labels.length; j++) {
-          if (overlaps(labels[i], labels[j])) {
-            collisions.push(`label("${labels[i].text}") <-> label("${labels[j].text}")`);
-          }
+    for (let i = 0; i < labels.length; i++) {
+      for (let j = i + 1; j < labels.length; j++) {
+        if (overlaps(labels[i], labels[j])) {
+          collisions.push(`label("${labels[i].text}") <-> label("${labels[j].text}")`);
         }
       }
     }
@@ -259,6 +257,52 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(850);
     await assertNoOverlayClipping(page);
 
+    // Verify Hero 3D +X/+Y/+Z octant: KV Compression (x) 1->9 left-to-right,
+    // Exact Retrieval (y) 0->100 left-to-right, and Distributed Aggregation (z)
+    // 0->100 bottom-to-top on the far-left edge.
+    const heroAxes = await page.evaluate(() => {
+      const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
+      const fRect = frame.getBoundingClientRect();
+      const midX = fRect.left + fRect.width / 2;
+      const ticks = Array.from(frame.querySelectorAll('.p3d-axis-tick'))
+        .filter((el) => {
+          const st = getComputedStyle(el);
+          return st.display !== 'none' && Number(st.opacity) >= 0.1;
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            axis: (el as HTMLElement).dataset.axis || '',
+            val: Number(el.textContent?.trim()),
+            cx: r.left + r.width / 2,
+            cy: r.top + r.height / 2,
+          };
+        });
+      const byAxis = (ax: string) =>
+        ticks.filter((t) => t.axis === ax).sort((a, b) => a.val - b.val);
+      const x = byAxis('x');
+      const y = byAxis('y');
+      const z = byAxis('z');
+      return {
+        xCount: x.length,
+        yCount: y.length,
+        zCount: z.length,
+        xLeftToRight: x.length >= 2 && x.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
+        yLeftToRight: y.length >= 2 && y.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
+        zLeftEdge: z.length > 0 && z.every((t) => t.cx < midX),
+        zBottomToTop: z.length >= 2 && z.every((t, i, arr) => i === 0 || t.cy < arr[i - 1].cy),
+      };
+    });
+    expect(heroAxes).toEqual({
+      xCount: 9,
+      yCount: 6,
+      zCount: 6,
+      xLeftToRight: true,
+      yLeftToRight: true,
+      zLeftEdge: true,
+      zBottomToTop: true,
+    });
+
     // Verify default pinned inspector displays sealed CFv2 Qwen2.5-3B 4K hero + Fenton-Wilkinson explainer.
     const inspector = page.getByTestId('pareto3d-inspector');
     await expect(inspector).toContainText('CFv2 Calibrated');
@@ -296,6 +340,44 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.locator('button[data-preset="side"]')).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(700);
     await assertNoOverlayClipping(page);
+    const sideAxes = await page.evaluate(() => {
+      const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
+      const fRect = frame.getBoundingClientRect();
+      const midX = fRect.left + fRect.width / 2;
+      const midY = fRect.top + fRect.height / 2;
+      const ticks = Array.from(frame.querySelectorAll('.p3d-axis-tick'))
+        .filter((el) => {
+          const st = getComputedStyle(el);
+          return st.display !== 'none' && Number(st.opacity) >= 0.1;
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            axis: (el as HTMLElement).dataset.axis || '',
+            val: Number(el.textContent?.trim()),
+            cx: r.left + r.width / 2,
+            cy: r.top + r.height / 2,
+          };
+        });
+      const x = ticks.filter((t) => t.axis === 'x').sort((a, b) => a.val - b.val);
+      const z = ticks.filter((t) => t.axis === 'z').sort((a, b) => a.val - b.val);
+      return {
+        xCount: x.length,
+        zCount: z.length,
+        allXBottom: x.length > 0 && x.every((t) => t.cy > midY),
+        xLeftToRight: x.length >= 2 && x.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
+        allZLeft: z.length > 0 && z.every((t) => t.cx < midX),
+        zBottomToTop: z.length >= 2 && z.every((t, i, arr) => i === 0 || t.cy < arr[i - 1].cy),
+      };
+    });
+    expect(sideAxes).toEqual({
+      xCount: 9,
+      zCount: 6,
+      allXBottom: true,
+      xLeftToRight: true,
+      allZLeft: true,
+      zBottomToTop: true,
+    });
 
     await page.locator('button[data-preset="front"]').click();
     await expect(page.locator('button[data-preset="front"]')).toHaveAttribute('aria-pressed', 'true');
@@ -387,6 +469,59 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.locator('button[data-preset="top"]')).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(700);
     await assertNoOverlayClipping(page);
+
+    // Top-Down keeps KV Compression (x) 1->9 along bottom and Exact Retrieval (y) 0->100
+    // bottom-to-top on the left edge, and wheel zoom preserves those axes.
+    const readTopTickLayout = () =>
+      page.evaluate(() => {
+        const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
+        const fRect = frame.getBoundingClientRect();
+        const midX = fRect.left + fRect.width / 2;
+        const midY = fRect.top + fRect.height / 2;
+        const ticks = Array.from(frame.querySelectorAll('.p3d-axis-tick'))
+          .filter((el) => {
+            const st = getComputedStyle(el);
+            return st.display !== 'none' && Number(st.opacity) >= 0.1;
+          })
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return {
+              axis: (el as HTMLElement).dataset.axis || '',
+              val: Number(el.textContent?.trim()),
+              cx: r.left + r.width / 2,
+              cy: r.top + r.height / 2,
+            };
+          });
+        const x = ticks.filter((t) => t.axis === 'x').sort((a, b) => a.val - b.val);
+        const y = ticks.filter((t) => t.axis === 'y').sort((a, b) => a.val - b.val);
+        return {
+          xCount: x.length,
+          yCount: y.length,
+          allXBottom: x.length > 0 && x.every((t) => t.cy > midY),
+          xLeftToRight: x.length >= 2 && x.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
+          allYLeft: y.length > 0 && y.every((t) => t.cx < midX),
+          yBottomToTop: y.length >= 2 && y.every((t, i, arr) => i === 0 || t.cy < arr[i - 1].cy),
+        };
+      });
+    const topBeforeWheel = await readTopTickLayout();
+    expect(topBeforeWheel).toEqual({
+      xCount: 9,
+      yCount: 6,
+      allXBottom: true,
+      xLeftToRight: true,
+      allYLeft: true,
+      yBottomToTop: true,
+    });
+    await page.mouse.wheel(0, -180);
+    await page.waitForTimeout(300);
+    await assertNoOverlayClipping(page);
+    const topAfterWheel = await readTopTickLayout();
+    expect(topAfterWheel.allXBottom).toBe(true);
+    expect(topAfterWheel.xLeftToRight).toBe(true);
+    expect(topAfterWheel.allYLeft).toBe(true);
+    expect(topAfterWheel.yBottomToTop).toBe(true);
+    await page.mouse.wheel(0, 180);
+    await page.waitForTimeout(250);
 
     await page.locator('button[data-preset="hero"]').click();
     await page.waitForTimeout(650);
