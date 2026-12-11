@@ -66,7 +66,7 @@ export default function PapersIndexPage() {
       />
       <div className="paper-sheet-inner">
         <nav className="paper-nav paper-nav-actions" aria-label="Navigation">
-          <StudioButton href="/" label="Back to JJH DIGITAL" direction="back" />
+          <StudioButton href="/" label="Back to JJH DIGITAL" direction="back" iconOnly />
           <StudioButton href="/models" label="Models" />
         </nav>
 

@@ -564,6 +564,34 @@
   transform: translateX(-2px);
 }
 
+.studio-btn-icon {
+  min-width: 22px;
+  justify-content: center;
+}
+
+.studio-btn-icon .studio-btn-arrow {
+  width: 10px;
+  height: 10px;
+}
+
+.studio-btn-icon .studio-btn-arrow .px-head,
+.studio-btn-icon .studio-btn-arrow .px-tail {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.studio-btn-icon:focus-visible .studio-btn-arrow .px-head,
+.studio-btn-icon:focus-visible .studio-btn-arrow .px-tail {
+  transform: translateX(2px);
+}
+
+@media (hover: hover) {
+  .studio-btn-icon:hover .studio-btn-arrow .px-head,
+  .studio-btn-icon:hover .studio-btn-arrow .px-tail {
+    transform: translateX(2px);
+  }
+}
+
 /* Direction A: Dot-Matrix Decode Rule (live default on /) */
 .studio-btn-decode {
   padding: 8px 0;
@@ -1469,12 +1497,10 @@ button.homepage-email-button {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 22%, transparent);
 }
 
 .paper-list-item {
   padding: 24px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--homepage-ink) 18%, transparent);
 }
 
 .paper-list-meta {
@@ -3406,7 +3432,6 @@ button.homepage-email-button {
   gap: 8px 24px;
   margin-top: 64px;
   padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--homepage-body) 40%, transparent);
   font-size: 13px;
   line-height: 1.6;
   color: var(--homepage-body);
