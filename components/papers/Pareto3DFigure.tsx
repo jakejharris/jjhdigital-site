@@ -504,7 +504,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                       className="specimen-ref-link"
                     >
                       <span>{ref.label}</span>
-                      <span className="voxel-arrow" aria-hidden="true">↗</span>
+                      <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
                     </a>
                   ))}
                   {activeGuide.references.length === 0 && activeGuide.forthcomingNote && (

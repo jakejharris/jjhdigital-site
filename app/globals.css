@@ -1575,10 +1575,13 @@ button.homepage-email-button {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .specimen-bar-datasets {
   flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .specimen-bar-meta {
@@ -2657,12 +2660,24 @@ button.homepage-email-button {
     gap: 14px;
     margin-bottom: 14px;
   }
+  .specimen-bar-group,
+  .specimen-bar-datasets {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
   .specimen-datasets,
   .mechanism-tablist,
   .concept-guide-tablist {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
     padding-bottom: 4px;
   }

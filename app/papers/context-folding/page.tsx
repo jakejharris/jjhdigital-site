@@ -134,7 +134,7 @@ export default function ContextFoldingPaperPage() {
                     className="paper-protocol-link"
                   >
                     <span>Paper PDF</span>
-                    <span className="voxel-arrow" aria-hidden="true">↗</span>
+                    <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
                   </a>
                 ) : (
                   <span className="paper-protocol-muted">Paper (PDF forthcoming)</span>
@@ -151,7 +151,7 @@ export default function ContextFoldingPaperPage() {
                   className="paper-protocol-link"
                 >
                   <span>{MODEL_LINKS.qwen2_5_3b.name}</span>
-                  <span className="voxel-arrow" aria-hidden="true">↗</span>
+                  <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
                 </a>
                 <a
                   href={MODEL_LINKS.qwen2_5_7b.href}
@@ -160,7 +160,7 @@ export default function ContextFoldingPaperPage() {
                   className="paper-protocol-link"
                 >
                   <span>{MODEL_LINKS.qwen2_5_7b.name}</span>
-                  <span className="voxel-arrow" aria-hidden="true">↗</span>
+                  <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
                 </a>
                 <a
                   href={MODEL_LINKS.smollm2_1_7b.href}
@@ -169,7 +169,7 @@ export default function ContextFoldingPaperPage() {
                   className="paper-protocol-link"
                 >
                   <span>{MODEL_LINKS.smollm2_1_7b.name}</span>
-                  <span className="voxel-arrow" aria-hidden="true">↗</span>
+                  <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
                 </a>
               </dd>
             </div>

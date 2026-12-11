@@ -358,6 +358,28 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
       await assertNoOverlayClipping(page);
 
+      // Verify all mobile tab rails are bounded to viewport width and actually scroll horizontally.
+      const scrollCheck = await page.evaluate(() => {
+        const rails = ['.specimen-datasets', '.mechanism-tablist', '.concept-guide-tablist'];
+        return rails.map((sel) => {
+          const el = document.querySelector(sel) as HTMLElement | null;
+          if (!el) return { sel, missing: true };
+          const before = el.scrollLeft;
+          el.scrollLeft = 180;
+          const after = el.scrollLeft;
+          el.scrollLeft = 0;
+          return {
+            sel,
+            bounded: el.clientWidth <= window.innerWidth,
+            overflows: el.scrollWidth > el.clientWidth,
+            scrolled: after > before,
+          };
+        });
+      });
+      for (const r of scrollCheck) {
+        expect(r).toEqual({ sel: r.sel, bounded: true, overflows: true, scrolled: true });
+      }
+
       // Switch to sealed CF2 3B 16K on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
       await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').click();
       await page.waitForTimeout(850);
