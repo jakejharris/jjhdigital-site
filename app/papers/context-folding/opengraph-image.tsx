@@ -2,7 +2,7 @@ import { carbonOgPalette, renderEditorialOgCard } from '@/lib/og-card';
 import { contextFoldingParetoData } from '@/lib/papers/context-folding-data';
 import { site } from '@/lib/site';
 
-export const alt = `Context Folding: Breaking the 3-Way KV Compression Tradeoff | ${site.name}`;
+export const alt = `Folding KV Caches into Fixed Memory without Retraining | ${site.name}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -81,7 +81,7 @@ export default async function ContextFoldingOpenGraphImage() {
             color: p.body,
           }}
         >
-          Breaking the 3-way KV compression tradeoff.
+          Folding KV Caches into Fixed Memory without Retraining.
         </div>
 
         <div
