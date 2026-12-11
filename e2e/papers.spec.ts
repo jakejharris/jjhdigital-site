@@ -387,6 +387,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     // Pure wheel zoom in Front view keeps the viewing direction unchanged: Aggregation (z) ticks
     // remain on the left edge and Exact Retrieval (y) ticks remain along the bottom, with no
     // callout covering numeric ticks.
+    await page.getByTestId('pareto3d-frame').scrollIntoViewIfNeeded();
     const frontFrameBox = (await page.getByTestId('pareto3d-frame').boundingBox())!;
     const readFrontTickLayout = () =>
       page.evaluate(() => {
@@ -415,8 +416,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
             });
         const ticks = visible('.p3d-axis-tick');
         const labels = visible('.p3d-label');
-        const zTicks = ticks.filter((t) => t.axis === 'z');
-        const yTicks = ticks.filter((t) => t.axis === 'y');
+        const zTicks = ticks.filter((t) => t.axis === 'z').sort((a, b) => Number(a.text) - Number(b.text));
+        const yTicks = ticks.filter((t) => t.axis === 'y').sort((a, b) => Number(a.text) - Number(b.text));
         const overlaps = (a: { left: number; top: number; right: number; bottom: number }, b: { left: number; top: number; right: number; bottom: number }) =>
           a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
         const labelTickCollisions: string[] = [];
@@ -428,14 +429,12 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         return {
           zCount: zTicks.length,
           yCount: yTicks.length,
+          ySpan: yTicks.length >= 2 ? yTicks[yTicks.length - 1].cx - yTicks[0].cx : 0,
           allZLeft: zTicks.length > 0 && zTicks.every((t) => t.cx < midX),
           allYBottom: yTicks.length > 0 && yTicks.every((t) => t.cy > midY),
           yLeftToRight:
             yTicks.length >= 2 &&
-            yTicks
-              .slice()
-              .sort((a, b) => Number(a.text) - Number(b.text))
-              .every((t, idx, arr) => idx === 0 || t.cx > arr[idx - 1].cx),
+            yTicks.every((t, idx, arr) => idx === 0 || t.cx > arr[idx - 1].cx),
           labelTickCollisions,
         };
       });
@@ -444,6 +443,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(frontBeforeWheel).toEqual({
       zCount: expect.any(Number),
       yCount: expect.any(Number),
+      ySpan: expect.any(Number),
       allZLeft: true,
       allYBottom: true,
       yLeftToRight: true,
@@ -452,11 +452,21 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(frontBeforeWheel.zCount).toBeGreaterThanOrEqual(4);
     expect(frontBeforeWheel.yCount).toBeGreaterThanOrEqual(4);
 
-    await page.mouse.move(frontFrameBox.x + frontFrameBox.width / 2, frontFrameBox.y + frontFrameBox.height / 2);
+    // Target an unobstructed point on the WebGL canvas (avoiding floating .p3d-label buttons).
+    const frontCanvasX = frontFrameBox.x + 96;
+    const frontCanvasY = frontFrameBox.y + frontFrameBox.height / 2;
+    expect(
+      await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+        [frontCanvasX, frontCanvasY],
+      ),
+    ).toBe('CANVAS');
+    await page.mouse.move(frontCanvasX, frontCanvasY);
     await page.mouse.wheel(0, -180);
     await page.waitForTimeout(300);
     await assertNoOverlayClipping(page);
     const frontAfterWheel = await readFrontTickLayout();
+    expect(frontAfterWheel.ySpan).toBeGreaterThan(frontBeforeWheel.ySpan + 4);
     expect(frontAfterWheel.allZLeft).toBe(true);
     expect(frontAfterWheel.allYBottom).toBe(true);
     expect(frontAfterWheel.yLeftToRight).toBe(true);
@@ -465,13 +475,29 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.mouse.wheel(0, 180);
     await page.waitForTimeout(250);
 
+    // A small 6px drag in Front view keeps Aggregation on the left and Exact Retrieval on the bottom.
+    await page.mouse.move(frontCanvasX, frontCanvasY);
+    await page.mouse.down();
+    await page.mouse.move(frontCanvasX + 6, frontCanvasY, { steps: 3 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    await assertNoOverlayClipping(page);
+    const frontAfterDrag = await readFrontTickLayout();
+    expect(frontAfterDrag.allZLeft).toBe(true);
+    expect(frontAfterDrag.allYBottom).toBe(true);
+    expect(frontAfterDrag.yLeftToRight).toBe(true);
+    expect(frontAfterDrag.zCount).toBeGreaterThanOrEqual(4);
+    expect(frontAfterDrag.yCount).toBeGreaterThanOrEqual(4);
+
     await page.locator('button[data-preset="top"]').click();
     await expect(page.locator('button[data-preset="top"]')).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(700);
+    await page.getByTestId('pareto3d-frame').scrollIntoViewIfNeeded();
     await assertNoOverlayClipping(page);
 
     // Top-Down keeps KV Compression (x) 1->9 along bottom and Exact Retrieval (y) 0->100
-    // bottom-to-top on the left edge, and wheel zoom preserves those axes.
+    // bottom-to-top on the left edge; wheel zoom changes projected scale while preserving
+    // those axes, and a small 6px drag never flips the Retrieval axis off the left edge.
     const readTopTickLayout = () =>
       page.evaluate(() => {
         const frame = document.querySelector('[data-testid="pareto3d-frame"]')!;
@@ -497,6 +523,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         return {
           xCount: x.length,
           yCount: y.length,
+          xSpan: x.length >= 2 ? x[x.length - 1].cx - x[0].cx : 0,
+          ySpan: y.length >= 2 ? y[0].cy - y[y.length - 1].cy : 0,
           allXBottom: x.length > 0 && x.every((t) => t.cy > midY),
           xLeftToRight: x.length >= 2 && x.every((t, i, arr) => i === 0 || t.cx > arr[i - 1].cx),
           allYLeft: y.length > 0 && y.every((t) => t.cx < midX),
@@ -507,21 +535,49 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(topBeforeWheel).toEqual({
       xCount: 9,
       yCount: 6,
+      xSpan: expect.any(Number),
+      ySpan: expect.any(Number),
       allXBottom: true,
       xLeftToRight: true,
       allYLeft: true,
       yBottomToTop: true,
     });
+    const topFrameBox = (await page.getByTestId('pareto3d-frame').boundingBox())!;
+    const topCanvasX = topFrameBox.x + 96;
+    const topCanvasY = topFrameBox.y + topFrameBox.height / 2;
+    expect(
+      await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.tagName,
+        [topCanvasX, topCanvasY],
+      ),
+    ).toBe('CANVAS');
+    await page.mouse.move(topCanvasX, topCanvasY);
     await page.mouse.wheel(0, -180);
     await page.waitForTimeout(300);
     await assertNoOverlayClipping(page);
     const topAfterWheel = await readTopTickLayout();
+    expect(topAfterWheel.xSpan).toBeGreaterThan(topBeforeWheel.xSpan + 4);
+    expect(topAfterWheel.ySpan).toBeGreaterThan(topBeforeWheel.ySpan + 4);
     expect(topAfterWheel.allXBottom).toBe(true);
     expect(topAfterWheel.xLeftToRight).toBe(true);
     expect(topAfterWheel.allYLeft).toBe(true);
     expect(topAfterWheel.yBottomToTop).toBe(true);
     await page.mouse.wheel(0, 180);
     await page.waitForTimeout(250);
+
+    // Small 6px drag in Top-Down keeps Exact Retrieval anchored on the left edge.
+    await page.mouse.move(topCanvasX, topCanvasY);
+    await page.mouse.down();
+    await page.mouse.move(topCanvasX + 6, topCanvasY, { steps: 3 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    await assertNoOverlayClipping(page);
+    const topAfterDrag = await readTopTickLayout();
+    expect(topAfterDrag.allXBottom).toBe(true);
+    expect(topAfterDrag.xLeftToRight).toBe(true);
+    expect(topAfterDrag.allYLeft).toBe(true);
+    expect(topAfterDrag.yBottomToTop).toBe(true);
+    expect(topAfterDrag.yCount).toBe(6);
 
     await page.locator('button[data-preset="hero"]').click();
     await page.waitForTimeout(650);

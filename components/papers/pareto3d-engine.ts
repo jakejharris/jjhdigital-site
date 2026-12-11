@@ -1525,14 +1525,13 @@ export function mountPareto3DEngine(
   // --- 3D-to-2D Projection & Strict Zero-Clipping Overlap Solver ---
   const tmpVec = new THREE.Vector3();
   const capWorldTmp = new THREE.Vector3();
-  const wallNormalSide = new THREE.Vector3(1, 0, 0);
-  const wallNormalBack = new THREE.Vector3(0, 0, 1);
-  const wallCenterSide = new THREE.Vector3(-STAGE_W / 2, STAGE_H / 2, 0);
-  const wallCenterBack = new THREE.Vector3(0, STAGE_H / 2, -STAGE_D / 2);
-  const camToCenter = new THREE.Vector3();
+  const camDirTmp = new THREE.Vector3();
   const orbitOffsetTmp = new THREE.Vector3();
   const orbitSphericalTmp = new THREE.Spherical();
   const tickPosTmp = new THREE.Vector3();
+  let isTopRail = false;
+  let isSideRail = false;
+  let isFrontRail = false;
   const xTitlePosTopSide = new THREE.Vector3(0.0, -0.75, STAGE_D / 2 + 2.15);
   const xTitlePosMobile = new THREE.Vector3(-0.35, -1.35, STAGE_D / 2 + 2.65);
   const yTitlePosTop = new THREE.Vector3(-STAGE_W / 2 - 2.65, 0, 0.0);
@@ -1578,8 +1577,7 @@ export function mountPareto3DEngine(
   }
 
   function refreshOverlayMetricsIfNeeded(isMobile: boolean) {
-    const isTopStandard = state.activePreset === 'top' && !state.userHasOrbited;
-    const modeKey = `${isMobile ? 'm' : 'd'}:${state.activePreset}:${isTopStandard ? 't' : 'n'}`;
+    const modeKey = `${isMobile ? 'm' : 'd'}:${state.activePreset}:${isTopRail ? 't' : 'n'}`;
     if (modeKey !== lastOverlayModeKey) {
       for (const m of axisMarkers) {
         if (m.isTitle) {
@@ -1590,7 +1588,7 @@ export function mountPareto3DEngine(
           m.isVertical = !isMobile;
           m.el.classList.toggle('is-vertical', m.isVertical);
         } else if (m.isTitle && m.axis === 'y') {
-          m.isVertical = !isMobile && isTopStandard;
+          m.isVertical = !isMobile && isTopRail;
           m.el.classList.toggle('is-vertical', m.isVertical);
         }
       }
@@ -1728,28 +1726,41 @@ export function mountPareto3DEngine(
   }
 
   function updateDynamicWalls() {
-    camToCenter.copy(camera.position).sub(wallCenterSide).normalize();
+    camDirTmp.copy(camera.position).sub(controls.target);
+    if (camDirTmp.lengthSq() > 1e-8) camDirTmp.normalize();
+    else camDirTmp.set(0, 1, 0);
+
+    const overheadFade = clamp((0.86 - camDirTmp.y) / 0.12, 0, 1);
     const visSide =
-      camera.position.x < -STAGE_W / 2 ? 0 : clamp((camToCenter.dot(wallNormalSide) - 0.27) / 0.16, 0, 1);
+      camera.position.x < -STAGE_W / 2
+        ? 0
+        : clamp((camDirTmp.x - 0.14) / 0.14, 0, 1) * overheadFade;
     wallSideGroup.visible = visSide > 0.01;
     wallSideMat.opacity = 0.72 * visSide;
     (wallSideGrid.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.2 : 0.14) * visSide;
     (wallSideBorder.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.5 : 0.42) * visSide;
 
-    camToCenter.copy(camera.position).sub(wallCenterBack).normalize();
     const visBack =
-      camera.position.z < -STAGE_D / 2 ? 0 : clamp((camToCenter.dot(wallNormalBack) - 0.27) / 0.16, 0, 1);
+      camera.position.z < -STAGE_D / 2
+        ? 0
+        : clamp((camDirTmp.z - 0.14) / 0.14, 0, 1) * overheadFade;
     wallBackGroup.visible = visBack > 0.01;
     wallBackMat.opacity = 0.72 * visBack;
     (wallBackGrid.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.2 : 0.14) * visBack;
     (wallBackBorder.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.5 : 0.42) * visBack;
 
-    const isTopStandard = state.activePreset === 'top' && !state.userHasOrbited;
-    const isSideStandard = state.activePreset === 'side' && !state.userHasOrbited;
-    floorYLeftTickLines.visible = isTopStandard;
-    floorYRightTickLines.visible = !isTopStandard;
-    zFrontLeftTickLines.visible = !isSideStandard && !isTopStandard;
-    zBackLeftTickLines.visible = isSideStandard;
+    // Gate axis rails and projected tick anchors on live camera viewing angle and wall visibility
+    // rather than userHasOrbited, so small drags and wheel zoom never jump axes or anchor ticks
+    // to a culled wall.
+    isTopRail = camDirTmp.y > 0.82;
+    isSideRail = !isTopRail && !wallSideGroup.visible && wallBackGroup.visible;
+    isFrontRail =
+      !isTopRail && wallSideGroup.visible && !wallBackGroup.visible && camera.position.x > STAGE_W / 2;
+
+    floorYLeftTickLines.visible = isTopRail;
+    floorYRightTickLines.visible = !isTopRail;
+    zFrontLeftTickLines.visible = !isTopRail && !isSideRail;
+    zBackLeftTickLines.visible = isSideRail;
   }
 
   function updateProjectedOverlays() {
@@ -1790,11 +1801,6 @@ export function mountPareto3DEngine(
       return false;
     };
 
-    const isTopStandard = state.activePreset === 'top' && !state.userHasOrbited;
-    const isSideStandard = state.activePreset === 'side' && !state.userHasOrbited;
-    const isFrontStandard =
-      state.activePreset === 'front' && !state.userHasOrbited && camera.position.x > STAGE_W / 2;
-
     // 1a. Axis titles first (always prioritized and strictly clamped inside canvas bounds)
     for (const m of axisMarkers) {
       if (!m.isTitle) continue;
@@ -1805,15 +1811,15 @@ export function mountPareto3DEngine(
 
       let worldPos = m.pos;
       if (m.axis === 'z') {
-        if (isFrontStandard) worldPos = isMobile ? zTitlePosFrontMobile : zTitlePosFront;
-        else if (isSideStandard) worldPos = isMobile ? zTitlePosSideMobile : zTitlePosSide;
+        if (isFrontRail) worldPos = isMobile ? zTitlePosFrontMobile : zTitlePosFront;
+        else if (isSideRail) worldPos = isMobile ? zTitlePosSideMobile : zTitlePosSide;
         else if (isMobile) worldPos = zTitlePosMobile;
       } else if (m.axis === 'x') {
-        if (state.activePreset === 'top' || state.activePreset === 'side') worldPos = xTitlePosTopSide;
+        if (isTopRail || isSideRail) worldPos = xTitlePosTopSide;
         else if (isMobile && state.activePreset === 'hero') worldPos = xTitlePosMobile;
       } else if (m.axis === 'y') {
-        if (isFrontStandard) worldPos = yTitlePosFront;
-        else if (isTopStandard) worldPos = isMobile ? yTitlePosTopMobile : yTitlePosTop;
+        if (isFrontRail) worldPos = yTitlePosFront;
+        else if (isTopRail) worldPos = isMobile ? yTitlePosTopMobile : yTitlePosTop;
         else if (isMobile && state.activePreset === 'hero') worldPos = yTitlePosMobile;
       }
 
@@ -1860,13 +1866,13 @@ export function mountPareto3DEngine(
     for (const m of tickMarkers) {
       let tickWorldPos = m.pos;
       if (m.tickValue !== null) {
-        if (isTopStandard && m.axis === 'y') {
+        if (isTopRail && m.axis === 'y') {
           tickPosTmp.set(-STAGE_W / 2 - 0.5, 0, mapZ(m.tickValue));
           tickWorldPos = tickPosTmp;
-        } else if (isSideStandard && m.axis === 'z') {
+        } else if (isSideRail && m.axis === 'z') {
           tickPosTmp.set(-STAGE_W / 2 - 0.58, mapY(m.tickValue), -STAGE_D / 2);
           tickWorldPos = tickPosTmp;
-        } else if (isFrontStandard) {
+        } else if (isFrontRail) {
           if (m.axis === 'y') {
             tickPosTmp.set(STAGE_W / 2 + 0.5, -0.25, mapZ(m.tickValue));
             tickWorldPos = tickPosTmp;
