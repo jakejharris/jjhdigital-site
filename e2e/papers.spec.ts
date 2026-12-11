@@ -264,8 +264,11 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.locator('body')).not.toContainText(
       'Research notes and evaluations published by JJH DIGITAL.',
     );
+    await expect(page.locator('.paper-list-title')).toContainText(
+      'Folding KV Caches into Fixed Memory without Retraining',
+    );
     await expect(page.locator('.paper-list-summary')).toContainText(
-      'Zero-parameter KV cache compression in constant O(1) memory',
+      'Context Folding delivers zero-parameter KV cache compression in fixed memory',
     );
     await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
       'href',

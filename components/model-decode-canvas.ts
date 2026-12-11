@@ -66,6 +66,7 @@ export function createModelDecodeEngine(canvas: HTMLCanvasElement) {
   let cssWidth = 0;
   let cssHeight = 0;
   let started = 0;
+  let lastNow = 0;
   let totalMs = 0;
   let fromLayout: GlyphLayout = [];
   let toLayout: GlyphLayout = [];
@@ -158,6 +159,7 @@ export function createModelDecodeEngine(canvas: HTMLCanvasElement) {
 
   function drawFrame(now: number) {
     if (!ctx) return;
+    lastNow = now;
     const elapsed = now - started;
     const clearW = cssWidth > 0 ? cssWidth : canvas.width;
     const clearH = cssHeight > 0 ? cssHeight : canvas.height;
@@ -284,6 +286,21 @@ export function createModelDecodeEngine(canvas: HTMLCanvasElement) {
       return frame !== 0;
     },
     fit,
+    capture(): GlyphLayout {
+      const glyphCount = Math.max(fromLayout.length, toLayout.length);
+      if (glyphCount === 0) return [];
+      const elapsed = Math.max(0, lastNow - started);
+      const { tokenStaggerMs, tokenDurationMs } = MODEL_DECODE_TIMING;
+      const snapshot: GlyphLayout = [];
+      for (let g = 0; g < glyphCount; g++) {
+        const rawT = (elapsed - g * tokenStaggerMs) / tokenDurationMs;
+        const localT = Math.min(1, Math.max(0, rawT));
+        const phase = modelQuantPhase(localT, activeStyle.quantPitch);
+        const cells = phase.source === 'from' ? fromLayout[g] ?? [] : toLayout[g] ?? [];
+        snapshot.push(cells.map((c) => ({ ...c })));
+      }
+      return snapshot;
+    },
     decode(
       from: GlyphLayout,
       to: GlyphLayout,

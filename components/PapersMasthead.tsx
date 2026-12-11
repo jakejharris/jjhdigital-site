@@ -86,6 +86,9 @@ export default function PapersMasthead({
 
   const inViewRef = useRef(true);
   const hoveredRef = useRef(false);
+  const focusedRef = useRef(false);
+  const mountedRef = useRef(false);
+  const fontsReadyRef = useRef(false);
   const reducedMotionRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -244,9 +247,12 @@ export default function PapersMasthead({
     (delayMs: number) => {
       clearTimer();
       if (
+        !mountedRef.current ||
+        !fontsReadyRef.current ||
         reducedMotionRef.current ||
         !inViewRef.current ||
         hoveredRef.current ||
+        focusedRef.current ||
         (typeof document !== 'undefined' && document.hidden)
       ) {
         return;
@@ -254,9 +260,11 @@ export default function PapersMasthead({
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         if (
+          !mountedRef.current ||
           reducedMotionRef.current ||
           !inViewRef.current ||
           hoveredRef.current ||
+          focusedRef.current ||
           document.hidden
         ) {
           return;
@@ -329,7 +337,19 @@ export default function PapersMasthead({
       delete root.dataset.morphing;
     }
 
-    const ro = new ResizeObserver(fitWidth);
+    let lastObservedWidth = trigger.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (!active) return;
+      const nextWidth = trigger.clientWidth;
+      if (nextWidth !== lastObservedWidth) {
+        lastObservedWidth = nextWidth;
+        if (morphRef.current?.running) {
+          morphRef.current.stop();
+          if (root) delete root.dataset.morphing;
+        }
+      }
+      fitWidth();
+    });
     ro.observe(trigger);
     return () => {
       active = false;
@@ -345,6 +365,8 @@ export default function PapersMasthead({
       morphRef.current = createPixelMorph(canvas);
     }
 
+    mountedRef.current = true;
+    fontsReadyRef.current = false;
     reducedMotionRef.current = prefersReducedMotion();
     if (root) {
       root.dataset.ready = 'true';
@@ -352,11 +374,13 @@ export default function PapersMasthead({
 
     let cancelled = false;
     void document.fonts.ready.then(() => {
-      if (cancelled) return;
+      if (cancelled || !mountedRef.current) return;
+      fontsReadyRef.current = true;
       scheduleNext(INITIAL_AUTO_DELAY_MS);
     });
 
     const onVisibilityChange = () => {
+      if (cancelled || !mountedRef.current) return;
       if (document.hidden) {
         clearTimer();
         morphRef.current?.stop();
@@ -372,6 +396,7 @@ export default function PapersMasthead({
     if (root && typeof IntersectionObserver === 'function') {
       io = new IntersectionObserver(
         (entries) => {
+          if (cancelled || !mountedRef.current) return;
           const visible = entries.some((entry) => entry.isIntersecting);
           inViewRef.current = visible;
           if (!visible) {
@@ -393,6 +418,7 @@ export default function PapersMasthead({
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
         : null;
     const onMotionChange = (event: MediaQueryListEvent) => {
+      if (cancelled || !mountedRef.current) return;
       reducedMotionRef.current = event.matches;
       if (event.matches) {
         clearTimer();
@@ -407,6 +433,7 @@ export default function PapersMasthead({
 
     return () => {
       cancelled = true;
+      mountedRef.current = false;
       clearTimer();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -450,6 +477,14 @@ export default function PapersMasthead({
             className="editorial-masthead-trigger"
             aria-label="Papers, cycle editorial typeface"
             aria-describedby="papers-masthead-hint"
+            onFocus={() => {
+              focusedRef.current = true;
+              clearTimer();
+            }}
+            onBlur={() => {
+              focusedRef.current = false;
+              scheduleNext(AUTO_CYCLE_MS);
+            }}
             onClick={(event) => {
               if (event.detail > 0) event.currentTarget.blur();
               advanceFace('user', event.detail > 0 ? event.clientX : undefined);

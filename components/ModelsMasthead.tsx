@@ -57,6 +57,9 @@ export default function ModelsMasthead({
 
   const inViewRef = useRef(true);
   const hoveredRef = useRef(false);
+  const focusedRef = useRef(false);
+  const mountedRef = useRef(false);
+  const fontsReadyRef = useRef(false);
   const reducedMotionRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -116,7 +119,9 @@ export default function ModelsMasthead({
 
       if (!reducedMotionRef.current && engine && canvas && type) {
         engine.fit();
-        pendingFromRef.current = sampleWordmark(type, canvas);
+        pendingFromRef.current = engine.running
+          ? engine.capture()
+          : sampleWordmark(type, canvas);
       } else {
         pendingFromRef.current = null;
       }
@@ -144,9 +149,12 @@ export default function ModelsMasthead({
     (delayMs: number) => {
       clearTimer();
       if (
+        !mountedRef.current ||
+        !fontsReadyRef.current ||
         reducedMotionRef.current ||
         !inViewRef.current ||
         hoveredRef.current ||
+        focusedRef.current ||
         (typeof document !== 'undefined' && document.hidden)
       ) {
         return;
@@ -154,9 +162,11 @@ export default function ModelsMasthead({
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         if (
+          !mountedRef.current ||
           reducedMotionRef.current ||
           !inViewRef.current ||
           hoveredRef.current ||
+          focusedRef.current ||
           document.hidden
         ) {
           return;
@@ -225,7 +235,19 @@ export default function ModelsMasthead({
       delete root.dataset.sampling;
     }
 
-    const ro = new ResizeObserver(fitWidth);
+    let lastObservedWidth = trigger.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (!active) return;
+      const nextWidth = trigger.clientWidth;
+      if (nextWidth !== lastObservedWidth) {
+        lastObservedWidth = nextWidth;
+        if (engineRef.current?.running) {
+          engineRef.current.stop();
+          if (root) delete root.dataset.sampling;
+        }
+      }
+      fitWidth();
+    });
     ro.observe(trigger);
     return () => {
       active = false;
@@ -240,6 +262,8 @@ export default function ModelsMasthead({
       engineRef.current = createModelDecodeEngine(canvas);
     }
 
+    mountedRef.current = true;
+    fontsReadyRef.current = false;
     reducedMotionRef.current = prefersReducedMotion();
     if (root) {
       root.dataset.ready = 'true';
@@ -247,11 +271,13 @@ export default function ModelsMasthead({
 
     let cancelled = false;
     void document.fonts.ready.then(() => {
-      if (cancelled) return;
+      if (cancelled || !mountedRef.current) return;
+      fontsReadyRef.current = true;
       scheduleNext(INITIAL_AUTO_DELAY_MS);
     });
 
     const onVisibilityChange = () => {
+      if (cancelled || !mountedRef.current) return;
       if (document.hidden) {
         clearTimer();
         engineRef.current?.stop();
@@ -267,6 +293,7 @@ export default function ModelsMasthead({
     if (root && typeof IntersectionObserver === 'function') {
       io = new IntersectionObserver(
         (entries) => {
+          if (cancelled || !mountedRef.current) return;
           const visible = entries.some((entry) => entry.isIntersecting);
           inViewRef.current = visible;
           if (!visible) {
@@ -288,6 +315,7 @@ export default function ModelsMasthead({
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
         : null;
     const onMotionChange = (event: MediaQueryListEvent) => {
+      if (cancelled || !mountedRef.current) return;
       reducedMotionRef.current = event.matches;
       if (event.matches) {
         clearTimer();
@@ -302,6 +330,7 @@ export default function ModelsMasthead({
 
     return () => {
       cancelled = true;
+      mountedRef.current = false;
       clearTimer();
       io?.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -345,6 +374,14 @@ export default function ModelsMasthead({
             className="editorial-masthead-trigger"
             aria-label="Models, sample next quantization state"
             aria-describedby="models-masthead-hint"
+            onFocus={() => {
+              focusedRef.current = true;
+              clearTimer();
+            }}
+            onBlur={() => {
+              focusedRef.current = false;
+              scheduleNext(AUTO_CYCLE_MS);
+            }}
             onClick={(event) => {
               if (event.detail > 0) event.currentTarget.blur();
               advanceState('user');
