@@ -34,9 +34,9 @@ const STAGES: readonly StageMeta[] = [
     label: 'RoPE Phase & Bessel',
     headline: 'Model RoPE phase spread instead of letting cosine merges cancel it',
     caption:
-      'Naive cosine merging cancels opposite high-frequency RoPE phases. CF2 models dispersion analytically with quenched Fenton-Wilkinson + 4-band Bessel calibration from the document alone.',
+      'Naive cosine merging cancels opposite high-frequency RoPE phases. Context Folding models dispersion analytically with quenched Fenton-Wilkinson + 4-band Bessel calibration from the document alone.',
     metrics: [
-      { label: 'CF2 4K Sealed', value: '78.0% macro · 11.81 PPL' },
+      { label: 'CFv2 4K Sealed', value: '78.0% macro · 11.81 PPL' },
       { label: 'KVMerger 4K', value: '21.2% macro · 15.43 PPL' },
       { label: 'Query Leakage', value: 'Zero (doc-only fit)' },
     ],
@@ -114,14 +114,14 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
             headingClassName ? `paper-section-title ${headingClassName}` : 'paper-section-title'
           }
         >
-          How Context Folding 2.0 works
+          How Context Folding works
         </h2>
         <p className="paper-section-note">
-          Three zero-parameter mechanisms behind the sealed 4K and 16K jump.
+          Three zero-parameter mechanisms behind the sealed 4K and 16K results.
         </p>
       </div>
 
-      <div className="mechanism-tablist" role="tablist" aria-label="Context Folding 2.0 mechanism stages">
+      <div className="mechanism-tablist" role="tablist" aria-label="Context Folding mechanism stages">
         {STAGES.map((stage, idx) => {
           const isActive = idx === stageIndex;
           return (
@@ -168,7 +168,7 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
                 className={phaseMode === 'cf2' ? 'specimen-btn is-active' : 'specimen-btn'}
                 onClick={() => setPhaseMode('cf2')}
               >
-                CF2 Bessel
+                CFv2 Bessel
               </button>
               <button
                 type="button"
@@ -368,7 +368,7 @@ function PhaseReadoutSvg({ mode }: { mode: 'cf2' | 'naive' }) {
       role="img"
       aria-label={
         isCf2
-          ? 'CF2 quenched Fenton-Wilkinson and 4-band Bessel readout preserving high-frequency RoPE attention amplitude'
+          ? 'Context Folding quenched Fenton-Wilkinson and 4-band Bessel readout preserving high-frequency RoPE attention amplitude'
           : 'Naive post-RoPE cosine merging cancelling high-frequency phase vectors toward zero'
       }
     >
@@ -376,7 +376,7 @@ function PhaseReadoutSvg({ mode }: { mode: 'cf2' | 'naive' }) {
         HIGH-FREQ ROPE PHASE CIRCLE (CLUSTER TOKENS)
       </text>
       <text x="396" y="22" className="msvg-kicker">
-        SCHEMATIC BAND RETENTION ({isCf2 ? 'CF2 BESSEL' : 'KVMERGER COSINE'})
+        SCHEMATIC BAND RETENTION ({isCf2 ? 'CFV2 BESSEL' : 'KVMERGER COSINE'})
       </text>
 
       {/* Unit circle + crosshairs */}

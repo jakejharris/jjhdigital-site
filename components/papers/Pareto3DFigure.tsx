@@ -33,13 +33,13 @@ const PAPER_PREVIEWS = [
 ] as const;
 
 const SHORT_DATASET_LABELS: Record<string, string> = {
-  qwen2_5_3b: 'Qwen2.5-3B · 4K (CF2)',
-  qwen2_5_3b_16k: 'Qwen2.5-3B · 16K (CF2)',
-  qwen2_5_7b: 'Qwen2.5-7B · 4K',
-  qwen2_5_7b_8k: 'Qwen2.5-7B · 8K',
-  qwen2_5_7b_16k: 'Qwen2.5-7B · 16K',
-  smollm2_1_7b: 'SmolLM2-1.7B · 4K',
-  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K',
+  qwen2_5_3b: 'Qwen2.5-3B · 4K (CFv2)',
+  qwen2_5_3b_16k: 'Qwen2.5-3B · 16K (CFv2)',
+  qwen2_5_7b: 'Qwen2.5-7B · 4K (CFv1)',
+  qwen2_5_7b_8k: 'Qwen2.5-7B · 8K (CFv1)',
+  qwen2_5_7b_16k: 'Qwen2.5-7B · 16K (CFv1)',
+  smollm2_1_7b: 'SmolLM2-1.7B · 4K (CFv1)',
+  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K (CFv1)',
 };
 
 function shortDatasetLabel(key: string, fullLabel: string): string {
@@ -60,7 +60,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   );
 
   const [preset, setPreset] = useState<CameraPreset>('hero');
-  const [showVolume, setShowVolume] = useState(true);
+  const [showVolume, setShowVolume] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [autoOrbit, setAutoOrbit] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState<ParetoPoint | null>(defaultPoint);
@@ -102,7 +102,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       const handle = mountPareto3DEngine(container, data, {
         dataset: firstKey,
         initialPreset: 'hero',
-        showDominatedVolume: true,
+        showDominatedVolume: false,
         showLabels: true,
         autoOrbit: false,
         initialSelectedId: initialHero?.id ?? null,
@@ -165,7 +165,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   const handleReset = useCallback(() => {
     setPreset('hero');
-    setShowVolume(true);
+    setShowVolume(false);
     setShowLabels(true);
     setAutoOrbit(false);
     setHoveredPoint(null);
@@ -529,8 +529,8 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       )}
 
       <p className="specimen-caption">
-        Drag to orbit, pinch or scroll to zoom, or tap any pillar to inspect. Shaded box marks the
-        dominated O(1) region.
+        Drag to orbit, pinch or scroll to zoom, or tap any pillar to inspect. Toggle Volume to
+        highlight the dominated O(1) region.
       </p>
     </section>
   );

@@ -113,7 +113,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
-    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper v02 PDF · forthcoming',
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
   },
   cf2_c2b_unified: {
     explainer:
@@ -121,7 +121,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
-    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper v02 PDF · forthcoming',
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
   },
   kvmerger_cosine: {
     explainer:
@@ -278,24 +278,24 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     facts: [
       'Full KV on SmolLM2-1.7B takes 773 MiB at 4K and scales to ~193 GiB at 1M tokens.',
       'Qwen2.5-3B (GQA 8:1) still grows linearly from 144 MiB (4K) to 577 MiB (16K).',
-      'CF2 holds live KV to 20.1 MiB at 4K (7.19x) and 70.4 MiB at 16K (8.19x).',
+      'CFv2 holds live KV to 20.1 MiB at 4K (7.19x) and 70.4 MiB at 16K (8.19x).',
     ],
   },
   {
     id: 'three-way-tradeoff',
     title: 'The 3-Way Tradeoff',
     summary:
-      'Aggressive KV compression usually forces a tradeoff between RAM, verbatim needle recall, and global aggregation. On the 3D plot, Pareto dominance means winning across all three axes at once.',
+      'Aggressive KV compression usually forces a tradeoff between RAM, verbatim needle recall, and global aggregation (counting frequent themes across the whole document). On the 3D plot, Pareto dominance means winning across all three axes at once.',
     facts: [
-      '4K sealed: CF2 C2-C Calibrated hits 78.0% macro (2.0x v1, 3.7x KVMerger; p<=0.037).',
-      '16K sealed: CF2 C2-B Unified holds 64.9% macro (2.3x v1, 3.5x KVMerger).',
+      '4K sealed: CFv2 Calibrated hits 78.0% macro (2.0x CFv1, 3.7x KVMerger; p<=0.037).',
+      '16K sealed: CFv2 Unified holds 64.9% macro (2.3x CFv1, 3.5x KVMerger).',
     ],
   },
   {
     id: 'how-context-folding-works',
     title: 'How Context Folding Works',
     summary:
-      'Paper v01 paired 1D dynamic programming spans with a folded state; Context Folding 2.0 unifies 4-bit Hadamard mass storage, quenched Fenton-Wilkinson + Bessel readout, and pinned atoms-win replay.',
+      'Earlier CFv1 paired 1D dynamic programming spans with a folded state; current Context Folding (CFv2) unifies 4-bit Hadamard mass storage, quenched Fenton-Wilkinson + Bessel readout, and pinned atoms-win replay.',
     facts: [
       'Zero learned parameters; transfers zero-shot to full MHA SmolLM2-1.7B (100% S-NIAH, 5.90 PPL).',
       'Open limits: 16K multi-doc QA trails Full KV (25% vs 83.3%) and prefill awaits fused CUDA kernels.',
@@ -322,9 +322,9 @@ export const GROUP_LABELS: Record<ParetoGroup, string> = {
 };
 
 export const SHORT_POINT_NAMES: Record<string, string> = {
-  hybrid_novel: 'Context Folding v1',
-  cf2_c2c_calibrated: 'CF2 C2-C Calibrated',
-  cf2_c2b_unified: 'CF2 C2-B Unified',
+  hybrid_novel: 'CFv1',
+  cf2_c2c_calibrated: 'CFv2 Calibrated',
+  cf2_c2b_unified: 'CFv2 Unified',
   kvmerger_cosine: 'KVMerger',
   full_kv: 'Full KV (Oracle)',
   quest_query_aware: 'Quest (106% KV)',

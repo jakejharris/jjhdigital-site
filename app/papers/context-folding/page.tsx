@@ -16,7 +16,7 @@ import { site } from '@/lib/site';
 
 const pageTitle = `Context Folding | ${site.name}`;
 const pageDescription =
-  'Sealed blind_test 3D Pareto frontier for Context Folding 2.0 (7.19x 4K: 78.0% macro, 100% S-NIAH; 8.19x 16K: 64.9% macro) and v1 scaling across Qwen2.5-3B, Qwen2.5-7B, and SmolLM2-1.7B.';
+  'Sealed blind_test 3D Pareto frontier for Context Folding (CFv2 7.19x 4K: 78.0% macro, 100% S-NIAH; 8.19x 16K: 64.9% macro) and CFv1 scaling across Qwen2.5-3B, Qwen2.5-7B, and SmolLM2-1.7B.';
 const pageUrl = `${site.url}/papers/context-folding`;
 
 export const metadata: Metadata = {
@@ -78,7 +78,7 @@ const structuredData = {
       name: ds.label,
       description:
         ds.status === 'val_preliminary'
-          ? 'Preliminary 4K validation benchmark results comparing Context Folding 2.0 (CF2) variants against Full KV and KVMerger under strict 15.0% KV byte accounting and query-blind doc_then_query evaluation.'
+          ? 'Preliminary 4K validation benchmark results comparing Context Folding against Full KV and KVMerger under strict 15.0% KV byte accounting and query-blind doc_then_query evaluation.'
           : 'Sealed blind_test benchmark results comparing Context Folding against O(1) and O(L) KV compression baselines under strict_byte_match=True and query-blind doc_then_query evaluation.',
       url: pageUrl,
       identifier: ds.splitDigest,
@@ -119,8 +119,8 @@ export default function ContextFoldingPaperPage() {
           <p className="paper-subtitle">{contextFoldingParetoData.title}</p>
           <p className="paper-lead">
             Zero-parameter KV cache compression evaluated on sealed query-blind benchmarks. Context
-            Folding 2.0 reaches 78.0% macro at 7.19x compression (4K) and 64.9% at 8.19x (16K),
-            beating prior O(1) baselines by 2x to 3.7x.
+            Folding reaches 78.0% macro at 7.19x compression (4K) and 64.9% at 8.19x (16K), beating
+            prior O(1) baselines by 2x to 3.7x.
           </p>
           <dl className="paper-protocol" aria-label="Evaluation protocol">
             <div>
@@ -201,7 +201,7 @@ export default function ContextFoldingPaperPage() {
                 {index === 0
                   ? 'Sealed blind_test results'
                   : ds.status === 'val_preliminary'
-                    ? 'Preliminary Context Folding 2.0 (val split) results'
+                    ? 'Preliminary Context Folding (val split) results'
                     : (ds.length ?? 4096) >= 16384
                       ? 'Long-context (16K) sealed blind_test results'
                       : (ds.length ?? 4096) >= 8192

@@ -180,9 +180,9 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(850);
     await assertNoOverlayClipping(page);
 
-    // Verify default pinned inspector displays sealed CF2 Qwen2.5-3B 4K hero + Fenton-Wilkinson explainer.
+    // Verify default pinned inspector displays sealed CFv2 Qwen2.5-3B 4K hero + Fenton-Wilkinson explainer.
     const inspector = page.getByTestId('pareto3d-inspector');
-    await expect(inspector).toContainText('CF2 C2-C Calibrated (Ours)');
+    await expect(inspector).toContainText('CFv2 Calibrated (Ours)');
     await expect(page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]')).toHaveAttribute(
       'aria-selected',
       'true',
@@ -194,7 +194,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.getByTestId('metric-macro')).toContainText('78.0%');
     await expect(page.getByTestId('metric-ppl')).toContainText('PPL 11.81');
     await expect(page.getByTestId('method-explainer')).toContainText('Fenton-Wilkinson');
-    await expect(page.getByTestId('method-references')).toContainText('Paper v02 PDF · forthcoming');
+    await expect(page.getByTestId('method-references')).toContainText('Paper PDF · forthcoming');
+    await expect(page.locator('body')).not.toContainText(/Context Folding 2\.0/i);
 
     // Clicking a floating 3D label (Quest) selects that method and reveals its plain-English explainer + arXiv link.
     const questLabel = page.locator('.p3d-label[data-point-id="quest_query_aware"]');
@@ -224,13 +225,15 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.locator('button[data-preset="hero"]').click();
     await page.waitForTimeout(650);
 
-    // Toggle Dominated Volume off and back on.
+    // Dominated Volume starts Off by default; toggle On and back Off.
     const volBtn = page.getByTestId('toggle-dominated-volume');
-    await volBtn.click();
     await expect(volBtn).toHaveAttribute('aria-pressed', 'false');
     await expect(volBtn).toContainText('Off');
     await volBtn.click();
     await expect(volBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(volBtn).toContainText('On');
+    await volBtn.click();
+    await expect(volBtn).toHaveAttribute('aria-pressed', 'false');
 
     // Toggle 3D floating labels off and verify callouts + leaders hide cleanly,
     // stay hidden across dataset switches, and return on toggle back on / Reset.
@@ -296,12 +299,12 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     ).toBeVisible();
     await assertNoOverlayClipping(page);
 
-    // Switch to Qwen2.5-7B (4K, 8K, 16K) sealed tabs and verify v1 scaling metrics.
+    // Switch to Qwen2.5-7B (4K, 8K, 16K) sealed tabs and verify CFv1 scaling metrics.
     const qwen7bTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]');
     await qwen7bTab.click();
     await expect(qwen7bTab).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(850);
-    await expect(inspector).toContainText('Context Folding (Ours)');
+    await expect(inspector).toContainText('CFv1 (Ours)');
     await expect(page.getByTestId('metric-comp')).toContainText('7.37x');
     await expect(page.getByTestId('metric-agg')).toContainText('77.2%');
     await assertNoOverlayClipping(page);
@@ -533,14 +536,14 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(9);
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
-      'CF2 C2-C Calibrated (Ours)',
+      'CFv2 Calibrated (Ours)',
     );
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
       'KVMerger (arXiv:2407.08454)',
     );
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('8.19x');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('64.9%');
-    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('Context Folding (Ours)');
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('CFv1 (Ours)');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('7.80x');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('99.1 MiB');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('7.38x');

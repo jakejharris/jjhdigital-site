@@ -26,7 +26,7 @@
   },
   "datasets": {
     "qwen2_5_3b": {
-      "label": "Qwen2.5-3B (GQA 8:1, Sealed blind_test, N=24, L=4096, CF2 + v1 Baselines)",
+      "label": "Qwen2.5-3B (GQA 8:1, Sealed blind_test, N=24, L=4096, CFv2 + CFv1 Baselines)",
       "status": "sealed_complete",
       "length": 4096,
       "sampleCount": 24,
@@ -43,7 +43,7 @@
       "points": [
         {
           "id": "cf2_c2c_calibrated",
-          "name": "CF2 C2-C Calibrated (Ours)",
+          "name": "CFv2 Calibrated (Ours)",
           "group": "ours",
           "color": "#E1523D",
           "comp": 7.19,
@@ -54,11 +54,11 @@
           "ppl": 11.81,
           "qaExactContainment": 50,
           "hero": true,
-          "note": "Document-only 2x2 Gauss-Newton quenched Fenton-Wilkinson + 4-band Bessel calibration (0 learned params): 78.0% macro (90% of Full KV, 2.0x v1, 3.7x KVMerger), 100.0% S-NIAH, 79.2% MK-NIAH overflow, 82.8% fwe_agg, 50.0% QA containment, 11.81 PPL at 7.19x (20.1 MiB; p<=0.037 across all 5 tasks)."
+          "note": "Document-only 2x2 Gauss-Newton quenched Fenton-Wilkinson + 4-band Bessel calibration (0 learned params): 78.0% macro (90% of Full KV, 2.0x CFv1, 3.7x KVMerger), 100.0% S-NIAH, 79.2% MK-NIAH overflow, 82.8% fwe_agg, 50.0% QA containment, 11.81 PPL at 7.19x (20.1 MiB; p<=0.037 across all 5 tasks)."
         },
         {
           "id": "cf2_c2b_unified",
-          "name": "CF2 C2-B Unified (Ours)",
+          "name": "CFv2 Unified (Ours)",
           "group": "ours",
           "color": "#0D9488",
           "comp": 7.19,
@@ -73,7 +73,7 @@
         },
         {
           "id": "hybrid_novel",
-          "name": "Context Folding v1 (Ours)",
+          "name": "CFv1 (Ours)",
           "group": "ours",
           "color": "#2EE6A6",
           "comp": 7.38,
@@ -84,7 +84,7 @@
           "ppl": 15.4,
           "qaExactContainment": 4.2,
           "hero": false,
-          "note": "Paper v01 reference on the same sealed blind_test split: 66.4% fwe_agg, 41.7% retrieval, 4.2% QA containment, 38.5% 4-task macro at 7.38x (19.6 MiB). CF2 lifts macro +39.5pp (2.0x) and cuts PPL by 3.59."
+          "note": "Earlier CFv1 reference on the same sealed blind_test split: 66.4% fwe_agg, 41.7% retrieval, 4.2% QA containment, 38.5% 4-task macro at 7.38x (19.6 MiB). CFv2 lifts macro +39.5pp (2.0x) and cuts PPL by 3.59."
         },
         {
           "id": "full_kv",
@@ -129,7 +129,7 @@
           "ppl": 14.41,
           "qaExactContainment": 16.7,
           "hero": false,
-          "note": "O(L) live storage (153.1 MiB, 7.6x more RAM than CF2) yet trails on retrieval (29.2%), aggregation (51.4%), and 4-task macro (31.6%)."
+          "note": "O(L) live storage (153.1 MiB, 7.6x more RAM than CFv2) yet trails on retrieval (29.2%), aggregation (51.4%), and 4-task macro (31.6%)."
         },
         {
           "id": "fixed_grid_ablation",
@@ -204,7 +204,7 @@
           "ppl": 13.84,
           "qaExactContainment": 0,
           "hero": false,
-          "note": "Strong raw PPL (13.84) with +7% more RAM than CF2, but collapses to 0.0% on s_niah and QA (13.9% 4-task macro)."
+          "note": "Strong raw PPL (13.84) with +7% more RAM than CFv2, but collapses to 0.0% on s_niah and QA (13.9% 4-task macro)."
         },
         {
           "id": "token_topk_surprise",
@@ -239,7 +239,7 @@
       ]
     },
     "qwen2_5_3b_16k": {
-      "label": "Qwen2.5-3B CF2 (GQA 8:1, Sealed blind_test, N=12, L=16384, CF2 + v1 Baselines)",
+      "label": "Qwen2.5-3B (GQA 8:1, Sealed blind_test, N=12, L=16384, CFv2 + CFv1 Baselines)",
       "status": "sealed_complete",
       "length": 16384,
       "sampleCount": 12,
@@ -256,7 +256,7 @@
       "points": [
         {
           "id": "cf2_c2b_unified",
-          "name": "CF2 C2-B Unified (Ours)",
+          "name": "CFv2 Unified (Ours)",
           "group": "ours",
           "color": "#E1523D",
           "comp": 8.19,
@@ -267,11 +267,11 @@
           "ppl": 12.71,
           "qaExactContainment": 25,
           "hero": true,
-          "note": "16K sealed hero at 8.19x strict bytes (70.4 MiB vs 576.5 MiB Full KV): 79.2% exact retrieval, 76.1% fwe_agg, 64.9% 4-task macro (+37.2pp vs CF1 v01, 3.5x KVMerger), 12.71 PPL; 16K multi-doc QA containment (25.0%) remains an open gap vs Full KV (83.3%)."
+          "note": "16K sealed hero at 8.19x strict bytes (70.4 MiB vs 576.5 MiB Full KV): 79.2% exact retrieval, 76.1% fwe_agg, 64.9% 4-task macro (+37.2pp vs CFv1, 3.5x KVMerger), 12.71 PPL; 16K multi-doc QA containment (25.0%) remains an open gap vs Full KV (83.3%)."
         },
         {
           "id": "cf2_c2c_calibrated",
-          "name": "CF2 C2-C Calibrated (Ours)",
+          "name": "CFv2 Calibrated (Ours)",
           "group": "ours",
           "color": "#0D9488",
           "comp": 8.19,
@@ -282,7 +282,7 @@
           "ppl": 12.65,
           "qaExactContainment": 25,
           "hero": false,
-          "note": "Best compressed 16K PPL (12.65 vs Full KV 12.11, -2.65 vs CF1 v01) at 8.19x (70.4 MiB): 75.0% exact retrieval, 74.4% fwe_agg, 25.0% QA containment, 62.4% 4-task macro."
+          "note": "Best compressed 16K PPL (12.65 vs Full KV 12.11, -2.65 vs CFv1) at 8.19x (70.4 MiB): 75.0% exact retrieval, 74.4% fwe_agg, 25.0% QA containment, 62.4% 4-task macro."
         },
         {
           "id": "full_kv",
@@ -301,7 +301,7 @@
         },
         {
           "id": "hybrid_novel",
-          "name": "Context Folding v1 (Ours)",
+          "name": "CFv1 (Ours)",
           "group": "ours",
           "color": "#2EE6A6",
           "comp": 8.19,
@@ -312,7 +312,7 @@
           "ppl": 15.3,
           "qaExactContainment": 0,
           "hero": false,
-          "note": "Paper v01 reference at 16K (8.19x, 70.4 MiB): 33.3% retr, 44.2% fwe_agg, 0.0% QA containment, 27.7% 4-task macro, 15.30 PPL. CF2 adds +37.2pp macro and cuts PPL by 2.59-2.65 at identical bytes."
+          "note": "Earlier CFv1 reference at 16K (8.19x, 70.4 MiB): 33.3% retr, 44.2% fwe_agg, 0.0% QA containment, 27.7% 4-task macro, 15.30 PPL. CFv2 adds +37.2pp macro and cuts PPL by 2.59-2.65 at identical bytes."
         },
         {
           "id": "sparse_only",
@@ -409,7 +409,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "Context Folding (Ours)",
+          "name": "CFv1 (Ours)",
           "group": "ours",
           "color": "#E1523D",
           "comp": 7.37,
@@ -517,7 +517,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "Context Folding (Ours)",
+          "name": "CFv1 (Ours)",
           "group": "ours",
           "color": "#E1523D",
           "comp": 8.62,
@@ -597,7 +597,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "Context Folding (Ours)",
+          "name": "CFv1 (Ours)",
           "group": "ours",
           "color": "#E1523D",
           "hero": true,
@@ -683,7 +683,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "Context Folding (Ours)",
+          "name": "CFv1 (Ours)",
           "group": "ours",
           "color": "#2EE6A6",
           "comp": 7.8,
@@ -835,7 +835,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "Context Folding (Ours)",
+          "name": "CFv1 (Ours)",
           "group": "ours",
           "color": "#E1523D",
           "comp": 8.78,

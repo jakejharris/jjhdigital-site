@@ -608,21 +608,21 @@ export function mountPareto3DEngine(
     'KV Compression (x, higher = less RAM)',
     new THREE.Vector3(-0.6, -0.75, STAGE_D / 2 + 2.15),
     'x',
-    'KV Compression (x)',
+    'KV Compression (x, ↑\uFE0E)',
   );
   addAxisMarker(
     'p3d-axis-title',
-    'Exact Retrieval Avg (%)',
+    'Exact Retrieval (%, higher = better)',
     new THREE.Vector3(STAGE_W / 2 + 2.25, -0.75, 0.25),
     'y',
-    'Retrieval (%)',
+    'Retrieval (%, ↑\uFE0E)',
   );
   addAxisMarker(
     'p3d-axis-title is-vertical',
-    'Distributed Aggregation (%)',
+    'Distributed Aggregation (%, higher = better)',
     new THREE.Vector3(STAGE_W / 2 + 2.15, STAGE_H * 0.44, -STAGE_D / 2 - 0.1),
     'z',
-    'Aggregation (%)',
+    'Aggregation (%, ↑\uFE0E)',
   );
 
   const volLabelEl = document.createElement('div');
@@ -652,7 +652,7 @@ export function mountPareto3DEngine(
   const state = {
     datasetKey: initialDataset,
     activePreset: initialPreset,
-    showDominatedVolume: options.showDominatedVolume ?? true,
+    showDominatedVolume: options.showDominatedVolume ?? false,
     showLabels: options.showLabels ?? true,
     autoOrbitEnabled: options.autoOrbit ?? false,
     autoOrbitPausedUntil: 0,
@@ -1370,7 +1370,7 @@ export function mountPareto3DEngine(
     state.pinnedId = heroPt ? heroPt.id : null;
     state.autoOrbitEnabled = false;
     setLabelsVisible(true);
-    setDominatedVolumeVisible(true);
+    setDominatedVolumeVisible(false);
     setCameraPreset('hero', true);
     updateCrosshair();
     options.onSelect?.(heroPt, state.datasetKey);
