@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function assertNoOverlayClipping(page: Page) {
   const result = await page.evaluate(() => {
     const frame = document.querySelector('[data-testid="pareto3d-frame"]');
-    if (!frame) return { ok: false, reason: 'missing frame', clipped: [] as string[] };
+    if (!frame) return { ok: false, reason: 'missing frame', clipped: [] as string[], collisions: [] as string[] };
     const fRect = frame.getBoundingClientRect();
     const els = Array.from(
       frame.querySelectorAll('.p3d-label, .p3d-axis-title, .p3d-axis-tick, .p3d-vol-label'),
@@ -28,11 +28,71 @@ async function assertNoOverlayClipping(page: Page) {
         );
       }
     }
+    const overlaps = (
+      a: { left: number; top: number; right: number; bottom: number },
+      b: { left: number; top: number; right: number; bottom: number },
+      tol = 0.5,
+    ) =>
+      a.left < b.right - tol &&
+      a.right > b.left + tol &&
+      a.top < b.bottom - tol &&
+      a.bottom > b.top + tol;
+
+    const getVisibleRects = (sel: string) =>
+      Array.from(frame.querySelectorAll(sel))
+        .filter((el) => {
+          const st = getComputedStyle(el);
+          return st.display !== 'none' && Number(st.opacity) >= 0.1;
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            text: el.textContent?.trim() || '',
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+          };
+        });
+
+    const labels = getVisibleRects('.p3d-label');
+    const titles = getVisibleRects('.p3d-axis-title');
+    const ticks = getVisibleRects('.p3d-axis-tick');
+    const collisions: string[] = [];
+
+    for (const l of labels) {
+      for (const t of titles) {
+        if (overlaps(l, t)) collisions.push(`label("${l.text}") <-> title("${t.text}")`);
+      }
+    }
+    if (window.innerWidth < 640) {
+      for (let i = 0; i < labels.length; i++) {
+        for (let j = i + 1; j < labels.length; j++) {
+          if (overlaps(labels[i], labels[j])) {
+            collisions.push(`label("${labels[i].text}") <-> label("${labels[j].text}")`);
+          }
+        }
+      }
+    }
+    for (let i = 0; i < ticks.length; i++) {
+      for (let j = i + 1; j < ticks.length; j++) {
+        if (overlaps(ticks[i], ticks[j])) {
+          collisions.push(`tick("${ticks[i].text}") <-> tick("${ticks[j].text}")`);
+        }
+      }
+      for (const t of titles) {
+        if (overlaps(ticks[i], t)) {
+          collisions.push(`tick("${ticks[i].text}") <-> title("${t.text}")`);
+        }
+      }
+    }
+
     const horizontalOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
     return {
-      ok: clipped.length === 0 && visibleCount > 0 && !horizontalOverflow,
+      ok: clipped.length === 0 && collisions.length === 0 && visibleCount > 0 && !horizontalOverflow,
       visibleCount,
       clipped,
+      collisions,
       horizontalOverflow,
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
@@ -40,6 +100,7 @@ async function assertNoOverlayClipping(page: Page) {
   });
 
   expect(result.clipped, `Clipped overlays: ${result.clipped.join('; ')}`).toEqual([]);
+  expect(result.collisions, `Overlapping overlays: ${result.collisions.join('; ')}`).toEqual([]);
   expect(result.horizontalOverflow, `Horizontal overflow: ${result.scrollWidth} > ${result.innerWidth}`).toBe(false);
   expect(result.visibleCount).toBeGreaterThan(0);
 }
@@ -378,6 +439,38 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       });
       for (const r of scrollCheck) {
         expect(r).toEqual({ sel: r.sel, bounded: true, overflows: true, scrolled: true });
+      }
+
+      // Verify vertical touch scroll is not trapped by OrbitControls on mobile, and iOS
+      // address-bar viewport height shifts do not resize the 3D frame or clear the WebGL buffer.
+      const touchAction = await page.evaluate(() => {
+        const canvas = document.querySelector('[data-testid="pareto3d-frame"] canvas') as HTMLCanvasElement | null;
+        return canvas ? getComputedStyle(canvas).touchAction : '';
+      });
+      expect(touchAction).toBe('pan-y');
+
+      const stableBefore = await page.evaluate(() => {
+        const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+        const canvas = frame.querySelector('canvas') as HTMLCanvasElement;
+        return {
+          h: Math.round(frame.getBoundingClientRect().height),
+          cw: canvas.width,
+          ch: canvas.height,
+        };
+      });
+      for (const h of [vp.height - 84, vp.height - 40, vp.height]) {
+        await page.setViewportSize({ width: vp.width, height: h });
+        await page.waitForTimeout(60);
+        const snap = await page.evaluate(() => {
+          const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+          const canvas = frame.querySelector('canvas') as HTMLCanvasElement;
+          return {
+            h: Math.round(frame.getBoundingClientRect().height),
+            cw: canvas.width,
+            ch: canvas.height,
+          };
+        });
+        expect(snap).toEqual(stableBefore);
       }
 
       // Switch to sealed CF2 3B 16K on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.

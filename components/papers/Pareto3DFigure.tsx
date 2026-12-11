@@ -252,7 +252,17 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                     aria-selected={isActive}
                     title={ds.label}
                     className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
-                    onClick={() => handleDatasetSwitch(key)}
+                    onClick={(e) => {
+                      handleDatasetSwitch(key);
+                      const reduced =
+                        typeof window !== 'undefined' &&
+                        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                      e.currentTarget.scrollIntoView({
+                        behavior: reduced ? 'auto' : 'smooth',
+                        inline: 'nearest',
+                        block: 'nearest',
+                      });
+                    }}
                   >
                     <DecodeText
                       text={shortDatasetLabel(key, ds.label)}
@@ -520,8 +530,8 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       )}
 
       <p className="specimen-caption">
-        Drag to orbit, scroll to zoom, or tap any pillar to inspect. Shaded box marks the dominated
-        O(1) region.
+        Drag to orbit, pinch or scroll to zoom, or tap any pillar to inspect. Shaded box marks the
+        dominated O(1) region.
       </p>
     </section>
   );

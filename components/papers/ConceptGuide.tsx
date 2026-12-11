@@ -28,8 +28,17 @@ export default function ConceptGuide({
   const selectTab = useCallback((nextIndex: number, focusTab = false) => {
     setActiveIndex(nextIndex);
     setSwitchTick((t) => t + 1);
-    if (focusTab) {
-      tabRefs.current[nextIndex]?.focus();
+    const tab = tabRefs.current[nextIndex];
+    if (tab) {
+      if (focusTab) tab.focus();
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      tab.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        inline: 'nearest',
+        block: 'nearest',
+      });
     }
   }, []);
 

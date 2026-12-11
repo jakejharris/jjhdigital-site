@@ -170,7 +170,7 @@ function computeCameraPreset(preset: CameraPreset, aspect: number) {
   if (aspect < 0.85) {
     distScale = clamp(1.26 / Math.pow(aspect, 0.52), 1.32, 1.9);
   } else if (aspect < 1.15) {
-    distScale = clamp(1.12 / Math.pow(aspect, 0.42), 1.06, 1.32);
+    distScale = clamp(1.16 / Math.pow(aspect, 0.42), 1.12, 1.34);
   } else if (aspect < 1.45) {
     distScale = clamp(1.2 / aspect, 0.96, 1.12);
   } else {
@@ -197,9 +197,14 @@ function computeCameraPreset(preset: CameraPreset, aspect: number) {
     default:
       return {
         pos: new THREE.Vector3(18.0 * distScale, 13.6 * distScale, 19.4 * distScale),
-        target: new THREE.Vector3(0.05, aspect < 1.05 ? 2.85 : 3.05, -0.05),
+        target: new THREE.Vector3(0.05, aspect < 1.05 ? 3.55 : 3.05, -0.05),
       };
   }
+}
+
+function computePixelRatio(viewportWidth: number): number {
+  const raw = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  return Math.min(raw, viewportWidth < 640 ? 1.5 : 2);
 }
 
 type AxisMarker = {
@@ -210,6 +215,12 @@ type AxisMarker = {
   shortText: string;
   isTitle: boolean;
   isVertical: boolean;
+  tickValue: number | null;
+  isEndpoint: boolean;
+  cachedW: number;
+  cachedH: number;
+  lastOpacity: string;
+  lastTransform: string;
 };
 
 type PointEntry = {
@@ -233,6 +244,13 @@ type PointEntry = {
   pillarMaterials: THREE.MeshStandardMaterial[];
   edgeMaterials: THREE.LineBasicMaterial[];
   swatchEl: HTMLSpanElement;
+  cachedW: number;
+  cachedH: number;
+  lastOpacity: string;
+  lastTransform: string;
+  lastZIndex: string;
+  lastVisible: boolean;
+  lastLine: string;
 };
 
 type FrontierDash = {
@@ -314,10 +332,17 @@ export function mountPareto3DEngine(
     root.remove();
     throw err;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const isCoarsePointer =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(pointer: coarse)').matches
+      : false;
+
+  renderer.setPixelRatio(computePixelRatio(initWidth));
   renderer.setSize(initWidth, initHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   canvasWrap.appendChild(renderer.domElement);
@@ -329,6 +354,11 @@ export function mountPareto3DEngine(
   camera.position.copy(initCam.pos);
 
   const controls = new OrbitControls(camera, renderer.domElement);
+  // OrbitControls sets canvas.style.touchAction = 'none', which traps vertical page scroll on phones.
+  // Restore 'pan-y' on coarse pointers so vertical swipes scroll the page while horizontal drags orbit.
+  if (isCoarsePointer || initWidth < 640) {
+    renderer.domElement.style.touchAction = 'pan-y';
+  }
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
@@ -343,10 +373,11 @@ export function mountPareto3DEngine(
   const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0xd8d2c5, 1.15);
   scene.add(hemiLight);
 
+  const shadowRes = initWidth < 640 ? 512 : 1024;
   const keyLight = new THREE.DirectionalLight(0xfff9ee, 1.35);
   keyLight.position.set(12, 19, 11);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 48;
   keyLight.shadow.camera.left = -9.5;
@@ -509,6 +540,8 @@ export function mountPareto3DEngine(
     worldPos: THREE.Vector3,
     axis: 'x' | 'y' | 'z',
     shortText?: string,
+    tickValue: number | null = null,
+    isEndpoint = false,
   ) {
     const el = document.createElement('div');
     el.className = className;
@@ -523,18 +556,51 @@ export function mountPareto3DEngine(
       shortText: shortText ?? text,
       isTitle: className.includes('p3d-axis-title'),
       isVertical: className.includes('is-vertical'),
+      tickValue,
+      isEndpoint,
+      cachedW: 0,
+      cachedH: 0,
+      lastOpacity: '',
+      lastTransform: '',
     });
     return el;
   }
 
-  for (const xv of xTicks) {
-    addAxisMarker('p3d-axis-tick', `${xv}`, new THREE.Vector3(mapX(xv), 0, STAGE_D / 2 + 0.5), 'x');
+  for (let i = 0; i < xTicks.length; i++) {
+    const xv = xTicks[i];
+    addAxisMarker(
+      'p3d-axis-tick',
+      `${xv}`,
+      new THREE.Vector3(mapX(xv), 0, STAGE_D / 2 + 0.5),
+      'x',
+      undefined,
+      xv,
+      i === 0 || i === xTicks.length - 1,
+    );
   }
-  for (const yv of yTicks) {
-    addAxisMarker('p3d-axis-tick', `${yv}`, new THREE.Vector3(STAGE_W / 2 + 0.5, 0, mapZ(yv)), 'y');
+  for (let i = 0; i < yTicks.length; i++) {
+    const yv = yTicks[i];
+    addAxisMarker(
+      'p3d-axis-tick',
+      `${yv}`,
+      new THREE.Vector3(STAGE_W / 2 + 0.5, 0, mapZ(yv)),
+      'y',
+      undefined,
+      yv,
+      i === 0 || i === yTicks.length - 1,
+    );
   }
-  for (const zv of zTicks) {
-    addAxisMarker('p3d-axis-tick', `${zv}`, new THREE.Vector3(STAGE_W / 2 + 0.58, mapY(zv), -STAGE_D / 2), 'z');
+  for (let i = 0; i < zTicks.length; i++) {
+    const zv = zTicks[i];
+    addAxisMarker(
+      'p3d-axis-tick',
+      `${zv}`,
+      new THREE.Vector3(STAGE_W / 2 + 0.58, mapY(zv), -STAGE_D / 2),
+      'z',
+      undefined,
+      zv,
+      i === 0 || i === zTicks.length - 1,
+    );
   }
 
   addAxisMarker(
@@ -564,6 +630,13 @@ export function mountPareto3DEngine(
   volLabelEl.textContent = 'Dominated O(1) Volume';
   volLabelEl.setAttribute('aria-hidden', 'true');
   overlay.appendChild(volLabelEl);
+  let volCachedW = 0;
+  let volCachedH = 0;
+  let volLastOpacity = '';
+  let volLastTransform = '';
+  let overlayMetricsDirty = true;
+  let lastOverlayModeKey = '';
+  let shadowDirty = true;
 
   // --- Dynamic Dataset Group & Crosshair ---
   const dataGroup = new THREE.Group();
@@ -603,6 +676,7 @@ export function mountPareto3DEngine(
     orbitPhase: 0,
     needsRender: true,
     dampingFrames: 0,
+    userHasOrbited: false,
   };
 
   let pointEntries: PointEntry[] = [];
@@ -873,7 +947,8 @@ export function mountPareto3DEngine(
       const pillarMaterials: THREE.MeshStandardMaterial[] = [];
       const edgeMaterials: THREE.LineBasicMaterial[] = [];
 
-      // Stepped voxel monolith column: discrete architectural voxel blocks stacked cleanly
+      // Stepped voxel monolith column: discrete architectural voxel blocks stacked cleanly.
+      // Batched into 1 InstancedMesh + 1 merged LineSegments per pillar to cut draw calls ~10x.
       const columnGroup = new THREE.Group();
       const bodyHeight = Math.max(0.08, wy - capSize * 0.5);
       const segCount = Math.max(1, Math.min(26, Math.round(bodyHeight / voxelUnit)));
@@ -895,21 +970,42 @@ export function mountPareto3DEngine(
       pillarMaterials.push(colMat);
       edgeMaterials.push(colEdgeMat);
 
+      const colInstanced = new THREE.InstancedMesh(segGeo, colMat, segCount);
+      colInstanced.castShadow = true;
+      colInstanced.receiveShadow = true;
+      const segMatrix = new THREE.Matrix4();
+
+      const baseEdgePos = segEdgeGeo.attributes.position.array as Float32Array;
+      const edgeStride = baseEdgePos.length;
+      const seamIndices: number[] = [];
       for (let s = 0; s < segCount; s++) {
         const cy = s * (segHeight + segGap) + segHeight / 2;
-        const segMesh = new THREE.Mesh(segGeo, colMat);
-        segMesh.position.y = cy;
-        segMesh.castShadow = true;
-        segMesh.receiveShadow = true;
-        columnGroup.add(segMesh);
-
-        // Add subtle hairline edge seam on every second voxel block (and top block) to keep lines crisp
+        segMatrix.makeTranslation(0, cy, 0);
+        colInstanced.setMatrixAt(s, segMatrix);
         if (s === 0 || s === segCount - 1 || s % 2 === 0) {
-          const edge = new THREE.LineSegments(segEdgeGeo, colEdgeMat);
-          edge.position.y = cy;
-          columnGroup.add(edge);
+          seamIndices.push(s);
         }
       }
+      colInstanced.instanceMatrix.needsUpdate = true;
+      columnGroup.add(colInstanced);
+
+      if (seamIndices.length > 0) {
+        const mergedPositions = new Float32Array(seamIndices.length * edgeStride);
+        for (let k = 0; k < seamIndices.length; k++) {
+          const s = seamIndices[k];
+          const cy = s * (segHeight + segGap) + segHeight / 2;
+          const offset = k * edgeStride;
+          for (let j = 0; j < edgeStride; j += 3) {
+            mergedPositions[offset + j] = baseEdgePos[j];
+            mergedPositions[offset + j + 1] = baseEdgePos[j + 1] + cy;
+            mergedPositions[offset + j + 2] = baseEdgePos[j + 2];
+          }
+        }
+        const mergedEdgeGeo = new THREE.BufferGeometry();
+        mergedEdgeGeo.setAttribute('position', new THREE.BufferAttribute(mergedPositions, 3));
+        columnGroup.add(new THREE.LineSegments(mergedEdgeGeo, colEdgeMat));
+      }
+      segEdgeGeo.dispose();
       pGroup.add(columnGroup);
 
       // Crisp cubic voxel cap at exact data vertex
@@ -1036,6 +1132,13 @@ export function mountPareto3DEngine(
         pillarMaterials,
         edgeMaterials,
         swatchEl,
+        cachedW: 0,
+        cachedH: 0,
+        lastOpacity: state.showLabels ? '' : '0',
+        lastTransform: '',
+        lastZIndex: '',
+        lastVisible: state.showLabels,
+        lastLine: state.showLabels ? '' : 'hidden',
       });
     }
 
@@ -1130,6 +1233,8 @@ export function mountPareto3DEngine(
 
     state.introStart = performance.now();
     state.introDone = prefersReducedMotion;
+    overlayMetricsDirty = true;
+    shadowDirty = true;
     applyIntroProgress(prefersReducedMotion ? 10 : 0);
     updateCrosshair();
     emitState();
@@ -1169,6 +1274,7 @@ export function mountPareto3DEngine(
     }
 
     if (allDone) state.introDone = true;
+    shadowDirty = true;
   }
 
   function setHovered(pointId: string | null) {
@@ -1202,6 +1308,7 @@ export function mountPareto3DEngine(
 
   function setCameraPreset(preset: CameraPreset, animate = true) {
     state.activePreset = preset;
+    state.userHasOrbited = false;
     const goal = computeCameraPreset(preset, state.width / Math.max(1, state.height));
     pauseAutoOrbit(7000);
 
@@ -1303,8 +1410,11 @@ export function mountPareto3DEngine(
 
   const onPointerMove = (e: PointerEvent) => {
     if (isDragging) {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 3) {
+        state.userHasOrbited = true;
+      }
       pauseAutoOrbit(6500);
-      state.dampingFrames = 18;
+      state.dampingFrames = 3;
       scheduleRender();
       return;
     }
@@ -1318,7 +1428,7 @@ export function mountPareto3DEngine(
     const wasDragging = isDragging;
     isDragging = false;
     if (wasDragging) {
-      state.dampingFrames = 24;
+      state.dampingFrames = 3;
       scheduleRender();
     }
     if (Math.hypot(dx, dy) < 6 && canvasWrap.contains(e.target as Node)) {
@@ -1335,16 +1445,17 @@ export function mountPareto3DEngine(
   };
 
   const onWheel = () => {
+    state.userHasOrbited = true;
     state.camAnim = null;
     pauseAutoOrbit(6000);
-    state.dampingFrames = 24;
+    state.dampingFrames = 3;
     scheduleRender();
   };
 
   const onControlStart = () => {
     state.camAnim = null;
     pauseAutoOrbit(6500);
-    state.dampingFrames = 24;
+    state.dampingFrames = 3;
     scheduleRender();
   };
 
@@ -1372,8 +1483,76 @@ export function mountPareto3DEngine(
   const orbitSphericalTmp = new THREE.Spherical();
   const zTitlePosFront = new THREE.Vector3(-STAGE_W / 2 - 0.15, STAGE_H * 0.48, STAGE_D / 2 + 1.85);
   const zTitlePosSide = new THREE.Vector3(STAGE_W / 2 + 2.25, STAGE_H * 0.44, -STAGE_D / 2);
-  const zTitlePosMobile = new THREE.Vector3(STAGE_W / 2 + 0.65, STAGE_H + 1.25, -STAGE_D / 2);
+  const zTitlePosMobile = new THREE.Vector3(STAGE_W / 2 + 0.55, STAGE_H + 1.05, -STAGE_D / 2);
+  const xTitlePosMobile = new THREE.Vector3(-0.35, -1.35, STAGE_D / 2 + 2.65);
+  const yTitlePosMobile = new THREE.Vector3(STAGE_W / 2 + 2.45, -1.35, 0.35);
   const yTitlePosTop = new THREE.Vector3(STAGE_W / 2 + 2.95, 0, 0.25);
+
+  function renderScene() {
+    if (shadowDirty) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowDirty = false;
+    }
+    renderer.render(scene, camera);
+  }
+
+  function setMarkerHidden(m: AxisMarker) {
+    if (m.lastOpacity !== '0') {
+      m.el.style.opacity = '0';
+      m.lastOpacity = '0';
+    }
+  }
+
+  function setEntryHidden(e: PointEntry) {
+    if (e.lastOpacity !== '0') {
+      e.labelEl.style.opacity = '0';
+      e.lastOpacity = '0';
+    }
+    if (e.lastVisible) {
+      e.labelEl.style.pointerEvents = 'none';
+      e.labelEl.tabIndex = -1;
+      e.labelEl.setAttribute('aria-hidden', 'true');
+      e.lastVisible = false;
+    }
+    if (e.lastLine !== 'hidden') {
+      e.leaderLine.setAttribute('opacity', '0');
+      e.lastLine = 'hidden';
+    }
+  }
+
+  function refreshOverlayMetricsIfNeeded(isMobile: boolean) {
+    const modeKey = `${isMobile ? 'm' : 'd'}:${state.activePreset}`;
+    if (modeKey !== lastOverlayModeKey) {
+      for (const m of axisMarkers) {
+        if (m.isTitle) {
+          const wantText = isMobile ? m.shortText : m.fullText;
+          if (m.el.textContent !== wantText) m.el.textContent = wantText;
+        }
+        if (m.isTitle && m.axis === 'z') {
+          m.el.classList.toggle('is-vertical', !isMobile);
+        } else if (m.isTitle && m.axis === 'y') {
+          m.el.classList.toggle('is-vertical', !isMobile && state.activePreset === 'top');
+        }
+      }
+      lastOverlayModeKey = modeKey;
+      overlayMetricsDirty = true;
+    }
+
+    if (!overlayMetricsDirty) return;
+
+    // Single batched read pass (avoids interleaved read/write forced layouts per frame).
+    for (const m of axisMarkers) {
+      m.cachedW = m.el.offsetWidth || (m.isTitle ? 100 : 18);
+      m.cachedH = m.el.offsetHeight || 16;
+    }
+    volCachedW = volLabelEl.offsetWidth || 132;
+    volCachedH = volLabelEl.offsetHeight || 18;
+    for (const e of pointEntries) {
+      e.cachedW = e.labelEl.offsetWidth || 104;
+      e.cachedH = e.labelEl.offsetHeight || 26;
+    }
+    overlayMetricsDirty = false;
+  }
 
   function projectToScreen(vec3: THREE.Vector3) {
     tmpVec.copy(vec3).project(camera);
@@ -1408,6 +1587,8 @@ export function mountPareto3DEngine(
     const padX = isMobile ? 8 : 12;
     const padY = isMobile ? 8 : 12;
 
+    refreshOverlayMetricsIfNeeded(isMobile);
+
     const hiddenAxis =
       state.activePreset === 'top'
         ? 'z'
@@ -1418,79 +1599,151 @@ export function mountPareto3DEngine(
             : null;
 
     type FixedBox = { x: number; y: number; w: number; h: number };
+    type RectBox = { left: number; top: number; right: number; bottom: number };
     const fixedObstacles: FixedBox[] = [];
+    const placedAxisBoxes: RectBox[] = [];
 
-    // 1. Axis ticks & titles strictly clamped inside canvas bounds
+    const overlapsAnyRect = (box: RectBox, list: RectBox[], margin = 2) => {
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (
+          box.left < b.right + margin &&
+          box.right > b.left - margin &&
+          box.top < b.bottom + margin &&
+          box.bottom > b.top - margin
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    // 1a. Axis titles first (always prioritized and strictly clamped inside canvas bounds)
     for (const m of axisMarkers) {
+      if (!m.isTitle) continue;
       if (m.axis === hiddenAxis) {
-        m.el.style.opacity = '0';
+        setMarkerHidden(m);
         continue;
-      }
-      if (m.isTitle) {
-        const wantText = isMobile ? m.shortText : m.fullText;
-        if (m.el.textContent !== wantText) m.el.textContent = wantText;
-      }
-      if (m.isTitle && m.axis === 'z') {
-        m.el.classList.toggle('is-vertical', !isMobile);
-      } else if (m.isTitle && m.axis === 'y') {
-        m.el.classList.toggle('is-vertical', !isMobile && state.activePreset === 'top');
       }
 
       let worldPos = m.pos;
-      if (m.isTitle && m.axis === 'z') {
+      if (m.axis === 'z') {
         if (isMobile) worldPos = zTitlePosMobile;
         else if (state.activePreset === 'front') worldPos = zTitlePosFront;
         else if (state.activePreset === 'side') worldPos = zTitlePosSide;
-      } else if (m.isTitle && m.axis === 'y' && state.activePreset === 'top' && !isMobile) {
-        worldPos = yTitlePosTop;
+      } else if (m.axis === 'x' && isMobile && state.activePreset === 'hero') {
+        worldPos = xTitlePosMobile;
+      } else if (m.axis === 'y') {
+        if (state.activePreset === 'top' && !isMobile) worldPos = yTitlePosTop;
+        else if (isMobile && state.activePreset === 'hero') worldPos = yTitlePosMobile;
       }
 
       const p = projectToScreen(worldPos);
       if (!p.inFront || p.x < -40 || p.x > W + 40 || p.y < -30 || p.y > H + 30) {
-        m.el.style.opacity = '0';
+        setMarkerHidden(m);
         continue;
       }
 
-      const ew = m.el.offsetWidth || (m.isTitle ? 100 : 18);
-      const eh = m.el.offsetHeight || 16;
-      const left = clamp(p.x - ew / 2, 6, Math.max(6, W - 6 - ew));
-      const top = clamp(p.y - eh / 2, 6, Math.max(6, H - 6 - eh));
+      const ew = m.cachedW || 100;
+      const eh = m.cachedH || 16;
+      const left = Math.round(clamp(p.x - ew / 2, 6, Math.max(6, W - 6 - ew)));
+      const top = Math.round(clamp(p.y - eh / 2, 6, Math.max(6, H - 6 - eh)));
 
-      m.el.style.opacity = '1';
-      m.el.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
-
-      if (m.isTitle) {
-        fixedObstacles.push({ x: left + ew / 2, y: top + eh / 2, w: ew + 6, h: eh + 6 });
+      const tf = `translate3d(${left}px, ${top}px, 0)`;
+      if (m.lastOpacity !== '1') {
+        m.el.style.opacity = '1';
+        m.lastOpacity = '1';
       }
+      if (m.lastTransform !== tf) {
+        m.el.style.transform = tf;
+        m.lastTransform = tf;
+      }
+
+      fixedObstacles.push({ x: left + ew / 2, y: top + eh / 2, w: ew + 8, h: eh + 8 });
+      placedAxisBoxes.push({ left, top, right: left + ew, bottom: top + eh });
+    }
+
+    // 1b. Axis ticks second: endpoints first, omit redundant z=0 corner when y-axis is visible,
+    // and skip any tick whose box would collide with an axis title or higher-priority tick.
+    const tickMarkers: AxisMarker[] = [];
+    for (const m of axisMarkers) {
+      if (m.isTitle) continue;
+      if (m.axis === hiddenAxis) {
+        setMarkerHidden(m);
+        continue;
+      }
+      // At the shared back-right floor corner (y=max, z=min), y=100 owns the corner label
+      // while the floor plane itself denotes z=0%. Keep z=0 only when y-axis is hidden (Side view).
+      if (m.axis === 'z' && m.tickValue === axZ.min && hiddenAxis !== 'y') {
+        setMarkerHidden(m);
+        continue;
+      }
+      tickMarkers.push(m);
+    }
+    tickMarkers.sort((a, b) => Number(b.isEndpoint) - Number(a.isEndpoint));
+
+    for (const m of tickMarkers) {
+      const p = projectToScreen(m.pos);
+      if (!p.inFront || p.x < -40 || p.x > W + 40 || p.y < -30 || p.y > H + 30) {
+        setMarkerHidden(m);
+        continue;
+      }
+
+      const ew = m.cachedW || 18;
+      const eh = m.cachedH || 16;
+      const left = Math.round(clamp(p.x - ew / 2, 6, Math.max(6, W - 6 - ew)));
+      const top = Math.round(clamp(p.y - eh / 2, 6, Math.max(6, H - 6 - eh)));
+      const box: RectBox = { left, top, right: left + ew, bottom: top + eh };
+
+      if (overlapsAnyRect(box, placedAxisBoxes, 2)) {
+        setMarkerHidden(m);
+        continue;
+      }
+
+      const tf = `translate3d(${left}px, ${top}px, 0)`;
+      if (m.lastOpacity !== '1') {
+        m.el.style.opacity = '1';
+        m.lastOpacity = '1';
+      }
+      if (m.lastTransform !== tf) {
+        m.el.style.transform = tf;
+        m.lastTransform = tf;
+      }
+      placedAxisBoxes.push(box);
     }
 
     // 2. Dominated Volume label clamped strictly inside bounds
     if (dominatedGroup && state.showDominatedVolume && state.showLabels) {
       const vp = projectToScreen(dominatedTopCenter);
       if (vp.inFront) {
-        const vw = volLabelEl.offsetWidth || 132;
-        const vh = volLabelEl.offsetHeight || 18;
-        const vl = clamp(vp.x - vw / 2, padX, Math.max(padX, W - padX - vw));
-        const vt = clamp(vp.y - vh / 2, padY, Math.max(padY, H - padY - vh));
-        volLabelEl.style.opacity = '1';
-        volLabelEl.style.transform = `translate3d(${Math.round(vl)}px, ${Math.round(vt)}px, 0)`;
+        const vw = volCachedW || 132;
+        const vh = volCachedH || 18;
+        const vl = Math.round(clamp(vp.x - vw / 2, padX, Math.max(padX, W - padX - vw)));
+        const vt = Math.round(clamp(vp.y - vh / 2, padY, Math.max(padY, H - padY - vh)));
+        const tf = `translate3d(${vl}px, ${vt}px, 0)`;
+        if (volLastOpacity !== '1') {
+          volLabelEl.style.opacity = '1';
+          volLastOpacity = '1';
+        }
+        if (volLastTransform !== tf) {
+          volLabelEl.style.transform = tf;
+          volLastTransform = tf;
+        }
         fixedObstacles.push({ x: vl + vw / 2, y: vt + vh / 2, w: vw + 6, h: vh + 6 });
-      } else {
+      } else if (volLastOpacity !== '0') {
         volLabelEl.style.opacity = '0';
+        volLastOpacity = '0';
       }
-    } else {
+    } else if (volLastOpacity !== '0') {
       volLabelEl.style.opacity = '0';
+      volLastOpacity = '0';
     }
 
     // 3. Method labels: hide cleanly when toggled off; on mobile (< 640px) show Hero + Oracle + currently active/pinned
-    // so callouts never crowd or clip, while all 10 voxel pillars remain directly tappable.
+    // so callouts never crowd or clip, while all voxel pillars remain directly tappable.
     if (!state.showLabels) {
       for (const e of pointEntries) {
-        e.labelEl.style.opacity = '0';
-        e.labelEl.style.pointerEvents = 'none';
-        e.labelEl.tabIndex = -1;
-        e.labelEl.setAttribute('aria-hidden', 'true');
-        e.leaderLine.setAttribute('opacity', '0');
+        setEntryHidden(e);
       }
       return;
     }
@@ -1516,39 +1769,40 @@ export function mountPareto3DEngine(
     for (const e of pointEntries) {
       const isSelected = e.point.id === activeId;
       if (isMobile && !e.isHero && !e.isOracle && !isSelected) {
-        e.labelEl.style.opacity = '0';
-        e.labelEl.style.pointerEvents = 'none';
-        e.labelEl.tabIndex = -1;
-        e.labelEl.setAttribute('aria-hidden', 'true');
-        e.leaderLine.setAttribute('opacity', '0');
+        setEntryHidden(e);
         continue;
       }
 
       capWorldTmp.set(e.wx, e.capGroup.position.y + e.capSize * 0.65, e.wz);
       const sp = projectToScreen(capWorldTmp);
       if (!sp.inFront) {
-        e.labelEl.style.opacity = '0';
-        e.labelEl.style.pointerEvents = 'none';
-        e.labelEl.tabIndex = -1;
-        e.labelEl.setAttribute('aria-hidden', 'true');
-        e.leaderLine.setAttribute('opacity', '0');
+        setEntryHidden(e);
         continue;
       }
 
-      e.labelEl.style.pointerEvents = 'auto';
-      e.labelEl.tabIndex = 0;
-      e.labelEl.removeAttribute('aria-hidden');
-      const lw = Math.min(e.labelEl.offsetWidth || 104, W - padX * 2);
-      const lh = e.labelEl.offsetHeight || 26;
+      if (!e.lastVisible) {
+        e.labelEl.style.pointerEvents = 'auto';
+        e.labelEl.tabIndex = 0;
+        e.labelEl.removeAttribute('aria-hidden');
+        e.lastVisible = true;
+      }
+      const lw = Math.min(e.cachedW || 104, W - padX * 2);
+      const lh = e.cachedH || 26;
 
       let ox = 0;
       let oy = -lh * 0.85 - 14;
       if (e.isHero) {
-        ox = isMobile ? 22 : state.activePreset === 'side' ? -28 : 14;
+        ox = isMobile
+          ? sp.x > W * 0.52
+            ? -lw * 0.16
+            : 18
+          : state.activePreset === 'side'
+            ? -28
+            : 14;
         oy = isMobile ? -lh - 28 : -lh - 38;
       } else if (e.isOracle) {
-        ox = isMobile ? -18 : 38;
-        oy = isMobile ? -lh - 16 : -lh * 0.5 - 10;
+        ox = isMobile ? -lw * 0.62 : 38;
+        oy = isMobile ? -lh - 22 : -lh * 0.5 - 10;
       } else if (e.point.id === 'sparse_only') {
         ox = isMobile ? -10 : lw * 0.45 + 16;
         oy = isMobile ? 26 : -18;
@@ -1595,10 +1849,12 @@ export function mountPareto3DEngine(
       });
     }
 
-    // 18-iteration 2D overlap repulsion solver (label-vs-label AND label-vs-fixed obstacles)
+    // 20-iteration 2D overlap repulsion solver (label-vs-label AND label-vs-fixed obstacles).
+    // Final 6 iterations run pure hard separation without spring-back so labels never pull back
+    // onto fixed axis titles (such as Aggregation (%) in the top-right corner on mobile).
     const gapX = isMobile ? 8 : 8;
     const gapY = isMobile ? 8 : 7;
-    for (let iter = 0; iter < 18; iter++) {
+    for (let iter = 0; iter < 20; iter++) {
       for (let i = 0; i < items.length; i++) {
         for (let j = i + 1; j < items.length; j++) {
           const a = items[i];
@@ -1617,7 +1873,17 @@ export function mountPareto3DEngine(
             const wa = aWeight / sum;
             const wb = bWeight / sum;
 
-            if (overlapY <= overlapX * 1.15) {
+            const aMinCX = padX + a.w / 2;
+            const aMaxCX = Math.max(aMinCX, W - padX - a.w / 2);
+            const bMinCX = padX + b.w / 2;
+            const bMaxCX = Math.max(bMinCX, W - padX - b.w / 2);
+            const aMinCY = topSafe + a.h / 2;
+            const bMinCY = topSafe + b.h / 2;
+            const canSplitHoriz =
+              (a.x <= b.x ? bMaxCX - aMinCX : aMaxCX - bMinCX) >= (a.w + b.w) / 2 + gapX;
+            const pinnedAtTop = a.y <= aMinCY + 6 && b.y <= bMinCY + 6;
+
+            if (overlapY <= overlapX * 1.15 && !(pinnedAtTop && canSplitHoriz)) {
               const dir = dy >= 0 ? 1 : -1;
               const push = overlapY + 1.5;
               a.y -= dir * push * wa;
@@ -1633,6 +1899,11 @@ export function mountPareto3DEngine(
 
         // Push method callouts cleanly away from axis titles and the Dominated Volume tag
         const it = items[i];
+        const minCX = padX + it.w / 2;
+        const maxCX = Math.max(minCX, W - padX - it.w / 2);
+        const minCY = topSafe + it.h / 2;
+        const maxCY = Math.max(minCY, bottomSafe - it.h / 2);
+
         for (const obs of fixedObstacles) {
           const dx = it.x - obs.x;
           const dy = it.y - obs.y;
@@ -1641,11 +1912,26 @@ export function mountPareto3DEngine(
           const overlapX = minX - Math.abs(dx);
           const overlapY = minY - Math.abs(dy);
           if (overlapX > 0 && overlapY > 0) {
+            const canPushUp = obs.y - minY >= minCY;
+            const canPushDown = obs.y + minY <= maxCY;
+            const canPushLeft = obs.x - minX >= minCX;
+            const canPushRight = obs.x + minX <= maxCX;
+
             if (overlapY <= overlapX * 1.1) {
-              const dir = dy >= 0 ? 1 : -1;
-              it.y += dir * (overlapY + 2);
+              let dir = dy >= 0 ? 1 : -1;
+              if (dir < 0 && !canPushUp && canPushDown) dir = 1;
+              else if (dir > 0 && !canPushDown && canPushUp) dir = -1;
+              if ((dir < 0 && !canPushUp) || (dir > 0 && !canPushDown)) {
+                // Vertical room is blocked by frame edge; separate horizontally toward open space.
+                const xDir = canPushLeft && (!canPushRight || dx <= 0) ? -1 : 1;
+                it.x += xDir * (overlapX + 2);
+              } else {
+                it.y += dir * (overlapY + 2);
+              }
             } else {
-              const dir = dx >= 0 ? 1 : -1;
+              let dir = dx >= 0 ? 1 : -1;
+              if (dir > 0 && !canPushRight && canPushLeft) dir = -1;
+              else if (dir < 0 && !canPushLeft && canPushRight) dir = 1;
               it.x += dir * (overlapX + 2);
             }
           }
@@ -1653,8 +1939,10 @@ export function mountPareto3DEngine(
       }
 
       for (const it of items) {
-        it.x += (it.prefX - it.x) * 0.04;
-        it.y += (it.prefY - it.y) * 0.04;
+        if (iter < 14) {
+          it.x += (it.prefX - it.x) * 0.04;
+          it.y += (it.prefY - it.y) * 0.04;
+        }
         const minCX = padX + it.w / 2;
         const maxCX = Math.max(minCX, W - padX - it.w / 2);
         const minCY = topSafe + it.h / 2;
@@ -1670,9 +1958,20 @@ export function mountPareto3DEngine(
       const left = Math.round(clamp(it.x - it.w / 2, padX, Math.max(padX, W - padX - it.w)));
       const top = Math.round(clamp(it.y - it.h / 2, topSafe, Math.max(topSafe, bottomSafe - it.h)));
 
-      e.labelEl.style.opacity = '1';
-      e.labelEl.style.zIndex = e.isHero ? '8' : e.point.id === activeId ? '9' : e.isOracle ? '7' : '6';
-      e.labelEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      const zIdx = e.isHero ? '8' : e.point.id === activeId ? '9' : e.isOracle ? '7' : '6';
+      const tf = `translate3d(${left}px, ${top}px, 0)`;
+      if (e.lastOpacity !== '1') {
+        e.labelEl.style.opacity = '1';
+        e.lastOpacity = '1';
+      }
+      if (e.lastZIndex !== zIdx) {
+        e.labelEl.style.zIndex = zIdx;
+        e.lastZIndex = zIdx;
+      }
+      if (e.lastTransform !== tf) {
+        e.labelEl.style.transform = tf;
+        e.lastTransform = tf;
+      }
 
       const right = left + it.w;
       const bottom = top + it.h;
@@ -1681,13 +1980,23 @@ export function mountPareto3DEngine(
       const dist = Math.hypot(cx - it.ax, cy - it.ay);
 
       if (e.isHero || e.point.id === activeId || dist > 14) {
-        e.leaderLine.setAttribute('x1', cx.toFixed(1));
-        e.leaderLine.setAttribute('y1', cy.toFixed(1));
-        e.leaderLine.setAttribute('x2', it.ax.toFixed(1));
-        e.leaderLine.setAttribute('y2', it.ay.toFixed(1));
-        e.leaderLine.setAttribute('opacity', e.isHero || e.point.id === activeId ? '0.85' : '0.45');
-      } else {
+        const x1 = cx.toFixed(1);
+        const y1 = cy.toFixed(1);
+        const x2 = it.ax.toFixed(1);
+        const y2 = it.ay.toFixed(1);
+        const op = e.isHero || e.point.id === activeId ? '0.85' : '0.45';
+        const sig = `${x1},${y1},${x2},${y2},${op}`;
+        if (e.lastLine !== sig) {
+          e.leaderLine.setAttribute('x1', x1);
+          e.leaderLine.setAttribute('y1', y1);
+          e.leaderLine.setAttribute('x2', x2);
+          e.leaderLine.setAttribute('y2', y2);
+          e.leaderLine.setAttribute('opacity', op);
+          e.lastLine = sig;
+        }
+      } else if (e.lastLine !== 'hidden') {
         e.leaderLine.setAttribute('opacity', '0');
+        e.lastLine = 'hidden';
       }
     }
   }
@@ -1763,8 +2072,10 @@ export function mountPareto3DEngine(
       if (Math.abs(diff) > 0.004) {
         e.hoverMix += prefersReducedMotion ? diff : diff * Math.min(1, dt * 14);
         keepGoing = !prefersReducedMotion;
-      } else {
+        shadowDirty = true;
+      } else if (e.hoverMix !== targetHover) {
         e.hoverMix = targetHover;
+        shadowDirty = true;
       }
       if (state.introDone) {
         const s = 1 + e.hoverMix * 0.18;
@@ -1781,7 +2092,7 @@ export function mountPareto3DEngine(
     if (controlsChanged) keepGoing = true;
 
     updateDynamicWalls();
-    renderer.render(scene, camera);
+    renderScene();
     updateProjectedOverlays();
     state.needsRender = false;
 
@@ -1796,19 +2107,35 @@ export function mountPareto3DEngine(
     const w = Math.max(container.clientWidth || root.clientWidth || 260, 260);
     const h = Math.max(container.clientHeight || root.clientHeight || 260, 260);
     if (w === state.width && h === state.height) return;
+    // Defense-in-depth against iOS/mobile browser toolbar height jitter: ignore minor height-only
+    // fluctuations when width is unchanged on narrow viewports so the WebGL buffer never clears.
+    if (w < 640 && w === state.width && Math.abs(h - state.height) < 120) return;
+
     state.width = w;
     state.height = h;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(computePixelRatio(w));
     renderer.setSize(w, h, false);
-    const goal = computeCameraPreset(state.activePreset, w / h);
-    if (!state.camAnim) {
+    renderer.domElement.style.touchAction = isCoarsePointer || w < 640 ? 'pan-y' : 'none';
+
+    if (!state.camAnim && !state.userHasOrbited) {
+      const goal = computeCameraPreset(state.activePreset, w / h);
       camera.position.copy(goal.pos);
       controls.target.copy(goal.target);
       controls.update();
     }
-    scheduleRender();
+    overlayMetricsDirty = true;
+    // Render synchronously after setSize() because resizing clears the WebGL drawing buffer;
+    // waiting for rAF would paint a visible blank flash frame.
+    if (state.isVisible) {
+      updateDynamicWalls();
+      renderScene();
+      updateProjectedOverlays();
+      state.needsRender = false;
+    } else {
+      scheduleRender();
+    }
   }
 
   const resizeObserver = new ResizeObserver(() => handleResize());
@@ -1856,6 +2183,7 @@ export function mountPareto3DEngine(
     options.onContextLost?.();
   };
   const onContextRestored = () => {
+    shadowDirty = true;
     options.onContextRestored?.();
     scheduleRender();
   };
@@ -1868,12 +2196,20 @@ export function mountPareto3DEngine(
     attributeFilter: ['data-palette', 'data-surface'],
   });
 
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    document.fonts.ready.then(() => {
+      if (state.disposed) return;
+      overlayMetricsDirty = true;
+      scheduleRender();
+    });
+  }
+
   // Initial build + synchronous first paint
   try {
     applyThemeToStage();
     buildDatasetScene(state.datasetKey);
     updateDynamicWalls();
-    renderer.render(scene, camera);
+    renderScene();
     updateProjectedOverlays();
     if (!prefersReducedMotion) {
       scheduleRender();

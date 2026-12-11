@@ -1293,7 +1293,7 @@ button.homepage-email-button {
    ========================================================================== */
 
 .paper-sheet {
-  min-height: 100dvh;
+  min-height: 100svh;
   padding: 64px;
   overflow-x: clip;
   background-color: var(--homepage-background, #f6f4ee);
@@ -1675,6 +1675,7 @@ button.homepage-email-button {
     linear-gradient(90deg, var(--homepage-grid, rgba(41, 39, 34, 0.06)) 1px, transparent 1px);
   background-size: 32px 32px;
   overflow: hidden;
+  contain: layout paint;
 }
 
 .p3d-frame-placeholder {
@@ -1732,6 +1733,7 @@ button.homepage-email-button {
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  contain: layout style;
   z-index: 4;
 }
 
@@ -2489,6 +2491,7 @@ button.homepage-email-button {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
 }
 
 .paper-table {
@@ -2678,8 +2681,12 @@ button.homepage-email-button {
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x pan-y;
+    scroll-padding-inline: 16px;
     scrollbar-width: none;
+    padding-right: 24px;
     padding-bottom: 4px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
   }
   .specimen-datasets::-webkit-scrollbar,
   .mechanism-tablist::-webkit-scrollbar,
@@ -2700,6 +2707,15 @@ button.homepage-email-button {
   .mechanism-plate {
     padding: 16px;
   }
+  .mechanism-canvas {
+    padding: 10px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+  .mechanism-svg {
+    min-width: 520px;
+  }
   .mechanism-metrics {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -2715,7 +2731,10 @@ button.homepage-email-button {
     text-align: left;
   }
   .p3d-frame {
-    height: clamp(340px, 48dvh, 420px);
+    height: clamp(356px, 96vw, 404px);
+  }
+  .specimen-control-group {
+    gap: 6px;
   }
   .p3d-label {
     padding: 2.5px 5px;
