@@ -3103,6 +3103,15 @@ button.homepage-email-button {
   padding-left: 8px;
 }
 
+.paper-table tr:focus-visible {
+  outline: 2px solid var(--homepage-accent);
+  outline-offset: -2px;
+}
+
+.paper-table tr:focus:not(:focus-visible) {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .paper-table tr.is-row-highlighted {
     animation: none;

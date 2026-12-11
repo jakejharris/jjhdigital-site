@@ -1274,20 +1274,29 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect((await readFrontierTip(page)).open).toBe(true);
     expect((await readMethodPopover(page)).open).toBe(false);
 
-    // Clicking a visible floating label (Oracle) opens its popover and dismisses the frontier tooltip!
+    // Clicking a visible floating label (Oracle) opens its popover, moves focus inside, and dismisses the frontier tooltip!
     const oracleLabel = frame.locator('.p3d-label[data-point-id="full_kv"]');
     await oracleLabel.click();
     await page.waitForTimeout(180);
     expect((await readMethodPopover(page)).open).toBe(true);
     expect((await readMethodPopover(page)).pointId).toBe('full_kv');
     expect((await readFrontierTip(page)).open).toBe(false);
+    await expect(page.locator('.p3d-mp-close')).toBeFocused();
 
-    // Escape dismisses the popover cleanly.
+    // Escape dismisses the popover cleanly and restores keyboard focus to the triggering floating label.
     await page.keyboard.press('Escape');
     await page.waitForTimeout(180);
     expect((await readMethodPopover(page)).open).toBe(false);
+    await expect(oracleLabel).toBeFocused();
 
-    // 8. Re-open Quest popover and test View in table scroll + highlight.
+    // Closing via the Close button also restores focus to the triggering floating label.
+    await oracleLabel.click();
+    await expect(page.locator('.p3d-mp-close')).toBeFocused();
+    await page.locator('.p3d-mp-close').click();
+    expect((await readMethodPopover(page)).open).toBe(false);
+    await expect(oracleLabel).toBeFocused();
+
+    // 8. Re-open Quest popover and test View in table scroll + highlight + keyboard focus on target row.
     await page.mouse.move(questPt.x, questPt.y);
     await page.mouse.down();
     await page.mouse.up();
@@ -1295,12 +1304,15 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await questLabel.click();
     await page.waitForTimeout(180);
     expect((await readMethodPopover(page)).open).toBe(true);
+    await expect(page.locator('.p3d-mp-close')).toBeFocused();
 
     await page.getByTestId('method-popover-jump-table').click();
     const tableRow = page.locator(
       '.paper-table[data-dataset="qwen2_5_3b"] tr[data-method-id="quest_query_aware"]',
     );
     await expect(tableRow).toHaveClass(/is-row-highlighted/);
+    await expect(tableRow).toHaveAttribute('tabindex', '-1');
+    await expect(tableRow).toBeFocused();
     await expect
       .poll(
         () =>
@@ -1401,6 +1413,18 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         await page.waitForTimeout(450);
         await expect(questLabel).not.toHaveClass(/is-pinned/);
         expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+
+        // Labels: All on mobile is visibly distinct from Hover by revealing non-dominated Pareto frontier nodes without clipping.
+        const mobileLabelsBtn = page.getByTestId('toggle-labels');
+        await mobileLabelsBtn.tap();
+        await expect(mobileLabelsBtn).toHaveAttribute('data-label-mode', 'all');
+        await page.waitForTimeout(260);
+        expect((await visibleLabelIds(page)).sort()).toEqual([
+          'cf2_c2c_calibrated',
+          'full_kv',
+          'hybrid_novel',
+        ]);
+        await assertNoOverlayClipping(page);
         expect(errors).toEqual([]);
       });
     }

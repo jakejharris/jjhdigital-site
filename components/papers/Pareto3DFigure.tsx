@@ -97,6 +97,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const popoverCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const engineRef = useRef<Pareto3DEngineHandle | null>(null);
   const rowHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rowScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -172,6 +173,12 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     engineRef.current?.syncPopoverElement(popoverRef.current, popoverPoint?.id ?? null);
   }, [popoverPoint, datasetKey, activePalette]);
 
+  // Move keyboard focus into the detail popover when it opens (without scrolling the page).
+  useEffect(() => {
+    if (!popoverPoint) return;
+    popoverCloseBtnRef.current?.focus({ preventScroll: true });
+  }, [popoverPoint]);
+
   const handlePreset = useCallback((next: CameraPreset) => {
     setPreset(next);
     setPresetTick((t) => t + 1);
@@ -199,6 +206,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   }, []);
 
   const handleReset = useCallback(() => {
+    if (rowScrollTimerRef.current !== null) {
+      clearTimeout(rowScrollTimerRef.current);
+      rowScrollTimerRef.current = null;
+    }
     setPreset('hero');
     setLabelMode('hover');
     setAutoOrbit(false);
@@ -214,6 +225,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const handleDatasetSwitch = useCallback(
     (nextKey: string) => {
       if (nextKey === datasetKey || !data.datasets[nextKey]) return;
+      if (rowScrollTimerRef.current !== null) {
+        clearTimeout(rowScrollTimerRef.current);
+        rowScrollTimerRef.current = null;
+      }
       setDatasetKey(nextKey);
       setDatasetTick((t) => t + 1);
       const nextDs = data.datasets[nextKey];
@@ -240,9 +255,13 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   );
 
   const handleClosePopover = useCallback(() => {
+    const prevId = popoverPoint?.id ?? null;
     engineRef.current?.closePopover();
     setPopoverPoint(null);
-  }, []);
+    if (prevId) {
+      engineRef.current?.focusPointLabel(prevId);
+    }
+  }, [popoverPoint]);
 
   const handleJumpToTable = useCallback(
     (pointId: string) => {
@@ -278,6 +297,8 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
           behavior: reduced ? 'auto' : 'smooth',
           block: 'center',
         });
+        row.tabIndex = -1;
+        row.focus({ preventScroll: true });
       };
 
       void row.offsetWidth;
@@ -440,6 +461,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                   <span className="p3d-mp-badge">{groupLabel(popoverPoint.group)}</span>
                 </div>
                 <button
+                  ref={popoverCloseBtnRef}
                   type="button"
                   className="p3d-mp-close"
                   aria-label="Close method details"

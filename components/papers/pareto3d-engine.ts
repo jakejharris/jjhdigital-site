@@ -53,6 +53,7 @@ export type Pareto3DEngineHandle = {
   setAutoOrbit: (enabled: boolean) => void;
   selectPoint: (pointId: string | null) => void;
   closePopover: () => void;
+  focusPointLabel: (pointId: string) => void;
   syncPopoverElement: (el: HTMLElement | null, pointId: string | null) => void;
   getPointColor: (pointId: string) => string | null;
   resetView: () => void;
@@ -746,6 +747,7 @@ export function mountPareto3DEngine(
   let popoverTransform = '';
   let frontier: FrontierRidge | null = null;
   let frontierSummary: FrontierSummary | null = null;
+  let frontierIds = new Set<string>();
   let frontierDirty = false;
   let frontierTipSegment = -1;
   let frontierTipW = 0;
@@ -899,6 +901,7 @@ export function mountPareto3DEngine(
     hitMeshes = [];
     frontier = null;
     frontierSummary = null;
+    frontierIds = new Set<string>();
     state.frontierHover = null;
     state.frontierPinned = null;
     state.frontierMix = 0;
@@ -1263,6 +1266,7 @@ export function mountPareto3DEngine(
     // 3. 3D Pareto frontier ridge: a continuous beam through the exact cap centre of every
     // non-dominated pillar, ordered by compression, with a collar around each of those caps.
     frontierSummary = describeFrontier(points);
+    frontierIds = new Set(frontierSummary.methods.map((m) => m.id));
     const ridgeVertices = frontierSummary.methods.flatMap((method) => {
       const entry = pointEntries.find((e) => e.point.id === method.id);
       return entry
@@ -1385,6 +1389,14 @@ export function mountPareto3DEngine(
     options.onPopoverChange?.(pt, state.datasetKey);
     emitState();
     scheduleRender();
+  }
+
+  function focusPointLabel(pointId: string) {
+    const entry = pointEntries.find((e) => e.point.id === pointId);
+    if (!entry) return;
+    if (entry.lastVisible && entry.labelEl.tabIndex >= 0 && entry.labelEl.getAttribute('aria-hidden') !== 'true') {
+      entry.labelEl.focus({ preventScroll: true });
+    }
   }
 
   function closePopover() {
@@ -1695,7 +1707,9 @@ export function mountPareto3DEngine(
   const onDocumentKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     if (state.popoverPointId !== null) {
+      const prevId = state.popoverPointId;
       closePopover();
+      focusPointLabel(prevId);
     } else if (activeFrontier()) {
       dismissFrontier();
     } else if (state.pinnedId !== null) {
@@ -1822,9 +1836,15 @@ export function mountPareto3DEngine(
     const entry = pointEntries.find((e) => e.point.id === state.popoverPointId);
     if (!entry) return;
 
+    // Use the actual measured stage dimensions (not clamped >= 260) so zoomed/narrow viewports never clip.
+    const rect = container.getBoundingClientRect();
+    const stageW = rect.width > 0 ? rect.width : container.clientWidth || root.clientWidth || W;
+    const stageH = rect.height > 0 ? rect.height : container.clientHeight || root.clientHeight || H;
     const pad = isMobile ? 8 : 12;
-    const pw = Math.min(popoverEl.offsetWidth || (isMobile ? 312 : 332), Math.max(120, W - pad * 2));
-    const ph = Math.min(popoverEl.offsetHeight || 260, Math.max(120, H - pad * 2));
+    const maxW = Math.max(0, stageW - pad * 2);
+    const maxH = Math.max(0, stageH - pad * 2);
+    const pw = Math.min(popoverEl.offsetWidth || (isMobile ? 312 : 332), maxW);
+    const ph = Math.min(popoverEl.offsetHeight || 260, maxH);
 
     const labelRect = lastLabelRects.get(entry.point.id);
     capWorldTmp.set(entry.wx, entry.capGroup.position.y + entry.capSize * 0.5, entry.wz);
@@ -1833,12 +1853,12 @@ export function mountPareto3DEngine(
     const ax = clamp(
       labelRect ? (labelRect.left + labelRect.right) / 2 : capPt.x,
       pad,
-      W - pad,
+      Math.max(pad, stageW - pad),
     );
     const ay = clamp(
       labelRect ? (labelRect.top + labelRect.bottom) / 2 : capPt.y,
       pad,
-      H - pad,
+      Math.max(pad, stageH - pad),
     );
     const clear = 8;
     const keepClear: ScreenRect = labelRect
@@ -1860,8 +1880,8 @@ export function mountPareto3DEngine(
       anchorY: ay,
       width: pw,
       height: ph,
-      stageWidth: W,
-      stageHeight: H,
+      stageWidth: stageW,
+      stageHeight: stageH,
       pad,
       gap: isMobile ? 12 : 16,
       keepClear,
@@ -2275,7 +2295,14 @@ export function mountPareto3DEngine(
 
       const shouldShow =
         state.labelMode === 'all'
-          ? !isMobile || isAnchor || isPinned || isHovered || isLingering || isFocused || isPopoverTarget
+          ? !isMobile ||
+            isAnchor ||
+            frontierIds.has(id) ||
+            isPinned ||
+            isHovered ||
+            isLingering ||
+            isFocused ||
+            isPopoverTarget
           : isAnchor || isPinned || isHovered || isLingering || isFocused || isPopoverTarget;
 
       if (!shouldShow) {
@@ -2894,6 +2921,7 @@ export function mountPareto3DEngine(
     setAutoOrbit,
     selectPoint,
     closePopover,
+    focusPointLabel,
     syncPopoverElement,
     getPointColor,
     resetView,
