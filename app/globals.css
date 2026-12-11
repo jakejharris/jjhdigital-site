@@ -1604,6 +1604,35 @@ button.homepage-email-button {
   gap: 8px;
 }
 
+.specimen-datasets .specimen-btn.is-cfv2 {
+  color: var(--homepage-ink);
+  border-color: color-mix(in srgb, var(--homepage-ink) 38%, transparent);
+  background: color-mix(in srgb, var(--homepage-accent) 5%, var(--homepage-background, #f6f4ee));
+}
+
+.specimen-datasets .specimen-btn.is-cfv2.is-active {
+  border-color: var(--homepage-accent);
+  background: color-mix(in srgb, var(--homepage-accent) 9%, var(--homepage-background, #f6f4ee));
+}
+
+.specimen-datasets .specimen-btn.is-cfv1 {
+  opacity: 0.6;
+  color: var(--homepage-body);
+  border-color: color-mix(in srgb, var(--homepage-ink) 14%, transparent);
+  background: color-mix(in srgb, var(--homepage-ink) 4%, var(--homepage-background, #f6f4ee));
+}
+
+.specimen-datasets .specimen-btn.is-cfv1:hover {
+  opacity: 0.88;
+  border-color: color-mix(in srgb, var(--homepage-ink) 36%, transparent);
+}
+
+.specimen-datasets .specimen-btn.is-cfv1.is-active {
+  opacity: 1;
+  color: var(--homepage-ink);
+  border-color: var(--homepage-ink);
+}
+
 .specimen-dataset-badge {
   display: inline-flex;
   align-items: center;

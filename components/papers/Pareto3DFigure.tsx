@@ -243,15 +243,18 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
               datasetKeys.map((key) => {
                 const ds = data.datasets[key];
                 const isActive = key === datasetKey;
+                const isCfv2 = ds.points.some((p) => p.id.startsWith('cf2_'));
+                const tierClass = isCfv2 ? 'is-cfv2' : 'is-cfv1';
                 return (
                   <button
                     key={key}
                     type="button"
                     role="tab"
                     data-dataset={key}
+                    data-series={isCfv2 ? 'cfv2' : 'cfv1'}
                     aria-selected={isActive}
                     title={ds.label}
-                    className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
+                    className={`specimen-btn ${tierClass}${isActive ? ' is-active' : ''}`}
                     onClick={(e) => {
                       handleDatasetSwitch(key);
                       const reduced =
