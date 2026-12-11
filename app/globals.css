@@ -1704,13 +1704,6 @@ button.homepage-email-button {
   position: absolute;
   inset: 0;
   cursor: grab;
-  touch-action: none;
-}
-
-@media (pointer: coarse) {
-  .p3d-canvas-wrap {
-    touch-action: pan-y;
-  }
 }
 
 .p3d-canvas-wrap:active {
@@ -2491,7 +2484,7 @@ button.homepage-email-button {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x pan-y;
+  touch-action: manipulation;
 }
 
 .paper-table {
@@ -2680,7 +2673,7 @@ button.homepage-email-button {
     overflow-x: auto;
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
-    touch-action: pan-x pan-y;
+    touch-action: manipulation;
     scroll-padding-inline: 16px;
     scrollbar-width: none;
     padding-right: 24px;
@@ -2711,7 +2704,7 @@ button.homepage-email-button {
     padding: 10px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    touch-action: pan-x pan-y;
+    touch-action: manipulation;
   }
   .mechanism-svg {
     min-width: 520px;

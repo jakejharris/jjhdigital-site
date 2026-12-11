@@ -299,15 +299,14 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
       {/* 3D Drafting Viewport */}
       <div className="p3d-frame" data-testid="pareto3d-frame">
-        {webglError ? (
+        <div ref={stageRef} className="p3d-stage-host" hidden={webglError} />
+        {webglError && (
           <div className="p3d-fallback" role="status">
             <p>
-              WebGL is unavailable in this browser context. All ten sealed blind_test
-              measurements are listed in the results table below.
+              WebGL is unavailable in this browser context. All sealed blind_test measurements are
+              listed in the results table below.
             </p>
           </div>
-        ) : (
-          <div ref={stageRef} className="p3d-stage-host" />
         )}
       </div>
 

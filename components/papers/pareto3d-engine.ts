@@ -790,6 +790,9 @@ export function mountPareto3DEngine(
       const child = dataGroup.children[0];
       dataGroup.remove(child);
       child.traverse((obj) => {
+        if (obj instanceof THREE.InstancedMesh) {
+          obj.dispose();
+        }
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
         if (mesh.material) {
@@ -1337,14 +1340,18 @@ export function mountPareto3DEngine(
   function setDominatedVolumeVisible(visible: boolean) {
     state.showDominatedVolume = Boolean(visible);
     if (dominatedGroup) dominatedGroup.visible = state.showDominatedVolume;
-    volLabelEl.style.display = state.showDominatedVolume && state.showLabels ? '' : 'none';
+    const volVisible = state.showDominatedVolume && state.showLabels;
+    volLabelEl.style.display = volVisible ? '' : 'none';
+    if (volVisible) overlayMetricsDirty = true;
     emitState();
     scheduleRender();
   }
 
   function setLabelsVisible(visible: boolean) {
     state.showLabels = Boolean(visible);
-    volLabelEl.style.display = state.showDominatedVolume && state.showLabels ? '' : 'none';
+    const volVisible = state.showDominatedVolume && state.showLabels;
+    volLabelEl.style.display = volVisible ? '' : 'none';
+    if (volVisible) overlayMetricsDirty = true;
     emitState();
     scheduleRender();
   }
@@ -2107,9 +2114,6 @@ export function mountPareto3DEngine(
     const w = Math.max(container.clientWidth || root.clientWidth || 260, 260);
     const h = Math.max(container.clientHeight || root.clientHeight || 260, 260);
     if (w === state.width && h === state.height) return;
-    // Defense-in-depth against iOS/mobile browser toolbar height jitter: ignore minor height-only
-    // fluctuations when width is unchanged on narrow viewports so the WebGL buffer never clears.
-    if (w < 640 && w === state.width && Math.abs(h - state.height) < 120) return;
 
     state.width = w;
     state.height = h;
