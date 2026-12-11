@@ -32,14 +32,6 @@
       "sampleCount": 24,
       "splitDigest": "60918a87c5c51aa3",
       "fullKvMib": 144.43,
-      "dominatedBox": {
-        "xMin": 5.6,
-        "xMax": 7.19,
-        "yMin": 12,
-        "yMax": 89.6,
-        "zMin": 0,
-        "zMax": 82.8
-      },
       "points": [
         {
           "id": "cf2_c2c_calibrated",
@@ -290,14 +282,6 @@
       "sampleCount": 12,
       "splitDigest": "2c2d90fb9e33b087",
       "fullKvMib": 576.54,
-      "dominatedBox": {
-        "xMin": 7.5,
-        "xMax": 8.19,
-        "yMin": 0,
-        "yMax": 79.2,
-        "zMin": 0,
-        "zMax": 76.1
-      },
       "points": [
         {
           "id": "cf2_c2b_unified",
@@ -488,14 +472,6 @@
       "sampleCount": 24,
       "splitDigest": "e0b61994d9b9351537507ffbe851b44cb567ee4f654fc3418d51c4ca09ed8979",
       "fullKvMib": 225.04,
-      "dominatedBox": {
-        "xMin": 6.4,
-        "xMax": 7.37,
-        "yMin": 12,
-        "yMax": 50,
-        "zMin": 0,
-        "zMax": 77.2
-      },
       "points": [
         {
           "id": "hybrid_novel",
@@ -762,14 +738,6 @@
       "status": "sealed_complete",
       "splitDigest": "b22162c6d146c9d10f5ae9edc9561691d3124ceee0080b54c7156c9f7e7d8d88",
       "fullKvMib": 773,
-      "dominatedBox": {
-        "xMin": 5.6,
-        "xMax": 7.8,
-        "yMin": 12,
-        "yMax": 41.7,
-        "zMin": 0,
-        "zMax": 38.5
-      },
       "points": [
         {
           "id": "hybrid_novel",

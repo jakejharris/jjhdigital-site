@@ -60,7 +60,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   );
 
   const [preset, setPreset] = useState<CameraPreset>('hero');
-  const [showVolume, setShowVolume] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [autoOrbit, setAutoOrbit] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState<ParetoPoint | null>(defaultPoint);
@@ -70,7 +69,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   // Deterministic decode sweep counters per control / metric readout
   const [presetTick, setPresetTick] = useState(0);
-  const [volumeTick, setVolumeTick] = useState(0);
   const [labelsTick, setLabelsTick] = useState(0);
   const [orbitTick, setOrbitTick] = useState(0);
   const [datasetTick, setDatasetTick] = useState(0);
@@ -102,7 +100,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       const handle = mountPareto3DEngine(container, data, {
         dataset: firstKey,
         initialPreset: 'hero',
-        showDominatedVolume: false,
         showLabels: true,
         autoOrbit: false,
         initialSelectedId: initialHero?.id ?? null,
@@ -134,15 +131,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     engineRef.current?.setCameraPreset(next, true);
   }, []);
 
-  const handleToggleVolume = useCallback(() => {
-    setShowVolume((prev) => {
-      const next = !prev;
-      engineRef.current?.setDominatedVolumeVisible(next);
-      return next;
-    });
-    setVolumeTick((t) => t + 1);
-  }, []);
-
   const handleToggleLabels = useCallback(() => {
     setShowLabels((prev) => {
       const next = !prev;
@@ -165,7 +153,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   const handleReset = useCallback(() => {
     setPreset('hero');
-    setShowVolume(false);
     setShowLabels(true);
     setAutoOrbit(false);
     setHoveredPoint(null);
@@ -338,23 +325,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         </div>
 
         <div className="specimen-control-group" role="group" aria-label="Figure options">
-          {activeDataset.dominatedBox && (
-            <button
-              type="button"
-              data-testid="toggle-dominated-volume"
-              aria-pressed={showVolume}
-              className={showVolume ? 'specimen-btn is-active' : 'specimen-btn'}
-              onClick={handleToggleVolume}
-            >
-              <span className="voxel-dot" aria-hidden="true" />
-              <DecodeText
-                text={showVolume ? 'Volume: On' : 'Volume: Off'}
-                mode="control"
-                trigger={volumeTick}
-              />
-            </button>
-          )}
-
           <button
             type="button"
             data-testid="toggle-labels"
@@ -533,7 +503,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
       <p className="specimen-caption">
         Drag to orbit, pinch or scroll to zoom, or tap any pillar to inspect. Hover or tap the
-        frontier ridge to read its tradeoffs. Toggle Volume to highlight the dominated O(1) region.
+        frontier ridge to read its tradeoffs.
       </p>
     </section>
   );

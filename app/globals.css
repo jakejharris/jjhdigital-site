@@ -1798,20 +1798,6 @@ button.homepage-email-button {
   writing-mode: vertical-rl;
 }
 
-.p3d-vol-label {
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 2px 6px;
-  background: var(--homepage-background, #f6f4ee);
-  border: 1px solid color-mix(in srgb, var(--homepage-accent) 45%, transparent);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--homepage-accent);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 .p3d-label {
   position: absolute;
   top: 0;
@@ -2986,9 +2972,6 @@ button.homepage-email-button {
   }
   .p3d-axis-tick {
     font-size: 9.5px;
-  }
-  .p3d-vol-label {
-    font-size: 10px;
   }
   .p3d-frontier-tip {
     max-width: min(292px, calc(100% - 16px));

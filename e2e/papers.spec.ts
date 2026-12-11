@@ -6,7 +6,7 @@ async function assertNoOverlayClipping(page: Page) {
     if (!frame) return { ok: false, reason: 'missing frame', clipped: [] as string[], collisions: [] as string[] };
     const fRect = frame.getBoundingClientRect();
     const els = Array.from(
-      frame.querySelectorAll('.p3d-label, .p3d-axis-title, .p3d-axis-tick, .p3d-vol-label'),
+      frame.querySelectorAll('.p3d-label, .p3d-axis-title, .p3d-axis-tick'),
     );
     const clipped: string[] = [];
     let visibleCount = 0;
@@ -291,9 +291,14 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(questRef).toHaveAttribute('target', '_blank');
     await expect(questRef).toHaveAttribute('rel', 'noopener noreferrer');
 
-    // Switch camera presets and check zero clipping on Side & Top-Down views.
+    // Switch camera presets and check zero clipping on Side, Front & Top-Down views.
     await page.locator('button[data-preset="side"]').click();
     await expect(page.locator('button[data-preset="side"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(700);
+    await assertNoOverlayClipping(page);
+
+    await page.locator('button[data-preset="front"]').click();
+    await expect(page.locator('button[data-preset="front"]')).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(700);
     await assertNoOverlayClipping(page);
 
@@ -305,15 +310,9 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.locator('button[data-preset="hero"]').click();
     await page.waitForTimeout(650);
 
-    // Dominated Volume starts Off by default; toggle On and back Off.
-    const volBtn = page.getByTestId('toggle-dominated-volume');
-    await expect(volBtn).toHaveAttribute('aria-pressed', 'false');
-    await expect(volBtn).toContainText('Off');
-    await volBtn.click();
-    await expect(volBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(volBtn).toContainText('On');
-    await volBtn.click();
-    await expect(volBtn).toHaveAttribute('aria-pressed', 'false');
+    // Volume toggle is removed; verify toolbar only exposes presets + Labels, Orbit, Reset.
+    await expect(page.getByTestId('toggle-dominated-volume')).toHaveCount(0);
+    await expect(page.getByTestId('toggle-auto-orbit')).toBeVisible();
 
     // Toggle 3D floating labels off and verify callouts + leaders hide cleanly,
     // stay hidden across dataset switches, and return on toggle back on / Reset.
@@ -326,18 +325,15 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const hiddenCheck = await page.evaluate(() => {
       const labels = Array.from(document.querySelectorAll('.p3d-label'));
       const leaders = Array.from(document.querySelectorAll('.p3d-leaders line'));
-      const vol = document.querySelector('.p3d-vol-label') as HTMLElement | null;
       return {
         visibleLabels: labels.filter((el) => Number(getComputedStyle(el).opacity) > 0.05).length,
         visibleLeaders: leaders.filter((el) => Number(el.getAttribute('opacity') || '0') > 0.05).length,
-        volHidden: !vol || getComputedStyle(vol).display === 'none' || Number(getComputedStyle(vol).opacity) < 0.05,
         allAriaHidden: labels.every((el) => el.getAttribute('aria-hidden') === 'true'),
       };
     });
     expect(hiddenCheck).toEqual({
       visibleLabels: 0,
       visibleLeaders: 0,
-      volHidden: true,
       allAriaHidden: true,
     });
     // Reset restores labels back on cleanly.

@@ -20,7 +20,6 @@ export type CameraPreset = 'hero' | 'top' | 'side' | 'front';
 export type Pareto3DEngineOptions = {
   dataset?: string;
   initialPreset?: CameraPreset;
-  showDominatedVolume?: boolean;
   showLabels?: boolean;
   autoOrbit?: boolean;
   initialSelectedId?: string | null;
@@ -34,7 +33,6 @@ export type Pareto3DEngineOptions = {
 export type Pareto3DEngineState = {
   dataset: string;
   preset: CameraPreset;
-  showDominatedVolume: boolean;
   showLabels: boolean;
   autoOrbit: boolean;
   selectedPointId: string | null;
@@ -45,7 +43,6 @@ export type Pareto3DEngineState = {
 export type Pareto3DEngineHandle = {
   setCameraPreset: (preset: CameraPreset, animate?: boolean) => void;
   setDataset: (datasetKey: string) => void;
-  setDominatedVolumeVisible: (visible: boolean) => void;
   setLabelsVisible: (visible: boolean) => void;
   setAutoOrbit: (enabled: boolean) => void;
   selectPoint: (pointId: string | null) => void;
@@ -205,8 +202,8 @@ function computeCameraPreset(preset: CameraPreset, aspect: number) {
     case 'hero':
     default:
       return {
-        pos: new THREE.Vector3(18.0 * distScale, 13.6 * distScale, 19.4 * distScale),
-        target: new THREE.Vector3(0.05, aspect < 1.05 ? 3.55 : 3.05, -0.05),
+        pos: new THREE.Vector3(-18.0 * distScale, 13.6 * distScale, 19.4 * distScale),
+        target: new THREE.Vector3(-0.05, aspect < 1.05 ? 3.55 : 3.05, -0.05),
       };
   }
 }
@@ -409,7 +406,7 @@ export function mountPareto3DEngine(
 
   const shadowRes = initWidth < 640 ? 512 : 1024;
   const keyLight = new THREE.DirectionalLight(0xfff9ee, 1.35);
-  keyLight.position.set(12, 19, 11);
+  keyLight.position.set(-12, 19, 11);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   keyLight.shadow.camera.near = 2;
@@ -423,7 +420,7 @@ export function mountPareto3DEngine(
   scene.add(keyLight);
 
   const fillLight = new THREE.DirectionalLight(0xeef2f7, 0.55);
-  fillLight.position.set(-11, 10, -9);
+  fillLight.position.set(11, 10, -9);
   scene.add(fillLight);
 
   // --- Coordinate Mapping ---
@@ -454,36 +451,36 @@ export function mountPareto3DEngine(
   floorSlabEdge.position.copy(floorMesh.position);
   stageGroup.add(floorSlabEdge);
 
-  // Back-Left Wall (x = axX.min)
-  const wallLeftGroup = new THREE.Group();
-  const wallLeftMat = new THREE.MeshStandardMaterial({
+  // Right Side Wall (x = axX.max, facing -x)
+  const wallSideGroup = new THREE.Group();
+  const wallSideMat = new THREE.MeshStandardMaterial({
     roughness: 0.96,
     metalness: 0.0,
     transparent: true,
     opacity: 0.72,
     side: THREE.FrontSide,
   });
-  const wallLeftMesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_D, STAGE_H), wallLeftMat);
-  wallLeftMesh.position.set(-STAGE_W / 2, STAGE_H / 2, 0);
-  wallLeftMesh.rotation.y = Math.PI / 2;
-  wallLeftMesh.receiveShadow = true;
-  wallLeftGroup.add(wallLeftMesh);
-  stageGroup.add(wallLeftGroup);
+  const wallSideMesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_D, STAGE_H), wallSideMat);
+  wallSideMesh.position.set(STAGE_W / 2, STAGE_H / 2, 0);
+  wallSideMesh.rotation.y = -Math.PI / 2;
+  wallSideMesh.receiveShadow = true;
+  wallSideGroup.add(wallSideMesh);
+  stageGroup.add(wallSideGroup);
 
-  // Back-Right Wall (y = axY.max)
-  const wallRightGroup = new THREE.Group();
-  const wallRightMat = new THREE.MeshStandardMaterial({
+  // Back Wall (y = axY.max, facing +z)
+  const wallBackGroup = new THREE.Group();
+  const wallBackMat = new THREE.MeshStandardMaterial({
     roughness: 0.96,
     metalness: 0.0,
     transparent: true,
     opacity: 0.72,
     side: THREE.FrontSide,
   });
-  const wallRightMesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_W, STAGE_H), wallRightMat);
-  wallRightMesh.position.set(0, STAGE_H / 2, -STAGE_D / 2);
-  wallRightMesh.receiveShadow = true;
-  wallRightGroup.add(wallRightMesh);
-  stageGroup.add(wallRightGroup);
+  const wallBackMesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_W, STAGE_H), wallBackMat);
+  wallBackMesh.position.set(0, STAGE_H / 2, -STAGE_D / 2);
+  wallBackMesh.receiveShadow = true;
+  wallBackGroup.add(wallBackMesh);
+  stageGroup.add(wallBackGroup);
 
   const xTicks = generateTicks(axX.min, axX.max, 1);
   const yStep = axY.max - axY.min > 70 ? 20 : 10;
@@ -502,7 +499,7 @@ export function mountPareto3DEngine(
   for (const yv of yTicks) {
     const wz = mapZ(yv);
     floorGridPos.push(-STAGE_W / 2, yFloor, wz, STAGE_W / 2, yFloor, wz);
-    floorTickPos.push(STAGE_W / 2, yFloor, wz, STAGE_W / 2 + 0.22, yFloor, wz);
+    floorTickPos.push(-STAGE_W / 2, yFloor, wz, -STAGE_W / 2 - 0.22, yFloor, wz);
   }
   const floorGridLines = createLineSegments(floorGridPos, 0x292722, 0.14);
   const floorTickLines = createLineSegments(floorTickPos, 0x292722, 0.52);
@@ -518,52 +515,73 @@ export function mountPareto3DEngine(
   );
   stageGroup.add(floorGridLines, floorTickLines, floorBorderLines);
 
-  const wxL = -STAGE_W / 2 + 0.012;
-  const wallLeftGridPos: number[] = [];
+  const wxSide = STAGE_W / 2 - 0.012;
+  const wallSideGridPos: number[] = [];
   for (const yv of yTicks) {
     const wz = mapZ(yv);
-    wallLeftGridPos.push(wxL, 0, wz, wxL, STAGE_H, wz);
+    wallSideGridPos.push(wxSide, 0, wz, wxSide, STAGE_H, wz);
   }
   for (const zv of zTicks) {
     const wy = mapY(zv);
-    wallLeftGridPos.push(wxL, wy, -STAGE_D / 2, wxL, wy, STAGE_D / 2);
+    wallSideGridPos.push(wxSide, wy, -STAGE_D / 2, wxSide, wy, STAGE_D / 2);
   }
-  const wallLeftGrid = createLineSegments(wallLeftGridPos, 0x292722, 0.14);
-  const wallLeftBorder = createLineSegments(
+  const wallSideGrid = createLineSegments(wallSideGridPos, 0x292722, 0.14);
+  const wallSideBorder = createLineSegments(
     [
-      wxL, 0, -STAGE_D / 2, wxL, STAGE_H, -STAGE_D / 2,
-      wxL, STAGE_H, -STAGE_D / 2, wxL, STAGE_H, STAGE_D / 2,
-      wxL, STAGE_H, STAGE_D / 2, wxL, 0, STAGE_D / 2,
+      wxSide, 0, -STAGE_D / 2, wxSide, STAGE_H, -STAGE_D / 2,
+      wxSide, STAGE_H, -STAGE_D / 2, wxSide, STAGE_H, STAGE_D / 2,
+      wxSide, STAGE_H, STAGE_D / 2, wxSide, 0, STAGE_D / 2,
     ],
     0x292722,
     0.42,
   );
-  wallLeftGroup.add(wallLeftGrid, wallLeftBorder);
+  wallSideGroup.add(wallSideGrid, wallSideBorder);
 
-  const wzR = -STAGE_D / 2 + 0.012;
-  const wallRightGridPos: number[] = [];
+  const wzBack = -STAGE_D / 2 + 0.012;
+  const wallBackGridPos: number[] = [];
   const zTickPos: number[] = [];
   for (const xv of xTicks) {
     const wx = mapX(xv);
-    wallRightGridPos.push(wx, 0, wzR, wx, STAGE_H, wzR);
+    wallBackGridPos.push(wx, 0, wzBack, wx, STAGE_H, wzBack);
   }
   for (const zv of zTicks) {
     const wy = mapY(zv);
-    wallRightGridPos.push(-STAGE_W / 2, wy, wzR, STAGE_W / 2, wy, wzR);
-    zTickPos.push(STAGE_W / 2, wy, -STAGE_D / 2, STAGE_W / 2 + 0.22, wy, -STAGE_D / 2);
+    wallBackGridPos.push(-STAGE_W / 2, wy, wzBack, STAGE_W / 2, wy, wzBack);
+    zTickPos.push(-STAGE_W / 2, wy, -STAGE_D / 2, -STAGE_W / 2 - 0.22, wy, -STAGE_D / 2);
   }
-  const wallRightGrid = createLineSegments(wallRightGridPos, 0x292722, 0.14);
-  const wallRightBorder = createLineSegments(
+  const wallBackGrid = createLineSegments(wallBackGridPos, 0x292722, 0.14);
+  const wallBackBorder = createLineSegments(
     [
-      -STAGE_W / 2, STAGE_H, wzR, STAGE_W / 2, STAGE_H, wzR,
-      STAGE_W / 2, STAGE_H, wzR, STAGE_W / 2, 0, wzR,
+      -STAGE_W / 2, STAGE_H, wzBack, STAGE_W / 2, STAGE_H, wzBack,
+      -STAGE_W / 2, STAGE_H, wzBack, -STAGE_W / 2, 0, wzBack,
     ],
     0x292722,
     0.42,
   );
-  wallRightGroup.add(wallRightGrid, wallRightBorder);
+  wallBackGroup.add(wallBackGrid, wallBackBorder);
   const zTickLines = createLineSegments(zTickPos, 0x292722, 0.52);
   stageGroup.add(zTickLines);
+
+  // Front-view 2D axis rail & ticks (only shown when viewing Front from +X so the left vertical
+  // Aggregation axis and bottom Exact Retrieval ticks match standard 2D X/Y chart conventions).
+  const frontAxisPos: number[] = [
+    STAGE_W / 2, 0, STAGE_D / 2, STAGE_W / 2, STAGE_H, STAGE_D / 2,
+  ];
+  const frontTickPos: number[] = [];
+  for (const yv of yTicks) {
+    const wz = mapZ(yv);
+    frontTickPos.push(STAGE_W / 2, yFloor, wz, STAGE_W / 2 + 0.22, yFloor, wz);
+  }
+  for (const zv of zTicks) {
+    const wy = mapY(zv);
+    frontTickPos.push(STAGE_W / 2, wy, STAGE_D / 2, STAGE_W / 2, wy, STAGE_D / 2 + 0.22);
+  }
+  const frontAxisGroup = new THREE.Group();
+  const frontAxisRail = createLineSegments(frontAxisPos, 0x292722, 0.42);
+  const frontTickLines = createLineSegments(frontTickPos, 0x292722, 0.52);
+  frontAxisGroup.add(frontAxisRail, frontTickLines);
+  frontAxisGroup.visible = false;
+  stageGroup.add(frontAxisGroup);
 
   // --- Projected Axis Ticks & Titles ---
   const axisMarkers: AxisMarker[] = [];
@@ -617,7 +635,7 @@ export function mountPareto3DEngine(
     addAxisMarker(
       'p3d-axis-tick',
       `${yv}`,
-      new THREE.Vector3(STAGE_W / 2 + 0.5, 0, mapZ(yv)),
+      new THREE.Vector3(-STAGE_W / 2 - 0.5, 0, mapZ(yv)),
       'y',
       undefined,
       yv,
@@ -629,7 +647,7 @@ export function mountPareto3DEngine(
     addAxisMarker(
       'p3d-axis-tick',
       `${zv}`,
-      new THREE.Vector3(STAGE_W / 2 + 0.58, mapY(zv), -STAGE_D / 2),
+      new THREE.Vector3(-STAGE_W / 2 - 0.58, mapY(zv), -STAGE_D / 2),
       'z',
       undefined,
       zv,
@@ -640,34 +658,25 @@ export function mountPareto3DEngine(
   addAxisMarker(
     'p3d-axis-title',
     'KV Compression (x, higher = less RAM)',
-    new THREE.Vector3(-0.6, -0.75, STAGE_D / 2 + 2.15),
+    new THREE.Vector3(0.6, -0.75, STAGE_D / 2 + 2.15),
     'x',
     'KV Compression (x, ↑\uFE0E)',
   );
   addAxisMarker(
     'p3d-axis-title',
     'Exact Retrieval (%, higher = better)',
-    new THREE.Vector3(STAGE_W / 2 + 2.25, -0.75, 0.25),
+    new THREE.Vector3(-STAGE_W / 2 - 2.25, -0.75, 0.25),
     'y',
     'Retrieval (%, ↑\uFE0E)',
   );
   addAxisMarker(
     'p3d-axis-title is-vertical',
     'Distributed Aggregation (%, higher = better)',
-    new THREE.Vector3(STAGE_W / 2 + 2.15, STAGE_H * 0.44, -STAGE_D / 2 - 0.1),
+    new THREE.Vector3(-STAGE_W / 2 - 2.15, STAGE_H * 0.44, -STAGE_D / 2 - 0.1),
     'z',
     'Aggregation (%, ↑\uFE0E)',
   );
 
-  const volLabelEl = document.createElement('div');
-  volLabelEl.className = 'p3d-vol-label';
-  volLabelEl.textContent = 'Dominated O(1) Volume';
-  volLabelEl.setAttribute('aria-hidden', 'true');
-  overlay.appendChild(volLabelEl);
-  let volCachedW = 0;
-  let volCachedH = 0;
-  let volLastOpacity = '';
-  let volLastTransform = '';
   let overlayMetricsDirty = true;
   let lastOverlayModeKey = '';
   let shadowDirty = true;
@@ -686,7 +695,6 @@ export function mountPareto3DEngine(
   const state = {
     datasetKey: initialDataset,
     activePreset: initialPreset,
-    showDominatedVolume: options.showDominatedVolume ?? false,
     showLabels: options.showLabels ?? true,
     autoOrbitEnabled: options.autoOrbit ?? false,
     autoOrbitPausedUntil: 0,
@@ -719,12 +727,6 @@ export function mountPareto3DEngine(
 
   let pointEntries: PointEntry[] = [];
   let hitMeshes: THREE.Mesh[] = [];
-  let dominatedGroup: THREE.Group | null = null;
-  let dominatedFillMat: THREE.MeshBasicMaterial | null = null;
-  let dominatedTopMat: THREE.MeshBasicMaterial | null = null;
-  let dominatedEdgeMat: THREE.LineBasicMaterial | null = null;
-  let dominatedCornerMat: THREE.MeshBasicMaterial | null = null;
-  const dominatedTopCenter = new THREE.Vector3();
   let frontier: FrontierRidge | null = null;
   let frontierSummary: FrontierSummary | null = null;
   let frontierDirty = false;
@@ -742,7 +744,6 @@ export function mountPareto3DEngine(
     options.onStateChange?.({
       dataset: state.datasetKey,
       preset: state.activePreset,
-      showDominatedVolume: state.showDominatedVolume,
       showLabels: state.showLabels,
       autoOrbit: state.autoOrbitEnabled,
       selectedPointId: state.pinnedId,
@@ -756,8 +757,8 @@ export function mountPareto3DEngine(
     const wallTint = theme.background.clone().lerp(theme.ink, theme.isDark ? 0.05 : 0.024);
 
     floorMat.color.copy(paperTint);
-    wallLeftMat.color.copy(wallTint);
-    wallRightMat.color.copy(wallTint);
+    wallSideMat.color.copy(wallTint);
+    wallBackMat.color.copy(wallTint);
 
     floorSlabEdgeMat.color.copy(theme.ink);
     (floorGridLines.material as THREE.LineBasicMaterial).color.copy(theme.ink);
@@ -766,33 +767,22 @@ export function mountPareto3DEngine(
     (floorTickLines.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.58 : 0.5;
     (floorBorderLines.material as THREE.LineBasicMaterial).color.copy(theme.ink);
     (floorBorderLines.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.5 : 0.4;
-    (wallLeftGrid.material as THREE.LineBasicMaterial).color.copy(theme.ink);
-    (wallRightGrid.material as THREE.LineBasicMaterial).color.copy(theme.ink);
-    (wallLeftBorder.material as THREE.LineBasicMaterial).color.copy(theme.ink);
-    (wallRightBorder.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (wallSideGrid.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (wallBackGrid.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (wallSideBorder.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (wallBackBorder.material as THREE.LineBasicMaterial).color.copy(theme.ink);
     (zTickLines.material as THREE.LineBasicMaterial).color.copy(theme.ink);
     (zTickLines.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.58 : 0.5;
+    (frontAxisRail.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (frontAxisRail.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.5 : 0.42;
+    (frontTickLines.material as THREE.LineBasicMaterial).color.copy(theme.ink);
+    (frontTickLines.material as THREE.LineBasicMaterial).opacity = theme.isDark ? 0.58 : 0.5;
 
     hemiLight.color.setHex(theme.isDark ? 0xf3f6ff : 0xfffdf8);
     hemiLight.groundColor.copy(paperTint);
     hemiLight.intensity = theme.isDark ? 1.25 : 1.12;
     keyLight.intensity = theme.isDark ? 1.2 : 1.35;
 
-    if (dominatedFillMat) {
-      dominatedFillMat.color.copy(theme.accent);
-      dominatedFillMat.opacity = theme.isDark ? 0.11 : 0.085;
-    }
-    if (dominatedTopMat) {
-      dominatedTopMat.color.copy(theme.accent);
-      dominatedTopMat.opacity = theme.isDark ? 0.08 : 0.055;
-    }
-    if (dominatedEdgeMat) {
-      dominatedEdgeMat.color.copy(theme.accent);
-      dominatedEdgeMat.opacity = theme.isDark ? 0.78 : 0.72;
-    }
-    if (dominatedCornerMat) {
-      dominatedCornerMat.color.copy(theme.accent);
-    }
     if (heroGuideLines) {
       (heroGuideLines.material as THREE.LineBasicMaterial).color.copy(theme.accent);
     }
@@ -836,11 +826,6 @@ export function mountPareto3DEngine(
     state.frontierPinned = null;
     state.frontierMix = 0;
     frontierTipSegment = -1;
-    dominatedGroup = null;
-    dominatedFillMat = null;
-    dominatedTopMat = null;
-    dominatedEdgeMat = null;
-    dominatedCornerMat = null;
     heroGuideLines = null;
 
     while (dataGroup.children.length > 0) {
@@ -897,78 +882,7 @@ export function mountPareto3DEngine(
       state.pinnedId = heroPt ? heroPt.id : null;
     }
 
-    // 1. Translucent Vellum + Wireframe Dominated O(1) Volume Cube
-    if (ds.dominatedBox) {
-      const b = ds.dominatedBox;
-      const x0 = mapX(b.xMin);
-      const x1 = mapX(b.xMax);
-      const z0 = mapZ(b.yMax);
-      const z1 = mapZ(b.yMin);
-      const y0 = mapY(b.zMin);
-      const y1 = mapY(b.zMax);
-
-      const bw = Math.max(0.05, Math.abs(x1 - x0));
-      const bd = Math.max(0.05, Math.abs(z1 - z0));
-      const bh = Math.max(0.05, Math.abs(y1 - y0));
-
-      dominatedGroup = new THREE.Group();
-      dominatedGroup.position.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
-
-      const boxGeo = new THREE.BoxGeometry(bw, bh, bd);
-      boxGeo.translate(0, bh / 2, 0);
-
-      dominatedFillMat = new THREE.MeshBasicMaterial({
-        color: theme.accent,
-        transparent: true,
-        opacity: theme.isDark ? 0.11 : 0.085,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const vellumMesh = new THREE.Mesh(boxGeo, dominatedFillMat);
-      vellumMesh.renderOrder = 2;
-      dominatedGroup.add(vellumMesh);
-
-      const topSheetGeo = new THREE.PlaneGeometry(bw, bd);
-      dominatedTopMat = new THREE.MeshBasicMaterial({
-        color: theme.accent,
-        transparent: true,
-        opacity: theme.isDark ? 0.08 : 0.055,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const topSheet = new THREE.Mesh(topSheetGeo, dominatedTopMat);
-      topSheet.rotation.x = -Math.PI / 2;
-      topSheet.position.y = bh + 0.004;
-      topSheet.renderOrder = 3;
-      dominatedGroup.add(topSheet);
-
-      const edgesGeo = new THREE.EdgesGeometry(boxGeo);
-      dominatedEdgeMat = new THREE.LineBasicMaterial({
-        color: theme.accent,
-        transparent: true,
-        opacity: 0.72,
-      });
-      const edgesLines = new THREE.LineSegments(edgesGeo, dominatedEdgeMat);
-      edgesLines.renderOrder = 4;
-      dominatedGroup.add(edgesLines);
-
-      // Subtle architectural corner voxel ticks at the 4 top vertices of the dominated box
-      const cornerGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
-      dominatedCornerMat = new THREE.MeshBasicMaterial({ color: theme.accent });
-      for (const sx of [-1, 1]) {
-        for (const sz of [-1, 1]) {
-          const corner = new THREE.Mesh(cornerGeo, dominatedCornerMat);
-          corner.position.set((sx * bw) / 2, bh, (sz * bd) / 2);
-          dominatedGroup.add(corner);
-        }
-      }
-
-      dominatedGroup.visible = state.showDominatedVolume;
-      dominatedTopCenter.set((x0 + x1) / 2, y1 + 0.22, (z0 + z1) / 2);
-      dataGroup.add(dominatedGroup);
-    }
-
-    // 2. Stepped Voxel Monolith Pillars + Cubic Voxel Heads
+    // 1. Stepped Voxel Monolith Pillars + Cubic Voxel Heads
     let heroPointPos: THREE.Vector3 | null = null;
     const voxelUnit = 0.28;
 
@@ -1203,7 +1117,7 @@ export function mountPareto3DEngine(
       });
     }
 
-    // 3. Dashed architectural projection guides from Hero to both back walls
+    // 2. Dashed architectural projection guides from Hero to the right side wall (+X) and back wall (-Z)
     if (heroPointPos) {
       const guidePts: number[] = [];
       const steps = 24;
@@ -1211,10 +1125,10 @@ export function mountPareto3DEngine(
         const t0 = i / steps;
         const t1 = Math.min(1, (i + 0.65) / steps);
         guidePts.push(
-          THREE.MathUtils.lerp(heroPointPos.x, -STAGE_W / 2 + 0.02, t0),
+          THREE.MathUtils.lerp(heroPointPos.x, STAGE_W / 2 - 0.02, t0),
           heroPointPos.y,
           heroPointPos.z,
-          THREE.MathUtils.lerp(heroPointPos.x, -STAGE_W / 2 + 0.02, t1),
+          THREE.MathUtils.lerp(heroPointPos.x, STAGE_W / 2 - 0.02, t1),
           heroPointPos.y,
           heroPointPos.z,
         );
@@ -1231,7 +1145,7 @@ export function mountPareto3DEngine(
       dataGroup.add(heroGuideLines);
     }
 
-    // 4. 3D Pareto frontier ridge: a continuous beam through the exact cap centre of every
+    // 3. 3D Pareto frontier ridge: a continuous beam through the exact cap centre of every
     // non-dominated pillar, ordered by compression, with a collar around each of those caps.
     frontierSummary = describeFrontier(points);
     const ridgeVertices = frontierSummary.methods.flatMap((method) => {
@@ -1281,12 +1195,6 @@ export function mountPareto3DEngine(
       e.columnGroup.scale.set(1, scaleY, 1);
       e.capGroup.position.y = e.targetHeight * scaleY;
       e.capGroup.scale.setScalar(0.35 + 0.65 * eased);
-    }
-
-    if (dominatedGroup) {
-      const raw = prefersReducedMotion ? 1 : clamp((elapsedSec - 0.08) / 0.56, 0, 1);
-      if (raw < 1) allDone = false;
-      dominatedGroup.scale.set(1, Math.max(0.01, easeOutCubic(raw)), 1);
     }
 
     // The ridge draws itself from the lowest-compression pillar once the caps have risen.
@@ -1429,21 +1337,8 @@ export function mountPareto3DEngine(
     scheduleRender();
   }
 
-  function setDominatedVolumeVisible(visible: boolean) {
-    state.showDominatedVolume = Boolean(visible);
-    if (dominatedGroup) dominatedGroup.visible = state.showDominatedVolume;
-    const volVisible = state.showDominatedVolume && state.showLabels;
-    volLabelEl.style.display = volVisible ? '' : 'none';
-    if (volVisible) overlayMetricsDirty = true;
-    emitState();
-    scheduleRender();
-  }
-
   function setLabelsVisible(visible: boolean) {
     state.showLabels = Boolean(visible);
-    const volVisible = state.showDominatedVolume && state.showLabels;
-    volLabelEl.style.display = volVisible ? '' : 'none';
-    if (volVisible) overlayMetricsDirty = true;
     emitState();
     scheduleRender();
   }
@@ -1463,7 +1358,6 @@ export function mountPareto3DEngine(
     dismissFrontier();
     state.autoOrbitEnabled = false;
     setLabelsVisible(true);
-    setDominatedVolumeVisible(false);
     setCameraPreset('hero', true);
     updateCrosshair();
     options.onSelect?.(heroPt, state.datasetKey);
@@ -1632,19 +1526,24 @@ export function mountPareto3DEngine(
   // --- 3D-to-2D Projection & Strict Zero-Clipping Overlap Solver ---
   const tmpVec = new THREE.Vector3();
   const capWorldTmp = new THREE.Vector3();
-  const wallNormalLeft = new THREE.Vector3(1, 0, 0);
-  const wallNormalRight = new THREE.Vector3(0, 0, 1);
-  const wallCenterLeft = new THREE.Vector3(-STAGE_W / 2, STAGE_H / 2, 0);
-  const wallCenterRight = new THREE.Vector3(0, STAGE_H / 2, -STAGE_D / 2);
+  const wallNormalSide = new THREE.Vector3(-1, 0, 0);
+  const wallNormalBack = new THREE.Vector3(0, 0, 1);
+  const wallCenterSide = new THREE.Vector3(STAGE_W / 2, STAGE_H / 2, 0);
+  const wallCenterBack = new THREE.Vector3(0, STAGE_H / 2, -STAGE_D / 2);
   const camToCenter = new THREE.Vector3();
   const orbitOffsetTmp = new THREE.Vector3();
   const orbitSphericalTmp = new THREE.Spherical();
-  const zTitlePosFront = new THREE.Vector3(-STAGE_W / 2 - 0.15, STAGE_H * 0.48, STAGE_D / 2 + 1.85);
-  const zTitlePosSide = new THREE.Vector3(STAGE_W / 2 + 2.25, STAGE_H * 0.44, -STAGE_D / 2);
-  const zTitlePosMobile = new THREE.Vector3(STAGE_W / 2 + 0.55, STAGE_H + 1.05, -STAGE_D / 2);
-  const xTitlePosMobile = new THREE.Vector3(-0.35, -1.35, STAGE_D / 2 + 2.65);
-  const yTitlePosMobile = new THREE.Vector3(STAGE_W / 2 + 2.45, -1.35, 0.35);
-  const yTitlePosTop = new THREE.Vector3(STAGE_W / 2 + 2.95, 0, 0.25);
+  const tickPosTmp = new THREE.Vector3();
+  const xTitlePosTopSide = new THREE.Vector3(0.0, -0.75, STAGE_D / 2 + 2.15);
+  const xTitlePosMobile = new THREE.Vector3(0.35, -1.35, STAGE_D / 2 + 2.65);
+  const yTitlePosTop = new THREE.Vector3(-STAGE_W / 2 - 2.95, 0, 0.0);
+  const yTitlePosTopMobile = new THREE.Vector3(-STAGE_W / 2 - 0.85, 0, -STAGE_D / 2 - 1.65);
+  const yTitlePosFront = new THREE.Vector3(STAGE_W / 2 + 1.85, -1.05, 0.0);
+  const yTitlePosMobile = new THREE.Vector3(-STAGE_W / 2 - 2.45, -1.35, 0.35);
+  const zTitlePosSide = new THREE.Vector3(-STAGE_W / 2 - 2.25, STAGE_H * 0.44, -STAGE_D / 2);
+  const zTitlePosFront = new THREE.Vector3(STAGE_W / 2, STAGE_H * 0.44, STAGE_D / 2 + 2.25);
+  const zTitlePosMobile = new THREE.Vector3(-STAGE_W / 2 - 0.55, STAGE_H + 1.05, -STAGE_D / 2);
+  const zTitlePosFrontMobile = new THREE.Vector3(STAGE_W / 2, STAGE_H + 1.05, STAGE_D / 2 + 0.55);
 
   function renderScene() {
     if (shadowDirty) {
@@ -1687,9 +1586,11 @@ export function mountPareto3DEngine(
           if (m.el.textContent !== wantText) m.el.textContent = wantText;
         }
         if (m.isTitle && m.axis === 'z') {
-          m.el.classList.toggle('is-vertical', !isMobile);
+          m.isVertical = !isMobile;
+          m.el.classList.toggle('is-vertical', m.isVertical);
         } else if (m.isTitle && m.axis === 'y') {
-          m.el.classList.toggle('is-vertical', !isMobile && state.activePreset === 'top');
+          m.isVertical = !isMobile && state.activePreset === 'top';
+          m.el.classList.toggle('is-vertical', m.isVertical);
         }
       }
       lastOverlayModeKey = modeKey;
@@ -1703,8 +1604,6 @@ export function mountPareto3DEngine(
       m.cachedW = m.el.offsetWidth || (m.isTitle ? 100 : 18);
       m.cachedH = m.el.offsetHeight || 16;
     }
-    volCachedW = volLabelEl.offsetWidth || 132;
-    volCachedH = volLabelEl.offsetHeight || 18;
     for (const e of pointEntries) {
       e.cachedW = e.labelEl.offsetWidth || 104;
       e.cachedH = e.labelEl.offsetHeight || 26;
@@ -1828,19 +1727,24 @@ export function mountPareto3DEngine(
   }
 
   function updateDynamicWalls() {
-    camToCenter.copy(camera.position).sub(wallCenterLeft).normalize();
-    const visL = clamp((camToCenter.dot(wallNormalLeft) - 0.02) / 0.16, 0, 1);
-    wallLeftGroup.visible = visL > 0.01;
-    wallLeftMat.opacity = 0.72 * visL;
-    (wallLeftGrid.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.2 : 0.14) * visL;
-    (wallLeftBorder.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.5 : 0.42) * visL;
+    camToCenter.copy(camera.position).sub(wallCenterSide).normalize();
+    const visSide = clamp((camToCenter.dot(wallNormalSide) - 0.02) / 0.16, 0, 1);
+    wallSideGroup.visible = visSide > 0.01;
+    wallSideMat.opacity = 0.72 * visSide;
+    (wallSideGrid.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.2 : 0.14) * visSide;
+    (wallSideBorder.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.5 : 0.42) * visSide;
 
-    camToCenter.copy(camera.position).sub(wallCenterRight).normalize();
-    const visR = clamp((camToCenter.dot(wallNormalRight) - 0.02) / 0.16, 0, 1);
-    wallRightGroup.visible = visR > 0.01;
-    wallRightMat.opacity = 0.72 * visR;
-    (wallRightGrid.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.2 : 0.14) * visR;
-    (wallRightBorder.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.5 : 0.42) * visR;
+    camToCenter.copy(camera.position).sub(wallCenterBack).normalize();
+    const visBack = clamp((camToCenter.dot(wallNormalBack) - 0.02) / 0.16, 0, 1);
+    wallBackGroup.visible = visBack > 0.01;
+    wallBackMat.opacity = 0.72 * visBack;
+    (wallBackGrid.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.2 : 0.14) * visBack;
+    (wallBackBorder.material as THREE.LineBasicMaterial).opacity = (theme.isDark ? 0.5 : 0.42) * visBack;
+
+    const showFrontAxis =
+      state.activePreset === 'front' && !state.userHasOrbited && camera.position.x > STAGE_W / 2;
+    frontAxisGroup.visible = showFrontAxis;
+    zTickLines.visible = !showFrontAxis;
   }
 
   function updateProjectedOverlays() {
@@ -1881,6 +1785,9 @@ export function mountPareto3DEngine(
       return false;
     };
 
+    const isFrontStandard =
+      state.activePreset === 'front' && !state.userHasOrbited && camera.position.x > STAGE_W / 2;
+
     // 1a. Axis titles first (always prioritized and strictly clamped inside canvas bounds)
     for (const m of axisMarkers) {
       if (!m.isTitle) continue;
@@ -1891,13 +1798,15 @@ export function mountPareto3DEngine(
 
       let worldPos = m.pos;
       if (m.axis === 'z') {
-        if (isMobile) worldPos = zTitlePosMobile;
-        else if (state.activePreset === 'front') worldPos = zTitlePosFront;
+        if (isFrontStandard) worldPos = isMobile ? zTitlePosFrontMobile : zTitlePosFront;
+        else if (isMobile) worldPos = zTitlePosMobile;
         else if (state.activePreset === 'side') worldPos = zTitlePosSide;
-      } else if (m.axis === 'x' && isMobile && state.activePreset === 'hero') {
-        worldPos = xTitlePosMobile;
+      } else if (m.axis === 'x') {
+        if (state.activePreset === 'top' || state.activePreset === 'side') worldPos = xTitlePosTopSide;
+        else if (isMobile && state.activePreset === 'hero') worldPos = xTitlePosMobile;
       } else if (m.axis === 'y') {
-        if (state.activePreset === 'top' && !isMobile) worldPos = yTitlePosTop;
+        if (isFrontStandard) worldPos = yTitlePosFront;
+        else if (state.activePreset === 'top') worldPos = isMobile ? yTitlePosTopMobile : yTitlePosTop;
         else if (isMobile && state.activePreset === 'hero') worldPos = yTitlePosMobile;
       }
 
@@ -1912,7 +1821,9 @@ export function mountPareto3DEngine(
       const left = Math.round(clamp(p.x - ew / 2, 6, Math.max(6, W - 6 - ew)));
       const top = Math.round(clamp(p.y - eh / 2, 6, Math.max(6, H - 6 - eh)));
 
-      const tf = `translate3d(${left}px, ${top}px, 0)`;
+      const tf = m.isVertical
+        ? `translate3d(${left}px, ${top}px, 0) rotate(180deg)`
+        : `translate3d(${left}px, ${top}px, 0)`;
       if (m.lastOpacity !== '1') {
         m.el.style.opacity = '1';
         m.lastOpacity = '1';
@@ -1926,7 +1837,8 @@ export function mountPareto3DEngine(
       placedAxisBoxes.push({ left, top, right: left + ew, bottom: top + eh });
     }
 
-    // 1b. Axis ticks second: endpoints first, omit redundant z=0 corner when y-axis is visible,
+    // 1b. Axis ticks second: endpoints first, omit redundant z=0 corner when y-axis is visible
+    // (except Front view where y=0 sits below the floor and z=0 sits left of the rail),
     // and skip any tick whose box would collide with an axis title or higher-priority tick.
     const tickMarkers: AxisMarker[] = [];
     for (const m of axisMarkers) {
@@ -1935,9 +1847,10 @@ export function mountPareto3DEngine(
         setMarkerHidden(m);
         continue;
       }
-      // At the shared back-right floor corner (y=max, z=min), y=100 owns the corner label
-      // while the floor plane itself denotes z=0%. Keep z=0 only when y-axis is hidden (Side view).
-      if (m.axis === 'z' && m.tickValue === axZ.min && hiddenAxis !== 'y') {
+      // At the shared back-left floor corner (y=max, z=min), y=100 owns the corner label
+      // while the floor plane itself denotes z=0%. Keep z=0 when y-axis is hidden (Side view)
+      // or in Front view where z=0 sits on the separate left vertical rail.
+      if (m.axis === 'z' && m.tickValue === axZ.min && hiddenAxis !== 'y' && !isFrontStandard) {
         setMarkerHidden(m);
         continue;
       }
@@ -1946,7 +1859,18 @@ export function mountPareto3DEngine(
     tickMarkers.sort((a, b) => Number(b.isEndpoint) - Number(a.isEndpoint));
 
     for (const m of tickMarkers) {
-      const p = projectToScreen(m.pos);
+      let tickWorldPos = m.pos;
+      if (isFrontStandard && m.tickValue !== null) {
+        if (m.axis === 'y') {
+          tickPosTmp.set(STAGE_W / 2 + 0.5, -0.25, mapZ(m.tickValue));
+          tickWorldPos = tickPosTmp;
+        } else if (m.axis === 'z') {
+          tickPosTmp.set(STAGE_W / 2, mapY(m.tickValue), STAGE_D / 2 + 0.58);
+          tickWorldPos = tickPosTmp;
+        }
+      }
+
+      const p = projectToScreen(tickWorldPos);
       if (!p.inFront || p.x < -40 || p.x > W + 40 || p.y < -30 || p.y > H + 30) {
         setMarkerHidden(m);
         continue;
@@ -1973,33 +1897,6 @@ export function mountPareto3DEngine(
         m.lastTransform = tf;
       }
       placedAxisBoxes.push(box);
-    }
-
-    // 2. Dominated Volume label clamped strictly inside bounds
-    if (dominatedGroup && state.showDominatedVolume && state.showLabels) {
-      const vp = projectToScreen(dominatedTopCenter);
-      if (vp.inFront) {
-        const vw = volCachedW || 132;
-        const vh = volCachedH || 18;
-        const vl = Math.round(clamp(vp.x - vw / 2, padX, Math.max(padX, W - padX - vw)));
-        const vt = Math.round(clamp(vp.y - vh / 2, padY, Math.max(padY, H - padY - vh)));
-        const tf = `translate3d(${vl}px, ${vt}px, 0)`;
-        if (volLastOpacity !== '1') {
-          volLabelEl.style.opacity = '1';
-          volLastOpacity = '1';
-        }
-        if (volLastTransform !== tf) {
-          volLabelEl.style.transform = tf;
-          volLastTransform = tf;
-        }
-        fixedObstacles.push({ x: vl + vw / 2, y: vt + vh / 2, w: vw + 6, h: vh + 6 });
-      } else if (volLastOpacity !== '0') {
-        volLabelEl.style.opacity = '0';
-        volLastOpacity = '0';
-      }
-    } else if (volLastOpacity !== '0') {
-      volLabelEl.style.opacity = '0';
-      volLastOpacity = '0';
     }
 
     // Callouts keep clear of the ridge handle, so it is never buried under a label.
@@ -2063,40 +1960,64 @@ export function mountPareto3DEngine(
       let oy = -lh * 0.85 - 14;
       if (e.isHero) {
         ox = isMobile
-          ? sp.x > W * 0.52
-            ? -lw * 0.16
-            : 18
+          ? lw * 0.28 + 14
           : state.activePreset === 'side'
-            ? -28
-            : 14;
-        oy = isMobile ? -lh - 28 : -lh - 38;
+            ? -18
+            : state.activePreset === 'front'
+              ? -12
+              : 10;
+        oy = isMobile ? -lh - 28 : -lh - 42;
       } else if (e.isOracle) {
-        ox = isMobile ? -lw * 0.62 : 38;
-        oy = isMobile ? -lh - 22 : -lh * 0.5 - 10;
+        ox = isMobile
+          ? -lw * 0.45
+          : state.activePreset === 'side'
+            ? lw * 0.5 + 18
+            : state.activePreset === 'front'
+              ? lw * 0.42 + 16
+              : 32;
+        oy = isMobile ? -lh - 22 : -lh * 0.5 - 12;
+      } else if (e.point.id === 'cf2_c2b_unified' || e.point.id === 'cf2_c2c_calibrated') {
+        ox = lw * 0.68 + 26;
+        oy = -lh * 0.85 - 12;
+      } else if (e.point.id === 'hybrid_novel') {
+        ox = lw * 0.68 + 26;
+        oy = -lh * 0.45 - 8;
+      } else if (e.point.id === 'h2o_q4') {
+        ox = state.activePreset === 'side' ? lw * 0.68 + 26 : -lw * 0.68 - 22;
+        oy = state.activePreset === 'side' ? -lh * 0.5 - 6 : -lh * 0.7 - 10;
+      } else if (e.point.id === 'kivi_2bit') {
+        ox = lw * 0.68 + 26;
+        oy = -lh * 0.35;
+      } else if (e.point.id === 'd2o_merge') {
+        ox = -lw * 0.72 - 26;
+        oy = -lh * 0.35;
+      } else if (e.point.id === 'kvmerger_cosine') {
+        ox = -lw * 0.68 - 24;
+        oy = 8;
       } else if (e.point.id === 'sparse_only') {
-        ox = isMobile ? -10 : lw * 0.45 + 16;
-        oy = isMobile ? 26 : -18;
+        ox = isMobile ? -10 : lw * 0.55 + 22;
+        oy = isMobile ? 26 : -14;
       } else if (e.point.id === 'hybrid_delta') {
-        ox = lw * 0.36 + 14;
+        ox = lw * 0.52 + 20;
         oy = 18;
       } else if (e.point.id === 'quest_query_aware') {
-        ox = 26;
-        oy = -lh * 0.65 - 12;
+        ox = state.activePreset === 'side' ? lw * 0.48 + 14 : 28;
+        oy = state.activePreset === 'side' ? 10 : -lh * 0.65 - 12;
       } else if (e.point.id === 'h2o_age_norm') {
-        ox = -lw * 0.48 - 18;
-        oy = -lh * 0.65 - 14;
+        ox = -lw * 0.58 - 20;
+        oy = -lh * 0.6 - 12;
       } else if (e.point.id === 'streaming_rerotated') {
-        ox = -lw * 0.62 - 22;
-        oy = -18;
+        ox = -lw * 0.68 - 24;
+        oy = -16;
       } else if (e.point.id === 'snapkv_maxpool5') {
-        ox = -lw * 0.62 - 22;
-        oy = -10;
+        ox = -lw * 0.68 - 24;
+        oy = -6;
       } else if (e.point.id === 'token_topk_surprise') {
         ox = -lw * 0.16;
         oy = 26;
       } else if (e.point.id === 'fixed_grid_ablation') {
-        ox = 0;
-        oy = -lh - 22;
+        ox = lw * 0.66 + 24;
+        oy = -lh * 0.55 - 8;
       }
 
       const priority = e.isHero ? 100 : isSelected ? 96 : e.isOracle ? 90 : 40 + e.point.agg * 0.3;
@@ -2119,12 +2040,12 @@ export function mountPareto3DEngine(
       });
     }
 
-    // 20-iteration 2D overlap repulsion solver (label-vs-label AND label-vs-fixed obstacles).
-    // Final 6 iterations run pure hard separation without spring-back so labels never pull back
-    // onto fixed axis titles (such as Aggregation (%) in the top-right corner on mobile).
+    // 36-iteration 2D overlap repulsion solver (label-vs-label AND label-vs-fixed obstacles).
+    // Final 20 iterations run pure hard separation without spring-back so dense 16-method
+    // clusters separate completely and never pull back onto fixed axis titles or each other.
     const gapX = isMobile ? 8 : 8;
     const gapY = isMobile ? 8 : 7;
-    for (let iter = 0; iter < 20; iter++) {
+    for (let iter = 0; iter < 36; iter++) {
       for (let i = 0; i < items.length; i++) {
         for (let j = i + 1; j < items.length; j++) {
           const a = items[i];
@@ -2167,7 +2088,7 @@ export function mountPareto3DEngine(
           }
         }
 
-        // Push method callouts cleanly away from axis titles and the Dominated Volume tag
+        // Push method callouts cleanly away from axis titles and the frontier handle
         const it = items[i];
         const minCX = padX + it.w / 2;
         const maxCX = Math.max(minCX, W - padX - it.w / 2);
@@ -2209,7 +2130,7 @@ export function mountPareto3DEngine(
       }
 
       for (const it of items) {
-        if (iter < 14) {
+        if (iter < 16) {
           it.x += (it.prefX - it.x) * 0.04;
           it.y += (it.prefY - it.y) * 0.04;
         }
@@ -2317,7 +2238,7 @@ export function mountPareto3DEngine(
       state.orbitPhase += dt * 0.22;
       orbitOffsetTmp.copy(camera.position).sub(controls.target);
       orbitSphericalTmp.setFromVector3(orbitOffsetTmp);
-      const baseTheta = Math.atan2(18.2, 19.6);
+      const baseTheta = Math.atan2(-18.0, 19.4);
       const desiredTheta = baseTheta + Math.sin(state.orbitPhase) * 0.24;
       orbitSphericalTmp.theta += (desiredTheta - orbitSphericalTmp.theta) * Math.min(1, dt * 1.4);
       orbitOffsetTmp.setFromSpherical(orbitSphericalTmp);
@@ -2572,7 +2493,6 @@ export function mountPareto3DEngine(
   return {
     setCameraPreset,
     setDataset,
-    setDominatedVolumeVisible,
     setLabelsVisible,
     setAutoOrbit,
     selectPoint,
@@ -2581,7 +2501,6 @@ export function mountPareto3DEngine(
     getState: () => ({
       dataset: state.datasetKey,
       preset: state.activePreset,
-      showDominatedVolume: state.showDominatedVolume,
       showLabels: state.showLabels,
       autoOrbit: state.autoOrbitEnabled,
       selectedPointId: state.pinnedId,

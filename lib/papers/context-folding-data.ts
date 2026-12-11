@@ -26,15 +26,6 @@ export type ParetoPoint = {
   note: string;
 };
 
-export type DominatedBox = {
-  xMin: number;
-  xMax: number;
-  yMin: number;
-  yMax: number;
-  zMin: number;
-  zMax: number;
-};
-
 export type ParetoDataset = {
   label: string;
   status: string;
@@ -42,7 +33,6 @@ export type ParetoDataset = {
   sampleCount?: number;
   splitDigest: string;
   fullKvMib: number;
-  dominatedBox?: DominatedBox;
   points: ParetoPoint[];
 };
 
