@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { displayFont } from '@/app/fonts';
+import { bodyFont, displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
+import PapersMasthead from '@/components/PapersMasthead';
 import StudioButton from '@/components/StudioButton';
 import { site } from '@/lib/site';
 
@@ -70,29 +71,25 @@ export default function PapersIndexPage() {
         </nav>
 
         <header className="paper-header">
-          <h1 className={`paper-title ${displayFont.className}`}>Papers</h1>
-          <p className="paper-lead">
-            Research notes and evaluations published by {site.name}.
-          </p>
+          <PapersMasthead
+            displayFontClassName={displayFont.className}
+            bodyFontClassName={bodyFont.className}
+          />
         </header>
 
         <section className="paper-index" aria-label="Published research">
           <ol className="paper-list">
             <li className="paper-list-item">
-              <div className="paper-list-meta">
-                <span>Qwen2.5-7B, Qwen2.5-3B &amp; SmolLM2-1.7B · Sealed blind_test · 4K, 8K &amp; 16K</span>
-              </div>
               <h2 className={`paper-list-title ${displayFont.className}`}>
                 <Link href="/papers/context-folding" className="paper-list-link">
                   Context Folding: Breaking the 3-Way KV Compression Tradeoff
                 </Link>
               </h2>
               <p className="paper-list-summary">
-                Zero-parameter O(1) key-value cache compression on sealed query-blind splits across
-                three model scales: CFv2 on Qwen2.5-3B (7.19x, 20.1 MiB, 78.0% macro and 100%
-                S-NIAH at 4K; 8.19x, 64.9% macro at 16K) plus CFv1 scaling on Qwen2.5-7B and
-                SmolLM2-1.7B. Includes the interactive 3D Pareto frontier, animated mechanism
-                explainer, and all seven sealed tabular runs.
+                Zero-parameter KV cache compression in constant O(1) memory, evaluated on sealed
+                query-blind benchmarks across 4K to 16K context. Reaches 78.0% macro accuracy at
+                7.19x compression (4K) and 64.9% at 8.19x (16K), outperforming prior O(1) baselines
+                by 2x to 3.7x with zero retraining.
               </p>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />

@@ -258,6 +258,15 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(res?.status()).toBe(200);
     await expect(page).toHaveTitle('Papers | JJH DIGITAL');
     await expect(page.getByRole('heading', { level: 1, name: 'Papers' })).toBeVisible();
+    await expect(page.locator('.paper-lead')).toHaveCount(0);
+    await expect(page.locator('.paper-list-meta')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('Qwen2.5-7B, Qwen2.5-3B & SmolLM2-1.7B');
+    await expect(page.locator('body')).not.toContainText(
+      'Research notes and evaluations published by JJH DIGITAL.',
+    );
+    await expect(page.locator('.paper-list-summary')).toContainText(
+      'Zero-parameter KV cache compression in constant O(1) memory',
+    );
     await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
       'href',
       '/papers/context-folding',
@@ -1612,5 +1621,205 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     const xml = await sitemap.text();
     expect(xml).toContain('<loc>https://jjhdigital.com/papers</loc>');
     expect(xml).toContain('<loc>https://jjhdigital.com/papers/context-folding</loc>');
+  });
+
+  test('renders clean SSR Papers and Models headings without JS', async ({ page }) => {
+    const papersRes = await page.goto('/papers');
+    expect(papersRes?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: 'Papers' })).toBeVisible();
+    await expect(page.locator('h1')).toHaveText('Papers');
+    await expect(page.locator('body')).not.toContainText('Qwen2.5-7B, Qwen2.5-3B & SmolLM2-1.7B');
+    await expect(page.locator('body')).not.toContainText(
+      'Research notes and evaluations published by JJH DIGITAL.',
+    );
+    await expect(page.locator('body')).not.toContainText('—');
+
+    const modelsRes = await page.goto('/models');
+    expect(modelsRes?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
+    await expect(page.locator('h1')).toHaveText('Models');
+    await expect(page.locator('body')).not.toContainText('—');
+  });
+});
+
+test.describe('Dynamic editorial typography mastheads on /papers and /models', () => {
+  test('/papers masthead cycles 6 editorial faces on pointer & keyboard with zero CLS and zero mobile overflow', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/papers');
+    const masthead = page.getByTestId('papers-masthead');
+    await expect(masthead).toHaveAttribute('data-ready', 'true');
+    await expect(masthead).toHaveAttribute('data-face-index', '0');
+
+    const trigger = masthead.locator('.editorial-masthead-trigger');
+    const initialMastheadBox = (await masthead.boundingBox())!;
+    const initialListBox = (await page.locator('.paper-index').boundingBox())!;
+
+    // Pointer click triggers die-inspired pixel morph and advances face cleanly.
+    const morphSeen = masthead.evaluate(
+      (node) =>
+        new Promise<boolean>((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (node.getAttribute('data-morphing') === 'true') {
+              observer.disconnect();
+              resolve(true);
+            }
+          });
+          observer.observe(node, { attributes: true, attributeFilter: ['data-morphing'] });
+          setTimeout(() => {
+            observer.disconnect();
+            resolve(false);
+          }, 1200);
+        }),
+    );
+
+    await trigger.click();
+    expect(await morphSeen).toBe(true);
+    await expect(masthead).toHaveAttribute('data-face-index', '1');
+    await expect(masthead).not.toHaveAttribute('data-morphing', 'true', { timeout: 2000 });
+
+    const afterClickBox = (await masthead.boundingBox())!;
+    const afterListBox = (await page.locator('.paper-index').boundingBox())!;
+    expect(Math.abs(afterClickBox.height - initialMastheadBox.height)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(afterListBox.y - initialListBox.y)).toBeLessThanOrEqual(0.5);
+
+    // Keyboard activation (Enter) advances to face 2 and settles cleanly.
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(masthead).toHaveAttribute('data-face-index', '2');
+    await expect(masthead).not.toHaveAttribute('data-morphing', 'true', { timeout: 2000 });
+
+    // Mobile 390x844: cycle across all 6 faces with zero horizontal overflow and zero height shift.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/papers');
+    await expect(masthead).toHaveAttribute('data-ready', 'true');
+    const mobileStart = (await masthead.boundingBox())!;
+    for (let step = 1; step <= 6; step++) {
+      await trigger.click();
+      await expect(masthead).toHaveAttribute('data-face-index', String(step % 6));
+      await expect(masthead).not.toHaveAttribute('data-morphing', 'true', { timeout: 2000 });
+      const curBox = (await masthead.boundingBox())!;
+      expect(Math.abs(curBox.height - mobileStart.height)).toBeLessThanOrEqual(0.5);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(overflow).toBe(false);
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test('/models masthead runs autoregressive quantized decode on pointer & keyboard with zero CLS and zero mobile overflow', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/models');
+    const masthead = page.getByTestId('models-masthead');
+    await expect(masthead).toHaveAttribute('data-ready', 'true');
+    await expect(masthead).toHaveAttribute('data-state-index', '0');
+    await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('—');
+
+    const trigger = masthead.locator('.editorial-masthead-trigger');
+    const initialBox = (await masthead.boundingBox())!;
+    const initialNoteBox = (await page.locator('.letterhead-note').boundingBox())!;
+
+    const samplingSeen = masthead.evaluate(
+      (node) =>
+        new Promise<boolean>((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (node.getAttribute('data-sampling') === 'true') {
+              observer.disconnect();
+              resolve(true);
+            }
+          });
+          observer.observe(node, { attributes: true, attributeFilter: ['data-sampling'] });
+          setTimeout(() => {
+            observer.disconnect();
+            resolve(false);
+          }, 1200);
+        }),
+    );
+
+    await trigger.click();
+    expect(await samplingSeen).toBe(true);
+    await expect(masthead).toHaveAttribute('data-state-index', '1');
+    await expect(masthead).toHaveAttribute('data-precision', 'INT8');
+    await expect(masthead).not.toHaveAttribute('data-sampling', 'true', { timeout: 2000 });
+
+    const afterBox = (await masthead.boundingBox())!;
+    const afterNoteBox = (await page.locator('.letterhead-note').boundingBox())!;
+    expect(Math.abs(afterBox.height - initialBox.height)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(afterNoteBox.y - initialNoteBox.y)).toBeLessThanOrEqual(0.5);
+
+    // Keyboard activation (Space) advances to state 2 (BF16).
+    await trigger.focus();
+    await page.keyboard.press('Space');
+    await expect(masthead).toHaveAttribute('data-state-index', '2');
+    await expect(masthead).toHaveAttribute('data-precision', 'BF16');
+    await expect(masthead).not.toHaveAttribute('data-sampling', 'true', { timeout: 2000 });
+
+    // Mobile 390x844: cycle across all 6 states with zero horizontal overflow and zero height shift.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/models');
+    await expect(masthead).toHaveAttribute('data-ready', 'true');
+    const mobileStart = (await masthead.boundingBox())!;
+    for (let step = 1; step <= 6; step++) {
+      await trigger.click();
+      await expect(masthead).toHaveAttribute('data-state-index', String(step % 6));
+      await expect(masthead).not.toHaveAttribute('data-sampling', 'true', { timeout: 2000 });
+      const curBox = (await masthead.boundingBox())!;
+      expect(Math.abs(curBox.height - mobileStart.height)).toBeLessThanOrEqual(0.5);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(overflow).toBe(false);
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test('both /papers and /models mastheads honor prefers-reduced-motion: reduce with zero looping motion', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    await page.goto('/papers');
+    const papersMasthead = page.getByTestId('papers-masthead');
+    await expect(papersMasthead).toHaveAttribute('data-ready', 'true');
+    await expect(papersMasthead).toHaveAttribute('data-face-index', '0');
+    await page.waitForTimeout(3700);
+    // Must not auto-cycle under reduced motion.
+    await expect(papersMasthead).toHaveAttribute('data-face-index', '0');
+    await expect(papersMasthead).not.toHaveAttribute('data-morphing', 'true');
+    // Manual click still updates typeface immediately with zero canvas morph.
+    await papersMasthead.locator('.editorial-masthead-trigger').click();
+    await expect(papersMasthead).toHaveAttribute('data-face-index', '1');
+    await expect(papersMasthead).not.toHaveAttribute('data-morphing', 'true');
+
+    await page.goto('/models');
+    const modelsMasthead = page.getByTestId('models-masthead');
+    await expect(modelsMasthead).toHaveAttribute('data-ready', 'true');
+    await expect(modelsMasthead).toHaveAttribute('data-state-index', '0');
+    await page.waitForTimeout(4100);
+    await expect(modelsMasthead).toHaveAttribute('data-state-index', '0');
+    await expect(modelsMasthead).not.toHaveAttribute('data-sampling', 'true');
+    await modelsMasthead.locator('.editorial-masthead-trigger').click();
+    await expect(modelsMasthead).toHaveAttribute('data-state-index', '1');
+    await expect(modelsMasthead).not.toHaveAttribute('data-sampling', 'true');
   });
 });
