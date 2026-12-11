@@ -23,7 +23,7 @@ describe('context folding sealed blind_test dataset', () => {
 
     const hero = ds.points.find((p) => p.id === 'hybrid_novel');
     expect(hero).toMatchObject({
-      name: 'CFv1 (Ours)',
+      name: 'CFv1',
       comp: 7.8,
       retr: 41.7,
       agg: 38.5,
@@ -41,7 +41,7 @@ describe('context folding sealed blind_test dataset', () => {
 
     const cf2Cal = ds3b.points.find((p) => p.id === 'cf2_c2c_calibrated');
     expect(cf2Cal).toMatchObject({
-      name: 'CFv2 Calibrated (Ours)',
+      name: 'CFv2 Calibrated',
       comp: 7.19,
       retr: 89.6,
       agg: 82.8,

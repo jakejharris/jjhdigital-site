@@ -182,7 +182,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
 
     // Verify default pinned inspector displays sealed CFv2 Qwen2.5-3B 4K hero + Fenton-Wilkinson explainer.
     const inspector = page.getByTestId('pareto3d-inspector');
-    await expect(inspector).toContainText('CFv2 Calibrated (Ours)');
+    await expect(inspector).toContainText('CFv2 Calibrated');
+    await expect(page.locator('body')).not.toContainText(/\(Ours\)/i);
     await expect(page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]')).toHaveAttribute(
       'aria-selected',
       'true',
@@ -304,7 +305,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await qwen7bTab.click();
     await expect(qwen7bTab).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(850);
-    await expect(inspector).toContainText('CFv1 (Ours)');
+    await expect(inspector).toContainText('CFv1');
     await expect(page.getByTestId('metric-comp')).toContainText('7.37x');
     await expect(page.getByTestId('metric-agg')).toContainText('77.2%');
     await assertNoOverlayClipping(page);
@@ -536,14 +537,14 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(9);
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
-      'CFv2 Calibrated (Ours)',
+      'CFv2 Calibrated',
     );
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText(
       'KVMerger (arXiv:2407.08454)',
     );
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('8.19x');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toContainText('64.9%');
-    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('CFv1 (Ours)');
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('CFv1');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('7.80x');
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toContainText('99.1 MiB');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('7.38x');

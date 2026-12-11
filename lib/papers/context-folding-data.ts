@@ -314,7 +314,7 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
 ];
 
 export const GROUP_LABELS: Record<ParetoGroup, string> = {
-  ours: 'Ours · O(1)',
+  ours: 'Context Folding · O(1)',
   oracle: 'Oracle · O(L)',
   ol: 'O(L) Storage',
   ablation: 'Ablation · O(1)',

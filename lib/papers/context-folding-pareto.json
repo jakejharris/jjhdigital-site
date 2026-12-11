@@ -43,7 +43,7 @@
       "points": [
         {
           "id": "cf2_c2c_calibrated",
-          "name": "CFv2 Calibrated (Ours)",
+          "name": "CFv2 Calibrated",
           "group": "ours",
           "color": "#E1523D",
           "comp": 7.19,
@@ -58,7 +58,7 @@
         },
         {
           "id": "cf2_c2b_unified",
-          "name": "CFv2 Unified (Ours)",
+          "name": "CFv2 Unified",
           "group": "ours",
           "color": "#0D9488",
           "comp": 7.19,
@@ -73,7 +73,7 @@
         },
         {
           "id": "hybrid_novel",
-          "name": "CFv1 (Ours)",
+          "name": "CFv1",
           "group": "ours",
           "color": "#2EE6A6",
           "comp": 7.38,
@@ -256,7 +256,7 @@
       "points": [
         {
           "id": "cf2_c2b_unified",
-          "name": "CFv2 Unified (Ours)",
+          "name": "CFv2 Unified",
           "group": "ours",
           "color": "#E1523D",
           "comp": 8.19,
@@ -271,7 +271,7 @@
         },
         {
           "id": "cf2_c2c_calibrated",
-          "name": "CFv2 Calibrated (Ours)",
+          "name": "CFv2 Calibrated",
           "group": "ours",
           "color": "#0D9488",
           "comp": 8.19,
@@ -301,7 +301,7 @@
         },
         {
           "id": "hybrid_novel",
-          "name": "CFv1 (Ours)",
+          "name": "CFv1",
           "group": "ours",
           "color": "#2EE6A6",
           "comp": 8.19,
@@ -409,7 +409,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "CFv1 (Ours)",
+          "name": "CFv1",
           "group": "ours",
           "color": "#E1523D",
           "comp": 7.37,
@@ -517,7 +517,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "CFv1 (Ours)",
+          "name": "CFv1",
           "group": "ours",
           "color": "#E1523D",
           "comp": 8.62,
@@ -597,7 +597,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "CFv1 (Ours)",
+          "name": "CFv1",
           "group": "ours",
           "color": "#E1523D",
           "hero": true,
@@ -683,7 +683,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "CFv1 (Ours)",
+          "name": "CFv1",
           "group": "ours",
           "color": "#2EE6A6",
           "comp": 7.8,
@@ -835,7 +835,7 @@
       "points": [
         {
           "id": "hybrid_novel",
-          "name": "CFv1 (Ours)",
+          "name": "CFv1",
           "group": "ours",
           "color": "#E1523D",
           "comp": 8.78,
