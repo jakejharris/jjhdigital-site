@@ -226,6 +226,7 @@ export default function ContextFoldingPaperPage() {
                   {ds.points.map((pt) => (
                     <tr
                       key={pt.id}
+                      data-method-id={pt.id}
                       className={
                         pt.hero
                           ? 'is-hero-row'

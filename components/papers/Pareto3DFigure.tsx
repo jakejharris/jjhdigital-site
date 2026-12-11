@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   getMethodGuide,
   groupLabel,
@@ -14,6 +14,7 @@ import DecodeText from './DecodeText';
 import {
   mountPareto3DEngine,
   type CameraPreset,
+  type LabelMode,
   type Pareto3DEngineHandle,
 } from './pareto3d-engine';
 
@@ -42,6 +43,24 @@ const SHORT_DATASET_LABELS: Record<string, string> = {
   smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K (CFv1)',
 };
 
+const LABEL_MODE_CYCLE: Record<LabelMode, LabelMode> = {
+  hover: 'all',
+  all: 'off',
+  off: 'hover',
+};
+
+const LABEL_MODE_TEXT: Record<LabelMode, string> = {
+  hover: 'Labels: Hover',
+  all: 'Labels: All',
+  off: 'Labels: Off',
+};
+
+const LABEL_MODE_NAME: Record<LabelMode, string> = {
+  hover: 'Hover',
+  all: 'All',
+  off: 'Off',
+};
+
 function shortDatasetLabel(key: string, fullLabel: string): string {
   return SHORT_DATASET_LABELS[key] ?? fullLabel.split('(')[0].trim();
 }
@@ -60,10 +79,11 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   );
 
   const [preset, setPreset] = useState<CameraPreset>('hero');
-  const [showLabels, setShowLabels] = useState(true);
+  const [labelMode, setLabelMode] = useState<LabelMode>('hover');
   const [autoOrbit, setAutoOrbit] = useState(false);
-  const [selectedPoint, setSelectedPoint] = useState<ParetoPoint | null>(defaultPoint);
+  const [selectedPoint, setSelectedPoint] = useState<ParetoPoint | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<ParetoPoint | null>(null);
+  const [popoverPoint, setPopoverPoint] = useState<ParetoPoint | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [activePalette, setActivePalette] = useState<number>(0);
 
@@ -75,7 +95,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const [resetTick, setResetTick] = useState(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<Pareto3DEngineHandle | null>(null);
+  const rowHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightedRowRef = useRef<HTMLTableRowElement | null>(null);
 
   const displayedPoint = hoveredPoint ?? selectedPoint ?? defaultPoint;
 
@@ -89,25 +112,39 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   }, []);
 
   useEffect(() => {
+    return () => {
+      if (rowHighlightTimerRef.current !== null) {
+        clearTimeout(rowHighlightTimerRef.current);
+        rowHighlightTimerRef.current = null;
+      }
+      if (highlightedRowRef.current) {
+        highlightedRowRef.current.classList.remove('is-row-highlighted');
+        highlightedRowRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const container = stageRef.current;
     if (!container) return;
 
     const firstKey = Object.keys(data.datasets)[0];
-    const firstDs = data.datasets[firstKey];
-    const initialHero = firstDs?.points.find((p) => p.hero) ?? firstDs?.points[0] ?? null;
 
     try {
       const handle = mountPareto3DEngine(container, data, {
         dataset: firstKey,
         initialPreset: 'hero',
-        showLabels: true,
+        labelMode: 'hover',
         autoOrbit: false,
-        initialSelectedId: initialHero?.id ?? null,
+        initialSelectedId: null,
         onSelect: (pt) => {
           setSelectedPoint(pt);
         },
         onHover: (pt) => {
           setHoveredPoint(pt);
+        },
+        onPopoverChange: (pt) => {
+          setPopoverPoint(pt);
         },
         onContextLost: () => setWebglError(true),
         onContextRestored: () => setWebglError(false),
@@ -125,6 +162,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     }
   }, [data]);
 
+  useLayoutEffect(() => {
+    engineRef.current?.syncPopoverElement(popoverRef.current, popoverPoint?.id ?? null);
+  }, [popoverPoint, datasetKey, activePalette]);
+
   const handlePreset = useCallback((next: CameraPreset) => {
     setPreset(next);
     setPresetTick((t) => t + 1);
@@ -132,9 +173,9 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   }, []);
 
   const handleToggleLabels = useCallback(() => {
-    setShowLabels((prev) => {
-      const next = !prev;
-      engineRef.current?.setLabelsVisible(next);
+    setLabelMode((prev) => {
+      const next = LABEL_MODE_CYCLE[prev];
+      engineRef.current?.setLabelMode(next);
       return next;
     });
     setLabelsTick((t) => t + 1);
@@ -153,14 +194,16 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   const handleReset = useCallback(() => {
     setPreset('hero');
-    setShowLabels(true);
+    setLabelMode('hover');
     setAutoOrbit(false);
     setHoveredPoint(null);
-    setSelectedPoint(defaultPoint);
+    setSelectedPoint(null);
+    setPopoverPoint(null);
     setPresetTick((t) => t + 1);
+    setLabelsTick((t) => t + 1);
     setResetTick((t) => t + 1);
     engineRef.current?.resetView();
-  }, [defaultPoint]);
+  }, []);
 
   const handleDatasetSwitch = useCallback(
     (nextKey: string) => {
@@ -169,11 +212,11 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       setDatasetTick((t) => t + 1);
       const nextDs = data.datasets[nextKey];
       const matching = selectedPoint
-        ? nextDs.points.find((p) => p.id === selectedPoint.id)
-        : undefined;
-      const nextPoint = matching ?? nextDs.points.find((p) => p.hero) ?? nextDs.points[0] ?? null;
+        ? nextDs.points.find((p) => p.id === selectedPoint.id) ?? null
+        : null;
       setHoveredPoint(null);
-      setSelectedPoint(nextPoint);
+      setPopoverPoint(null);
+      setSelectedPoint(matching);
       engineRef.current?.setDataset(nextKey);
     },
     [data.datasets, datasetKey, selectedPoint],
@@ -184,9 +227,51 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       const pt = activeDataset.points.find((p) => p.id === pointId) ?? null;
       setHoveredPoint(null);
       setSelectedPoint(pt);
+      engineRef.current?.closePopover();
       engineRef.current?.selectPoint(pointId);
     },
     [activeDataset.points],
+  );
+
+  const handleClosePopover = useCallback(() => {
+    engineRef.current?.closePopover();
+    setPopoverPoint(null);
+  }, []);
+
+  const handleJumpToTable = useCallback(
+    (pointId: string) => {
+      const row = document.querySelector<HTMLTableRowElement>(
+        `.paper-table[data-dataset="${datasetKey}"] tr[data-method-id="${pointId}"]`,
+      );
+      if (!row) return;
+
+      if (highlightedRowRef.current) {
+        highlightedRowRef.current.classList.remove('is-row-highlighted');
+      }
+      if (rowHighlightTimerRef.current !== null) {
+        clearTimeout(rowHighlightTimerRef.current);
+        rowHighlightTimerRef.current = null;
+      }
+
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      row.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'center',
+      });
+
+      void row.offsetWidth;
+      row.classList.add('is-row-highlighted');
+      highlightedRowRef.current = row;
+
+      rowHighlightTimerRef.current = setTimeout(() => {
+        row.classList.remove('is-row-highlighted');
+        if (highlightedRowRef.current === row) highlightedRowRef.current = null;
+        rowHighlightTimerRef.current = null;
+      }, 2200);
+    },
+    [datasetKey],
   );
 
   const handlePaperSwitch = useCallback((paletteIndex: number) => {
@@ -202,6 +287,17 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const activeGuide = displayedPoint
     ? getMethodGuide(displayedPoint.id, datasetKey)
     : null;
+
+  const popoverGuide = popoverPoint
+    ? getMethodGuide(popoverPoint.id, datasetKey)
+    : null;
+  const popoverPctFull =
+    popoverPoint && activeDataset.fullKvMib
+      ? percentOfFullKv(popoverPoint.memMib, activeDataset.fullKvMib)
+      : '';
+  const popoverColor = popoverPoint
+    ? engineRef.current?.getPointColor(popoverPoint.id) ?? popoverPoint.color
+    : undefined;
 
   return (
     <section className="specimen-figure" aria-label="Interactive 3D Pareto Frontier">
@@ -290,6 +386,113 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       {/* 3D Drafting Viewport */}
       <div className="p3d-frame" data-testid="pareto3d-frame">
         <div ref={stageRef} className="p3d-stage-host" hidden={webglError} />
+        <div
+          ref={popoverRef}
+          className="p3d-method-popover"
+          data-testid="method-detail-popover"
+          data-open={popoverPoint ? 'true' : 'false'}
+          data-point-id={popoverPoint?.id ?? ''}
+          role="dialog"
+          aria-modal="false"
+          aria-label={popoverPoint ? `${popoverPoint.name} details` : 'Method details'}
+          aria-hidden={!popoverPoint}
+        >
+          {popoverPoint && (
+            <>
+              <div className="p3d-mp-head">
+                <div className="p3d-mp-identity">
+                  <div className="p3d-mp-title-row">
+                    <span
+                      className="p3d-mp-swatch"
+                      style={{ background: popoverColor }}
+                      aria-hidden="true"
+                    />
+                    <span className="p3d-mp-name">{popoverPoint.name}</span>
+                  </div>
+                  <span className="p3d-mp-badge">{groupLabel(popoverPoint.group)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="p3d-mp-close"
+                  aria-label="Close method details"
+                  onClick={handleClosePopover}
+                >
+                  ×
+                </button>
+              </div>
+
+              <dl className="p3d-mp-metrics">
+                <div className="p3d-mp-metric">
+                  <dt>Compression</dt>
+                  <dd>{popoverPoint.comp.toFixed(2)}x</dd>
+                </div>
+                <div className="p3d-mp-metric">
+                  <dt>Exact Retrieval</dt>
+                  <dd>{popoverPoint.retr.toFixed(1)}%</dd>
+                </div>
+                <div className="p3d-mp-metric">
+                  <dt>Aggregation</dt>
+                  <dd>{popoverPoint.agg.toFixed(1)}%</dd>
+                </div>
+                <div className="p3d-mp-metric">
+                  <dt>Live KV RAM</dt>
+                  <dd>
+                    {popoverPoint.memMib.toFixed(1)} MiB
+                    {popoverPctFull && (
+                      <span className="p3d-mp-sub">{popoverPctFull} of Full KV</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="p3d-mp-metric">
+                  <dt>4-Task Macro</dt>
+                  <dd>
+                    {popoverPoint.macro != null ? `${popoverPoint.macro.toFixed(1)}%` : 'Pending'}
+                  </dd>
+                </div>
+                <div className="p3d-mp-metric">
+                  <dt>Long PPL</dt>
+                  <dd>{popoverPoint.ppl.toFixed(2)}</dd>
+                </div>
+              </dl>
+
+              <div className="p3d-mp-body">
+                {popoverGuide?.explainer && (
+                  <p className="p3d-mp-explainer">{popoverGuide.explainer}</p>
+                )}
+                {popoverPoint.note && <p className="p3d-mp-note">{popoverPoint.note}</p>}
+              </div>
+
+              <div className="p3d-mp-footer">
+                <div className="p3d-mp-refs">
+                  {popoverGuide && popoverGuide.references.length > 0 ? (
+                    popoverGuide.references.map((ref) => (
+                      <a
+                        key={ref.href}
+                        href={ref.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p3d-mp-link"
+                      >
+                        <span>{ref.label}</span>
+                        <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
+                      </a>
+                    ))
+                  ) : popoverGuide?.forthcomingNote ? (
+                    <span className="p3d-mp-forthcoming">{popoverGuide.forthcomingNote}</span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className="p3d-mp-jump"
+                  data-testid="method-popover-jump-table"
+                  onClick={() => handleJumpToTable(popoverPoint.id)}
+                >
+                  View in table
+                </button>
+              </div>
+            </>
+          )}
+        </div>
         {webglError && (
           <div className="p3d-fallback" role="status">
             <p>
@@ -328,12 +531,14 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
           <button
             type="button"
             data-testid="toggle-labels"
-            aria-pressed={showLabels}
-            className={showLabels ? 'specimen-btn is-active' : 'specimen-btn'}
+            data-label-mode={labelMode}
+            aria-pressed={labelMode !== 'off'}
+            aria-label={`Method labels: ${LABEL_MODE_NAME[labelMode]}. Click to cycle.`}
+            className={labelMode !== 'off' ? 'specimen-btn is-active' : 'specimen-btn'}
             onClick={handleToggleLabels}
           >
             <DecodeText
-              text={showLabels ? 'Labels: On' : 'Labels: Off'}
+              text={LABEL_MODE_TEXT[labelMode]}
               mode="control"
               trigger={labelsTick}
             />
@@ -502,8 +707,9 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       )}
 
       <p className="specimen-caption">
-        Drag to orbit, pinch or scroll to zoom, or tap any pillar to inspect. Hover or tap the
-        frontier ridge to read its tradeoffs.
+        Drag to orbit, pinch or scroll to zoom. Hover a pillar to reveal its label, click a pillar
+        to pin it, or click any floating label for full details. Hover or tap the frontier ridge
+        to read its tradeoffs.
       </p>
     </section>
   );

@@ -13,18 +13,23 @@ import {
   renderFrontierTip,
   type FrontierPick,
   type FrontierRidge,
+  type ScreenRect,
 } from './pareto3d-frontier';
 
 export type CameraPreset = 'hero' | 'top' | 'side' | 'front';
+export type LabelMode = 'hover' | 'all' | 'off';
+
+export const LABEL_LINGER_MS = 3000;
 
 export type Pareto3DEngineOptions = {
   dataset?: string;
   initialPreset?: CameraPreset;
-  showLabels?: boolean;
+  labelMode?: LabelMode;
   autoOrbit?: boolean;
   initialSelectedId?: string | null;
   onSelect?: (point: ParetoPoint | null, datasetKey: string) => void;
   onHover?: (point: ParetoPoint | null, datasetKey: string) => void;
+  onPopoverChange?: (point: ParetoPoint | null, datasetKey: string) => void;
   onStateChange?: (state: Pareto3DEngineState) => void;
   onContextLost?: () => void;
   onContextRestored?: () => void;
@@ -33,19 +38,23 @@ export type Pareto3DEngineOptions = {
 export type Pareto3DEngineState = {
   dataset: string;
   preset: CameraPreset;
-  showLabels: boolean;
+  labelMode: LabelMode;
   autoOrbit: boolean;
   selectedPointId: string | null;
   hoveredPointId: string | null;
+  popoverPointId: string | null;
   frontierActive: boolean;
 };
 
 export type Pareto3DEngineHandle = {
   setCameraPreset: (preset: CameraPreset, animate?: boolean) => void;
   setDataset: (datasetKey: string) => void;
-  setLabelsVisible: (visible: boolean) => void;
+  setLabelMode: (mode: LabelMode) => void;
   setAutoOrbit: (enabled: boolean) => void;
   selectPoint: (pointId: string | null) => void;
+  closePopover: () => void;
+  syncPopoverElement: (el: HTMLElement | null, pointId: string | null) => void;
+  getPointColor: (pointId: string) => string | null;
   resetView: () => void;
   syncTheme: () => void;
   getState: () => Pareto3DEngineState;
@@ -257,6 +266,8 @@ type PointEntry = {
   lastZIndex: string;
   lastVisible: boolean;
   lastLine: string;
+  lastCapX: number;
+  lastCapY: number;
 };
 
 let frontierTipSeq = 0;
@@ -692,11 +703,15 @@ export function mountPareto3DEngine(
   const state = {
     datasetKey: initialDataset,
     activePreset: initialPreset,
-    showLabels: options.showLabels ?? true,
+    labelMode: (options.labelMode ?? 'hover') as LabelMode,
     autoOrbitEnabled: options.autoOrbit ?? false,
     autoOrbitPausedUntil: 0,
+    canvasHoveredId: null as string | null,
+    labelHoveredId: null as string | null,
+    labelFocusedId: null as string | null,
     hoveredId: null as string | null,
-    pinnedId: options.initialSelectedId ?? null as string | null,
+    pinnedId: (options.initialSelectedId ?? null) as string | null,
+    popoverPointId: null as string | null,
     // Frontier ridge: hover follows the pointer or keyboard focus, pinned survives it.
     frontierHover: null as FrontierPick | null,
     frontierPinned: null as FrontierPick | null,
@@ -724,6 +739,11 @@ export function mountPareto3DEngine(
 
   let pointEntries: PointEntry[] = [];
   let hitMeshes: THREE.Mesh[] = [];
+  const lingerTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const lingeringIds = new Set<string>();
+  const lastLabelRects = new Map<string, ScreenRect>();
+  let popoverEl: HTMLElement | null = null;
+  let popoverTransform = '';
   let frontier: FrontierRidge | null = null;
   let frontierSummary: FrontierSummary | null = null;
   let frontierDirty = false;
@@ -741,12 +761,63 @@ export function mountPareto3DEngine(
     options.onStateChange?.({
       dataset: state.datasetKey,
       preset: state.activePreset,
-      showLabels: state.showLabels,
+      labelMode: state.labelMode,
       autoOrbit: state.autoOrbitEnabled,
       selectedPointId: state.pinnedId,
       hoveredPointId: state.hoveredId,
+      popoverPointId: state.popoverPointId,
       frontierActive: Boolean(state.frontierHover ?? state.frontierPinned),
     });
+  }
+
+  function isAnchorEntry(e: PointEntry): boolean {
+    return e.isHero || e.point.id === 'full_kv';
+  }
+
+  function isAnchorId(pointId: string): boolean {
+    const entry = pointEntries.find((e) => e.point.id === pointId);
+    return entry ? isAnchorEntry(entry) : false;
+  }
+
+  function clearLingerTimer(pointId: string) {
+    const timer = lingerTimers.get(pointId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      lingerTimers.delete(pointId);
+    }
+    lingeringIds.delete(pointId);
+  }
+
+  function clearAllLingerTimers() {
+    for (const timer of lingerTimers.values()) {
+      clearTimeout(timer);
+    }
+    lingerTimers.clear();
+    lingeringIds.clear();
+  }
+
+  function startLingerTimer(pointId: string) {
+    if (state.disposed || state.labelMode !== 'hover') return;
+    if (isAnchorId(pointId)) return;
+    if (
+      state.pinnedId === pointId ||
+      state.popoverPointId === pointId ||
+      state.canvasHoveredId === pointId ||
+      state.labelHoveredId === pointId ||
+      state.labelFocusedId === pointId
+    ) {
+      return;
+    }
+    clearLingerTimer(pointId);
+    lingeringIds.add(pointId);
+    const timer = setTimeout(() => {
+      lingerTimers.delete(pointId);
+      lingeringIds.delete(pointId);
+      if (state.disposed) return;
+      // Update overlay DOM directly with zero rAF burn; CSS handles the ~350ms fade-out.
+      updateProjectedOverlays();
+    }, LABEL_LINGER_MS);
+    lingerTimers.set(pointId, timer);
   }
 
   function applyThemeToStage() {
@@ -814,6 +885,12 @@ export function mountPareto3DEngine(
   }
 
   function clearDatasetScene() {
+    clearAllLingerTimers();
+    lastLabelRects.clear();
+    state.canvasHoveredId = null;
+    state.labelHoveredId = null;
+    state.labelFocusedId = null;
+    state.hoveredId = null;
     for (const entry of pointEntries) {
       entry.labelEl.remove();
       entry.leaderLine.remove();
@@ -850,8 +927,13 @@ export function mountPareto3DEngine(
     const entry = pointEntries.find((e) => e.point.id === activeId);
     for (const e of pointEntries) {
       const isSelected = e.point.id === activeId;
+      const isPinned = e.point.id === state.pinnedId;
+      const isPopover = e.point.id === state.popoverPointId;
       e.labelEl.classList.toggle('is-active', isSelected);
-      e.labelEl.setAttribute('aria-pressed', String(e.point.id === state.pinnedId));
+      e.labelEl.classList.toggle('is-pinned', isPinned);
+      e.labelEl.classList.toggle('is-popover-open', isPopover);
+      e.labelEl.setAttribute('aria-pressed', String(isPinned));
+      e.labelEl.setAttribute('aria-expanded', String(isPopover));
     }
     if (!entry) {
       floorCrosshair.visible = false;
@@ -872,14 +954,17 @@ export function mountPareto3DEngine(
     clearDatasetScene();
     state.datasetKey = datasetKey;
     state.hoveredId = null;
+    if (state.popoverPointId !== null) {
+      state.popoverPointId = null;
+      options.onPopoverChange?.(null, datasetKey);
+    }
 
     const ds = data.datasets[datasetKey];
     const points = ds.points || [];
 
-    // Keep default selection on the hero point if previous selection isn't in this dataset.
-    if (!state.pinnedId || !points.some((p) => p.id === state.pinnedId)) {
-      const heroPt = points.find((p) => p.hero) ?? points[0] ?? null;
-      state.pinnedId = heroPt ? heroPt.id : null;
+    // Preserve an explicitly pinned method only if it exists in the new dataset; otherwise stay unpinned at rest.
+    if (state.pinnedId && !points.some((p) => p.id === state.pinnedId)) {
+      state.pinnedId = null;
     }
 
     // 1. Stepped Voxel Monolith Pillars + Cubic Voxel Heads
@@ -1021,9 +1106,9 @@ export function mountPareto3DEngine(
 
       pGroup.add(capGroup);
 
-      // Invisible generous picking collider box
-      const hitW = Math.max(0.56, capSize * 1.8);
-      const hitH = wy + capSize;
+      // Invisible generous picking collider box (reliable across Hero, Top-Down, Side, Front)
+      const hitW = Math.max(0.62, capSize * 1.9);
+      const hitH = Math.max(0.62, wy + capSize * 0.85);
       const hitGeo = new THREE.BoxGeometry(hitW, hitH, hitW);
       hitGeo.translate(0, hitH / 2, 0);
       const hitMesh = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ visible: false }));
@@ -1034,12 +1119,19 @@ export function mountPareto3DEngine(
       dataGroup.add(pGroup);
 
       // Projected 2D drafting callout (semantic button so keyboard + click work cleanly)
+      const isAnchor = isHero || p.id === 'full_kv';
+      const initiallyVisible =
+        state.labelMode === 'all' ||
+        (state.labelMode === 'hover' && (isAnchor || p.id === state.pinnedId));
+
       const labelEl = document.createElement('button');
       labelEl.type = 'button';
       labelEl.className = 'p3d-label' + (isHero ? ' is-hero' : isOracle ? ' is-oracle' : '');
       labelEl.dataset.pointId = p.id;
+      labelEl.dataset.shown = initiallyVisible ? 'true' : 'false';
       labelEl.setAttribute('aria-pressed', String(p.id === state.pinnedId));
-      labelEl.setAttribute('title', `Inspect ${p.name}`);
+      labelEl.setAttribute('aria-expanded', 'false');
+      labelEl.setAttribute('title', `Open ${p.name} details`);
 
       const rowEl = document.createElement('span');
       rowEl.className = 'p3d-label-row';
@@ -1049,7 +1141,11 @@ export function mountPareto3DEngine(
       const nameEl = document.createElement('span');
       nameEl.className = 'p3d-label-name';
       nameEl.textContent = isHero ? p.name : isOracle ? p.name : shortPointName(p);
-      rowEl.append(swatchEl, nameEl);
+      const cueEl = document.createElement('span');
+      cueEl.className = 'p3d-label-cue';
+      cueEl.setAttribute('aria-hidden', 'true');
+      cueEl.textContent = '↗\uFE0E';
+      rowEl.append(swatchEl, nameEl, cueEl);
 
       const metaEl = document.createElement('span');
       metaEl.className = 'p3d-label-meta';
@@ -1060,16 +1156,32 @@ export function mountPareto3DEngine(
       }
       labelEl.append(rowEl, metaEl);
 
-      labelEl.addEventListener('pointerenter', () => setHovered(p.id));
+      labelEl.addEventListener('pointerenter', () => setLabelHovered(p.id));
       labelEl.addEventListener('pointerleave', () => {
-        if (state.hoveredId === p.id) setHovered(null);
+        if (state.labelHoveredId === p.id) setLabelHovered(null);
+      });
+      labelEl.addEventListener('focus', () => {
+        state.labelFocusedId = p.id;
+        clearLingerTimer(p.id);
+      });
+      labelEl.addEventListener('blur', () => {
+        if (state.labelFocusedId === p.id) {
+          state.labelFocusedId = null;
+          startLingerTimer(p.id);
+        }
       });
       labelEl.addEventListener('click', (e) => {
         e.stopPropagation();
-        setFrontierPinned(null);
-        selectPoint(p.id);
+        clearLingerTimer(p.id);
+        dismissFrontier();
+        if (state.popoverPointId === p.id) {
+          closePopover();
+        } else {
+          selectPoint(p.id);
+          openPopover(p.id);
+        }
       });
-      if (!state.showLabels) {
+      if (!initiallyVisible) {
         labelEl.style.opacity = '0';
         labelEl.style.pointerEvents = 'none';
         labelEl.tabIndex = -1;
@@ -1083,7 +1195,8 @@ export function mountPareto3DEngine(
       leaderLine.setAttribute('stroke-width', isHero ? '1.5' : '1');
       leaderLine.setAttribute('stroke-opacity', isHero ? '0.85' : '0.45');
       if (!isHero) leaderLine.setAttribute('stroke-dasharray', '2 2');
-      if (!state.showLabels) leaderLine.setAttribute('opacity', '0');
+      leaderLine.dataset.shown = initiallyVisible ? 'true' : 'false';
+      if (!initiallyVisible) leaderLine.setAttribute('opacity', '0');
       leaderSvg.appendChild(leaderLine);
 
       pointEntries.push({
@@ -1109,11 +1222,13 @@ export function mountPareto3DEngine(
         swatchEl,
         cachedW: 0,
         cachedH: 0,
-        lastOpacity: state.showLabels ? '' : '0',
+        lastOpacity: initiallyVisible ? '' : '0',
         lastTransform: '',
         lastZIndex: '',
-        lastVisible: state.showLabels,
-        lastLine: state.showLabels ? '' : 'hidden',
+        lastVisible: initiallyVisible,
+        lastLine: initiallyVisible ? '' : 'hidden',
+        lastCapX: Number.NaN,
+        lastCapY: Number.NaN,
       });
     }
 
@@ -1257,8 +1372,38 @@ export function mountPareto3DEngine(
     syncHoverCursor();
   }
 
+  function openPopover(pointId: string) {
+    const ds = data.datasets[state.datasetKey];
+    const pt = ds.points.find((p) => p.id === pointId) ?? null;
+    if (!pt) return;
+    clearLingerTimer(pointId);
+    dismissFrontier();
+    if (state.popoverPointId === pointId) return;
+    state.popoverPointId = pointId;
+    popoverTransform = '';
+    updateCrosshair();
+    options.onPopoverChange?.(pt, state.datasetKey);
+    emitState();
+    scheduleRender();
+  }
+
+  function closePopover() {
+    if (state.popoverPointId === null) return;
+    const prevId = state.popoverPointId;
+    state.popoverPointId = null;
+    popoverTransform = '';
+    updateCrosshair();
+    options.onPopoverChange?.(null, state.datasetKey);
+    emitState();
+    if (state.labelMode === 'hover' && state.pinnedId !== prevId) {
+      startLingerTimer(prevId);
+    }
+    updateProjectedOverlays();
+  }
+
   function setFrontierHover(pick: FrontierPick | null) {
     if (!pick && !state.frontierHover) return;
+    if (pick && state.popoverPointId !== null) closePopover();
     state.frontierHover = pick;
     if (pick) pauseAutoOrbit(5500);
     syncFrontierUi();
@@ -1268,6 +1413,7 @@ export function mountPareto3DEngine(
 
   function setFrontierPinned(pick: FrontierPick | null) {
     if (!pick && !state.frontierPinned) return;
+    if (pick && state.popoverPointId !== null) closePopover();
     state.frontierPinned = pick;
     if (pick) pauseAutoOrbit(9000);
     syncFrontierUi();
@@ -1280,24 +1426,65 @@ export function mountPareto3DEngine(
     setFrontierPinned(null);
   }
 
-  function setHovered(pointId: string | null) {
-    if (state.hoveredId === pointId) return;
-    state.hoveredId = pointId;
+  function syncHoverState(prevCanvasId: string | null, prevLabelId: string | null) {
+    const nextHovered = state.labelHoveredId ?? state.canvasHoveredId;
+
+    if (state.canvasHoveredId) clearLingerTimer(state.canvasHoveredId);
+    if (state.labelHoveredId) clearLingerTimer(state.labelHoveredId);
+
+    if (
+      prevCanvasId &&
+      prevCanvasId !== state.canvasHoveredId &&
+      prevCanvasId !== state.labelHoveredId
+    ) {
+      startLingerTimer(prevCanvasId);
+    }
+    if (
+      prevLabelId &&
+      prevLabelId !== state.labelHoveredId &&
+      prevLabelId !== state.canvasHoveredId
+    ) {
+      startLingerTimer(prevLabelId);
+    }
+
+    if (state.hoveredId === nextHovered) return;
+    state.hoveredId = nextHovered;
     syncHoverCursor();
-    if (pointId) pauseAutoOrbit(5500);
+    if (nextHovered) pauseAutoOrbit(5500);
     updateCrosshair();
     const ds = data.datasets[state.datasetKey];
-    const pt = pointId ? ds.points.find((p) => p.id === pointId) ?? null : null;
+    const pt = nextHovered ? ds.points.find((p) => p.id === nextHovered) ?? null : null;
     options.onHover?.(pt, state.datasetKey);
     emitState();
     scheduleRender();
   }
 
+  function setCanvasHovered(pointId: string | null) {
+    if (state.canvasHoveredId === pointId) return;
+    const prev = state.canvasHoveredId;
+    state.canvasHoveredId = pointId;
+    syncHoverState(prev, state.labelHoveredId);
+  }
+
+  function setLabelHovered(pointId: string | null) {
+    if (state.labelHoveredId === pointId) return;
+    const prev = state.labelHoveredId;
+    state.labelHoveredId = pointId;
+    syncHoverState(state.canvasHoveredId, prev);
+  }
+
   function selectPoint(pointId: string | null) {
     const ds = data.datasets[state.datasetKey];
     const resolved = pointId && ds.points.some((p) => p.id === pointId) ? pointId : null;
+    const prevPinned = state.pinnedId;
     state.pinnedId = resolved;
-    if (resolved) pauseAutoOrbit(9000);
+    if (resolved) {
+      clearLingerTimer(resolved);
+      pauseAutoOrbit(9000);
+    }
+    if (prevPinned && prevPinned !== resolved) {
+      clearLingerTimer(prevPinned);
+    }
     updateCrosshair();
     const pt = resolved ? ds.points.find((p) => p.id === resolved) ?? null : null;
     options.onSelect?.(pt, state.datasetKey);
@@ -1337,8 +1524,14 @@ export function mountPareto3DEngine(
     scheduleRender();
   }
 
-  function setLabelsVisible(visible: boolean) {
-    state.showLabels = Boolean(visible);
+  function setLabelMode(mode: LabelMode) {
+    state.labelMode = mode;
+    if (mode !== 'hover') {
+      clearAllLingerTimers();
+    }
+    if (mode === 'off') {
+      closePopover();
+    }
     emitState();
     scheduleRender();
   }
@@ -1351,16 +1544,20 @@ export function mountPareto3DEngine(
   }
 
   function resetView() {
-    const ds = data.datasets[state.datasetKey];
-    const heroPt = ds.points.find((p) => p.hero) ?? ds.points[0] ?? null;
+    clearAllLingerTimers();
+    state.canvasHoveredId = null;
+    state.labelHoveredId = null;
+    state.labelFocusedId = null;
     state.hoveredId = null;
-    state.pinnedId = heroPt ? heroPt.id : null;
+    state.pinnedId = null;
+    closePopover();
     dismissFrontier();
     state.autoOrbitEnabled = false;
-    setLabelsVisible(true);
+    state.labelMode = 'hover';
     setCameraPreset('hero', true);
     updateCrosshair();
-    options.onSelect?.(heroPt, state.datasetKey);
+    options.onHover?.(null, state.datasetKey);
+    options.onSelect?.(null, state.datasetKey);
     emitState();
   }
 
@@ -1368,8 +1565,21 @@ export function mountPareto3DEngine(
     if (!data.datasets[key] || key === state.datasetKey) return;
     buildDatasetScene(key);
     const ds = data.datasets[key];
-    const pt = ds.points.find((p) => p.id === state.pinnedId) ?? null;
+    const pt = state.pinnedId ? ds.points.find((p) => p.id === state.pinnedId) ?? null : null;
     options.onSelect?.(pt, key);
+  }
+
+  function getPointColor(pointId: string): string | null {
+    const entry = pointEntries.find((e) => e.point.id === pointId);
+    return entry ? resolvePointColor(entry.point, theme) : null;
+  }
+
+  function syncPopoverElement(el: HTMLElement | null, pointId: string | null) {
+    popoverEl = el;
+    popoverTransform = '';
+    if (el && pointId) {
+      updatePopoverPosition(state.width, state.height, state.width < 640);
+    }
   }
 
   function syncTheme() {
@@ -1435,7 +1645,7 @@ export function mountPareto3DEngine(
     }
     if (e.pointerType === 'touch') return;
     const pick = pickAtEvent(e);
-    setHovered(pick.pointId);
+    setCanvasHovered(pick.pointId);
     setFrontierHover(pick.frontier);
   };
 
@@ -1451,27 +1661,55 @@ export function mountPareto3DEngine(
     if (Math.hypot(dx, dy) < 6 && canvasWrap.contains(e.target as Node)) {
       const pick = pickAtEvent(e);
       if (pick.pointId) {
-        setFrontierPinned(null);
-        selectPoint(pick.pointId);
+        dismissFrontier();
+        closePopover();
+        if (state.pinnedId === pick.pointId && !isAnchorId(pick.pointId)) {
+          // Clicking an already-pinned non-anchor pillar unpins it cleanly.
+          selectPoint(null);
+        } else {
+          selectPoint(pick.pointId);
+        }
+      } else if (pick.frontier) {
+        closePopover();
+        // A tap on the ridge pins its plate; a second tap lets it go.
+        setFrontierPinned(state.frontierPinned ? null : pick.frontier);
       } else {
-        // A tap on the ridge pins its plate; a second tap, or a tap anywhere else, lets it go.
-        setFrontierPinned(pick.frontier && !state.frontierPinned ? pick.frontier : null);
+        // Clicking/tapping empty stage dismisses popover first, then pinned frontier, then pinned label.
+        if (state.popoverPointId !== null) {
+          closePopover();
+        } else if (state.frontierPinned !== null) {
+          setFrontierPinned(null);
+        } else if (state.pinnedId !== null) {
+          selectPoint(null);
+        }
       }
     }
   };
 
-  const onPointerLeave = () => {
-    isDragging = false;
-    if (state.hoveredId) setHovered(null);
+  const onPointerLeave = (e: PointerEvent) => {
+    if (e.buttons === 0) isDragging = false;
+    if (state.canvasHoveredId) setCanvasHovered(null);
     setFrontierHover(null);
   };
 
   const onDocumentKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && activeFrontier()) dismissFrontier();
+    if (e.key !== 'Escape') return;
+    if (state.popoverPointId !== null) {
+      closePopover();
+    } else if (activeFrontier()) {
+      dismissFrontier();
+    } else if (state.pinnedId !== null) {
+      selectPoint(null);
+    }
   };
 
   const onDocumentClick = (e: MouseEvent) => {
-    if (state.frontierPinned && !root.contains(e.target as Node)) setFrontierPinned(null);
+    const target = e.target as Node | null;
+    if (!target) return;
+    const insideStage = root.contains(target) || Boolean(popoverEl?.contains(target));
+    if (insideStage) return;
+    if (state.frontierPinned) setFrontierPinned(null);
+    if (state.popoverPointId !== null) closePopover();
   };
 
   const onHandleEnter = () => {
@@ -1561,6 +1799,7 @@ export function mountPareto3DEngine(
 
   function setEntryHidden(e: PointEntry) {
     if (e.lastOpacity !== '0') {
+      e.labelEl.dataset.shown = 'false';
       e.labelEl.style.opacity = '0';
       e.lastOpacity = '0';
     }
@@ -1571,8 +1810,67 @@ export function mountPareto3DEngine(
       e.lastVisible = false;
     }
     if (e.lastLine !== 'hidden') {
+      e.leaderLine.dataset.shown = 'false';
       e.leaderLine.setAttribute('opacity', '0');
       e.lastLine = 'hidden';
+    }
+    lastLabelRects.delete(e.point.id);
+  }
+
+  function updatePopoverPosition(W: number, H: number, isMobile: boolean) {
+    if (!popoverEl || !state.popoverPointId) return;
+    const entry = pointEntries.find((e) => e.point.id === state.popoverPointId);
+    if (!entry) return;
+
+    const pad = isMobile ? 8 : 12;
+    const pw = Math.min(popoverEl.offsetWidth || (isMobile ? 312 : 332), Math.max(120, W - pad * 2));
+    const ph = Math.min(popoverEl.offsetHeight || 260, Math.max(120, H - pad * 2));
+
+    const labelRect = lastLabelRects.get(entry.point.id);
+    capWorldTmp.set(entry.wx, entry.capGroup.position.y + entry.capSize * 0.5, entry.wz);
+    const capPt = projectToScreen(capWorldTmp);
+
+    const ax = clamp(
+      labelRect ? (labelRect.left + labelRect.right) / 2 : capPt.x,
+      pad,
+      W - pad,
+    );
+    const ay = clamp(
+      labelRect ? (labelRect.top + labelRect.bottom) / 2 : capPt.y,
+      pad,
+      H - pad,
+    );
+    const clear = 8;
+    const keepClear: ScreenRect = labelRect
+      ? {
+          left: labelRect.left - clear,
+          top: labelRect.top - clear,
+          right: labelRect.right + clear,
+          bottom: labelRect.bottom + clear,
+        }
+      : {
+          left: ax - 18,
+          top: ay - 18,
+          right: ax + 18,
+          bottom: ay + 18,
+        };
+
+    const { left, top } = placeFrontierTip({
+      anchorX: ax,
+      anchorY: ay,
+      width: pw,
+      height: ph,
+      stageWidth: W,
+      stageHeight: H,
+      pad,
+      gap: isMobile ? 12 : 16,
+      keepClear,
+    });
+
+    const tf = `translate3d(${left}px, ${top}px, 0)`;
+    if (popoverTransform !== tf) {
+      popoverEl.style.transform = tf;
+      popoverTransform = tf;
     }
   }
 
@@ -1922,12 +2220,28 @@ export function mountPareto3DEngine(
       fixedObstacles.push({ x: handleAt.x, y: handleAt.y, w: reach, h: reach });
     }
 
-    // 3. Method labels: hide cleanly when toggled off; on mobile (< 640px) show Hero + Oracle + currently active/pinned
-    // so callouts never crowd or clip, while all voxel pillars remain directly tappable.
-    if (!state.showLabels) {
+    // 3. Method labels:
+    // - 'off': all labels + leaders hidden (pillar hover/click/crosshair/inspector remain active).
+    // - 'hover' (default): Hero + Oracle at rest; non-anchors appear on hover, hold 3s, then fade.
+    // - 'all': all dataset labels visible on desktop (mobile prioritizes anchors + active/pinned).
+    for (const e of pointEntries) {
+      capWorldTmp.set(e.wx, e.capGroup.position.y, e.wz);
+      const capSp = projectToScreen(capWorldTmp);
+      const rx = capSp.inFront ? Math.round(capSp.x) : -1;
+      const ry = capSp.inFront ? Math.round(capSp.y) : -1;
+      if (e.lastCapX !== rx || e.lastCapY !== ry) {
+        e.lastCapX = rx;
+        e.lastCapY = ry;
+        e.labelEl.dataset.pillarX = String(rx);
+        e.labelEl.dataset.pillarY = String(ry);
+      }
+    }
+
+    if (state.labelMode === 'off') {
       for (const e of pointEntries) {
         setEntryHidden(e);
       }
+      updatePopoverPosition(W, H, isMobile);
       return;
     }
 
@@ -1950,8 +2264,21 @@ export function mountPareto3DEngine(
 
     const items: LayoutItem[] = [];
     for (const e of pointEntries) {
-      const isSelected = e.point.id === activeId;
-      if (isMobile && !e.isHero && !e.isOracle && !isSelected) {
+      const id = e.point.id;
+      const isAnchor = isAnchorEntry(e);
+      const isPinned = id === state.pinnedId;
+      const isHovered = id === state.hoveredId;
+      const isLingering = lingeringIds.has(id);
+      const isFocused = id === state.labelFocusedId;
+      const isPopoverTarget = id === state.popoverPointId;
+      const isSelected = id === activeId;
+
+      const shouldShow =
+        state.labelMode === 'all'
+          ? !isMobile || isAnchor || isPinned || isHovered || isLingering || isFocused || isPopoverTarget
+          : isAnchor || isPinned || isHovered || isLingering || isFocused || isPopoverTarget;
+
+      if (!shouldShow) {
         setEntryHidden(e);
         continue;
       }
@@ -2207,6 +2534,7 @@ export function mountPareto3DEngine(
       const zIdx = e.isHero ? '8' : e.point.id === activeId ? '9' : e.isOracle ? '7' : '6';
       const tf = `translate3d(${left}px, ${top}px, 0)`;
       if (e.lastOpacity !== '1') {
+        e.labelEl.dataset.shown = 'true';
         e.labelEl.style.opacity = '1';
         e.lastOpacity = '1';
       }
@@ -2221,6 +2549,7 @@ export function mountPareto3DEngine(
 
       const right = left + it.w;
       const bottom = top + it.h;
+      lastLabelRects.set(e.point.id, { left, top, right, bottom });
       const cx = clamp(it.ax, left + 8, Math.max(left + 8, right - 8));
       const cy = clamp(it.ay, top, bottom);
       const dist = Math.hypot(cx - it.ax, cy - it.ay);
@@ -2233,6 +2562,7 @@ export function mountPareto3DEngine(
         const op = e.isHero || e.point.id === activeId ? '0.85' : '0.45';
         const sig = `${x1},${y1},${x2},${y2},${op}`;
         if (e.lastLine !== sig) {
+          e.leaderLine.dataset.shown = 'true';
           e.leaderLine.setAttribute('x1', x1);
           e.leaderLine.setAttribute('y1', y1);
           e.leaderLine.setAttribute('x2', x2);
@@ -2241,10 +2571,13 @@ export function mountPareto3DEngine(
           e.lastLine = sig;
         }
       } else if (e.lastLine !== 'hidden') {
+        e.leaderLine.dataset.shown = 'false';
         e.leaderLine.setAttribute('opacity', '0');
         e.lastLine = 'hidden';
       }
     }
+
+    updatePopoverPosition(W, H, isMobile);
   }
 
   // --- On-Demand Render Loop (Zero Idle Burn) ---
@@ -2333,6 +2666,13 @@ export function mountPareto3DEngine(
       if (state.introDone) {
         const s = 1 + e.hoverMix * 0.18;
         e.capGroup.scale.setScalar(s);
+      }
+      const baseFootOp = e.isHero ? 0.34 : 0.22;
+      (e.footPad.material as THREE.MeshBasicMaterial).opacity = baseFootOp + e.hoverMix * 0.36;
+      const emissiveLift = e.hoverMix * (theme.isDark ? 0.22 : 0.14);
+      for (const mat of e.pillarMaterials) {
+        mat.emissive.copy(mat.color);
+        mat.emissiveIntensity = emissiveLift;
       }
     }
 
@@ -2503,6 +2843,8 @@ export function mountPareto3DEngine(
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    clearAllLingerTimers();
+    popoverEl = null;
     if (orbitResumeTimer !== null) {
       clearTimeout(orbitResumeTimer);
       orbitResumeTimer = null;
@@ -2548,18 +2890,22 @@ export function mountPareto3DEngine(
   return {
     setCameraPreset,
     setDataset,
-    setLabelsVisible,
+    setLabelMode,
     setAutoOrbit,
     selectPoint,
+    closePopover,
+    syncPopoverElement,
+    getPointColor,
     resetView,
     syncTheme,
     getState: () => ({
       dataset: state.datasetKey,
       preset: state.activePreset,
-      showLabels: state.showLabels,
+      labelMode: state.labelMode,
       autoOrbit: state.autoOrbitEnabled,
       selectedPointId: state.pinnedId,
       hoveredPointId: state.hoveredId,
+      popoverPointId: state.popoverPointId,
       frontierActive: Boolean(state.frontierHover ?? state.frontierPinned),
     }),
     dispose,

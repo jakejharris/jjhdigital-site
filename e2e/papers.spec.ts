@@ -131,6 +131,65 @@ async function readFrontierTip(page: Page): Promise<FrontierTipSnapshot> {
   });
 }
 
+type MethodPopoverSnapshot = {
+  open: boolean;
+  pointId: string;
+  text: string;
+  insideFrame: boolean;
+  horizontalOverflow: boolean;
+};
+
+async function readMethodPopover(page: Page): Promise<MethodPopoverSnapshot> {
+  return page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+    const pop = frame.querySelector('[data-testid="method-detail-popover"]') as HTMLElement;
+    const f = frame.getBoundingClientRect();
+    const r = pop.getBoundingClientRect();
+    return {
+      open: pop.dataset.open === 'true' && getComputedStyle(pop).visibility === 'visible',
+      pointId: pop.dataset.pointId || '',
+      text: pop.innerText.replace(/\s+/g, ' ').trim(),
+      insideFrame:
+        r.width > 0 &&
+        r.height > 0 &&
+        r.left > f.left &&
+        r.right < f.right &&
+        r.top > f.top &&
+        r.bottom < f.bottom,
+      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    };
+  });
+}
+
+async function visibleLabelIds(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]');
+    if (!frame) return [];
+    return Array.from(frame.querySelectorAll('.p3d-label'))
+      .filter((el) => {
+        const st = getComputedStyle(el);
+        return st.display !== 'none' && Number(st.opacity) >= 0.5;
+      })
+      .map((el) => (el as HTMLElement).dataset.pointId || '');
+  });
+}
+
+async function pillarClientPoint(
+  page: Page,
+  pointId: string,
+): Promise<{ x: number; y: number; hitTag: string }> {
+  return page.evaluate((id) => {
+    const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+    const label = frame.querySelector(`.p3d-label[data-point-id="${id}"]`) as HTMLElement;
+    const f = frame.getBoundingClientRect();
+    const px = Number(label.dataset.pillarX);
+    const py = Number(label.dataset.pillarY);
+    const x = f.left + px;
+    const y = f.top + py;
+    return { x, y, hitTag: document.elementFromPoint(x, y)?.tagName || '' };
+  }, pointId);
+}
+
 // Canvas points on a ring around the ridge handle. The ridge passes through the handle, so
 // some of these lie on the beam itself, away from every DOM label and the handle.
 async function ridgeProbePoints(page: Page): Promise<{ x: number; y: number }[]> {
@@ -321,7 +380,24 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.getByTestId('method-references')).toContainText('Paper PDF · forthcoming');
     await expect(page.locator('body')).not.toContainText(/Context Folding 2\.0/i);
 
-    // Clicking a floating 3D label (Quest) selects that method and reveals its plain-English explainer + arXiv link.
+    // Default mode is Labels: Hover with ONLY Hero + Oracle visible at rest.
+    const labelsBtn = page.getByTestId('toggle-labels');
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(labelsBtn).toContainText('Hover');
+    const restVisible = await visibleLabelIds(page);
+    expect(restVisible.sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+
+    // Cycle to Labels: All so all 16 method labels render with zero overlaps across all 4 camera views.
+    await labelsBtn.click();
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'all');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(labelsBtn).toContainText('All');
+    await page.waitForTimeout(260);
+    expect((await visibleLabelIds(page)).length).toBe(16);
+    await assertNoOverlayClipping(page);
+
+    // Clicking a floating 3D label (Quest) pins that method, opens the detail popover, and updates the inspector.
     const questLabel = page.locator('.p3d-label[data-point-id="quest_query_aware"]');
     await expect(questLabel).toBeVisible();
     await questLabel.click();
@@ -334,6 +410,9 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(questRef).toBeVisible();
     await expect(questRef).toHaveAttribute('target', '_blank');
     await expect(questRef).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'false');
 
     // Switch camera presets and check zero clipping on Side, Front & Top-Down views.
     await page.locator('button[data-preset="side"]').click();
@@ -586,14 +665,14 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.getByTestId('toggle-dominated-volume')).toHaveCount(0);
     await expect(page.getByTestId('toggle-auto-orbit')).toBeVisible();
 
-    // Toggle 3D floating labels off and verify callouts + leaders hide cleanly,
-    // stay hidden across dataset switches, and return on toggle back on / Reset.
-    const labelsBtn = page.getByTestId('toggle-labels');
-    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    // Cycle Labels: All -> Labels: Off and verify callouts + leaders hide cleanly,
+    // then Reset restores default Labels: Hover (2 anchor labels).
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'all');
     await labelsBtn.click();
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'off');
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'false');
     await expect(labelsBtn).toContainText('Off');
-    await page.waitForTimeout(260);
+    await page.waitForTimeout(450);
     const hiddenCheck = await page.evaluate(() => {
       const labels = Array.from(document.querySelectorAll('.p3d-label'));
       const leaders = Array.from(document.querySelectorAll('.p3d-leaders line'));
@@ -608,11 +687,17 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       visibleLeaders: 0,
       allAriaHidden: true,
     });
-    // Reset restores labels back on cleanly.
+    // Cycling once more returns to Labels: Hover.
+    await labelsBtn.click();
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
+    await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(labelsBtn).toContainText('Hover');
+    // Reset restores default Labels: Hover with ONLY Hero + Oracle visible.
     await page.getByTestId('reset-view').click();
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(450);
-    await expect(questLabel).toBeVisible();
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
     await assertNoOverlayClipping(page);
 
     // Select Full KV via inspector dropdown and verify model-specific Hugging Face link updates across datasets.
@@ -987,9 +1072,10 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         expect(snap.insideFrame).toBe(true);
         expect(snap.horizontalOverflow).toBe(false);
 
-        // Tapping outside the stage dismisses it too.
+        // Tapping outside the stage dismisses it too; cycle labels back to hover.
         await page.getByTestId('toggle-labels').tap();
         await expect(tip).toBeHidden();
+        await page.getByTestId('toggle-labels').tap();
         await page.getByTestId('toggle-labels').tap();
 
         // Sealed 16K frontier: the plate still fits the phone frame with its three methods.
@@ -1026,6 +1112,291 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(tip).toBeVisible();
     await expect(tip).toHaveCSS('transition-duration', '0s');
     await expect(tip).toContainText('3D Pareto Frontier');
+
+    // Floating labels and the inline detail popover also honor reduced motion (0s transitions).
+    const heroLabel = page.locator('.p3d-label[data-point-id="cf2_c2c_calibrated"]');
+    await expect(heroLabel).toHaveCSS('transition-duration', '0s');
+    await heroLabel.click();
+    const pop = page.getByTestId('method-detail-popover');
+    await expect(pop).toHaveAttribute('data-open', 'true');
+    await expect(pop).toHaveCSS('transition-duration', '0s');
+  });
+
+  test('reveals non-anchor labels on 3D pillar hover, holds >=3s after hover-out with label-hover pause, fades cleanly with zero idle rAF burn, and distinguishes node vs label clicks at 1440x900', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/papers/context-folding');
+    const frame = page.getByTestId('pareto3d-frame');
+    await expect(frame.locator('canvas')).toBeVisible({ timeout: 10_000 });
+    await frame.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(900);
+
+    // 1. Default Hover mode: ONLY Hero + Oracle visible at rest.
+    const labelsBtn = page.getByTestId('toggle-labels');
+    await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+
+    const fBox = (await frame.boundingBox())!;
+    const emptyX = fBox.x + 16;
+    const emptyY = fBox.y + 16;
+
+    // 2. Hover a non-anchor 3D pillar (quest_query_aware) -> reveals its floating label immediately.
+    const questPt = await pillarClientPoint(page, 'quest_query_aware');
+    expect(questPt.hitTag).toBe('CANVAS');
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.waitForTimeout(220);
+
+    const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+    expect((await visibleLabelIds(page)).sort()).toEqual([
+      'cf2_c2c_calibrated',
+      'full_kv',
+      'quest_query_aware',
+    ]);
+    await assertNoOverlayClipping(page);
+
+    // 3. Move pointer off pillar onto empty canvas -> holds >=3s with ZERO idle rAF burn during hold.
+    await page.mouse.move(emptyX, emptyY);
+    await page.waitForTimeout(500);
+
+    const idleRafCount = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const origRaf = window.requestAnimationFrame.bind(window);
+          let calls = 0;
+          window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+            calls += 1;
+            return origRaf(cb);
+          }) as typeof window.requestAnimationFrame;
+          setTimeout(() => {
+            window.requestAnimationFrame = origRaf;
+            resolve(calls);
+          }, 900);
+        }),
+    );
+    expect(idleRafCount).toBe(0);
+
+    // At t ~ 1.4s after hover-out (inside 3s hold), label is STILL fully visible.
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+
+    // 4. Move pointer onto the lingering floating label itself -> pauses/cancels the 3s decay timer!
+    const qLabelBox = (await questLabel.boundingBox())!;
+    await page.mouse.move(qLabelBox.x + qLabelBox.width / 2, qLabelBox.y + qLabelBox.height / 2);
+    await page.waitForTimeout(3400);
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+
+    // 5. Move pointer off floating label -> holds >=3s, then fades cleanly back out after ~3.6s.
+    await page.mouse.move(emptyX, emptyY);
+    await page.waitForTimeout(1500);
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+
+    await page.waitForTimeout(2300);
+    await expect(questLabel).toHaveAttribute('data-shown', 'false');
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+
+    // 6. Distinct Click UX (Node): clicking a non-anchor 3D pillar PINS its label (survives >3.5s)
+    // and updates the inspector WITHOUT opening the detail popover.
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.mouse.move(emptyX, emptyY);
+    await page.waitForTimeout(220);
+
+    await expect(questLabel).toHaveClass(/is-pinned/);
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+    expect((await readMethodPopover(page)).open).toBe(false);
+
+    // Stays pinned well past 3.5s!
+    await page.waitForTimeout(3500);
+    await expect(questLabel).toHaveAttribute('data-shown', 'true');
+    await expect(questLabel).toHaveCSS('opacity', '1');
+    await expect(questLabel).toHaveClass(/is-pinned/);
+
+    // Clicking the same already-pinned non-anchor pillar again unpins it cleanly.
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(questLabel).not.toHaveClass(/is-pinned/);
+
+    // Re-pin Quest pillar, then test Distinct Click UX (Floating Label): opens drafting-plate popover.
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(180);
+    await expect(questLabel).toHaveClass(/is-pinned/);
+
+    await questLabel.click();
+    await page.waitForTimeout(220);
+
+    const popSnap = await readMethodPopover(page);
+    expect(popSnap.open).toBe(true);
+    expect(popSnap.pointId).toBe('quest_query_aware');
+    expect(popSnap.insideFrame).toBe(true);
+    expect(popSnap.horizontalOverflow).toBe(false);
+    expect(popSnap.text).toContain('Quest (106% Stored KV)');
+    expect(popSnap.text).toContain('O(L) Storage');
+    expect(popSnap.text).toContain('min and max metadata');
+    expect(popSnap.text).toContain('153.1 MiB');
+    expect(popSnap.text).not.toMatch(/[\u2012-\u2015]/);
+    expect(popSnap.text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
+
+    const popLink = page.locator(
+      '[data-testid="method-detail-popover"] a[href="https://arxiv.org/abs/2406.10774"]',
+    );
+    await expect(popLink).toBeVisible();
+    await expect(popLink).toHaveAttribute('target', '_blank');
+    await expect(popLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    // 7. Mutual exclusion with 3D Pareto Frontier tooltip.
+    const handle = frame.locator('.p3d-frontier-handle');
+    await handle.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(180);
+    expect((await readFrontierTip(page)).open).toBe(true);
+    expect((await readMethodPopover(page)).open).toBe(false);
+
+    // Clicking a visible floating label (Oracle) opens its popover and dismisses the frontier tooltip!
+    const oracleLabel = frame.locator('.p3d-label[data-point-id="full_kv"]');
+    await oracleLabel.click();
+    await page.waitForTimeout(180);
+    expect((await readMethodPopover(page)).open).toBe(true);
+    expect((await readMethodPopover(page)).pointId).toBe('full_kv');
+    expect((await readFrontierTip(page)).open).toBe(false);
+
+    // Escape dismisses the popover cleanly.
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(180);
+    expect((await readMethodPopover(page)).open).toBe(false);
+
+    // 8. Re-open Quest popover and test View in table scroll + highlight.
+    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(160);
+    await questLabel.click();
+    await page.waitForTimeout(180);
+    expect((await readMethodPopover(page)).open).toBe(true);
+
+    await page.getByTestId('method-popover-jump-table').click();
+    const tableRow = page.locator(
+      '.paper-table[data-dataset="qwen2_5_3b"] tr[data-method-id="quest_query_aware"]',
+    );
+    await expect(tableRow).toHaveClass(/is-row-highlighted/);
+    await expect
+      .poll(
+        () =>
+          tableRow.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top >= -40 && r.bottom <= window.innerHeight + 40;
+          }),
+        { timeout: 3000 },
+      )
+      .toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test.describe('mobile tap pillar and floating label popover UX', () => {
+    test.use({ hasTouch: true });
+
+    for (const vp of [
+      { name: '390x844', width: 390, height: 844 },
+      { name: '375x667', width: 375, height: 667 },
+    ]) {
+      test(`taps 3D pillar to pin label, taps label to open stage-clamped popover, and dismisses cleanly on ${vp.name}`, async ({
+        page,
+      }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (err) => errors.push(err.message));
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') errors.push(msg.text());
+        });
+
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.goto('/papers/context-folding');
+        const frame = page.getByTestId('pareto3d-frame');
+        await expect(frame.locator('canvas')).toBeVisible({ timeout: 10_000 });
+        await frame.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(900);
+
+        // Default Hover mode shows ONLY Hero + Oracle at rest.
+        expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+        await assertNoOverlayClipping(page);
+
+        // Tap a non-anchor 3D pillar (quest_query_aware) -> reveals & pins label + updates inspector.
+        const questPt = await pillarClientPoint(page, 'quest_query_aware');
+        expect(questPt.hitTag).toBe('CANVAS');
+        await page.touchscreen.tap(questPt.x, questPt.y);
+        await page.waitForTimeout(260);
+
+        const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
+        await expect(questLabel).toHaveAttribute('data-shown', 'true');
+        await expect(questLabel).toHaveClass(/is-pinned/);
+        await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+        expect((await readMethodPopover(page)).open).toBe(false);
+        await assertNoOverlayClipping(page);
+
+        // Tap the visible floating label -> opens stage-clamped detail popover with >=44px action buttons.
+        await questLabel.tap();
+        await page.waitForTimeout(260);
+
+        const popSnap = await readMethodPopover(page);
+        expect(popSnap.open).toBe(true);
+        expect(popSnap.pointId).toBe('quest_query_aware');
+        expect(popSnap.insideFrame).toBe(true);
+        expect(popSnap.horizontalOverflow).toBe(false);
+
+        const touchSizes = await page.evaluate(() => {
+          const closeBtn = document.querySelector('.p3d-mp-close') as HTMLElement;
+          const jumpBtn = document.querySelector('[data-testid="method-popover-jump-table"]') as HTMLElement;
+          return {
+            closeH: Math.round(closeBtn.getBoundingClientRect().height),
+            jumpH: Math.round(jumpBtn.getBoundingClientRect().height),
+          };
+        });
+        expect(touchSizes.closeH).toBeGreaterThanOrEqual(44);
+        expect(touchSizes.jumpH).toBeGreaterThanOrEqual(44);
+
+        // First tap on exposed empty stage canvas dismisses popover FIRST while keeping pinned label visible.
+        const emptyStagePt = await page.evaluate(() => {
+          const frame = document.querySelector('[data-testid="pareto3d-frame"]') as HTMLElement;
+          const f = frame.getBoundingClientRect();
+          const candidates = [
+            { x: f.left + 12, y: f.bottom - 10 },
+            { x: f.left + 12, y: f.top + 10 },
+            { x: f.right - 12, y: f.bottom - 10 },
+            { x: f.right - 12, y: f.top + 10 },
+            { x: f.left + 4, y: f.top + f.height / 2 },
+          ];
+          for (const pt of candidates) {
+            if (document.elementFromPoint(pt.x, pt.y)?.tagName === 'CANVAS') return pt;
+          }
+          return { x: f.left + 12, y: f.bottom - 10 };
+        });
+        await page.touchscreen.tap(emptyStagePt.x, emptyStagePt.y);
+        await page.waitForTimeout(220);
+        expect((await readMethodPopover(page)).open).toBe(false);
+        await expect(questLabel).toHaveClass(/is-pinned/);
+
+        // Second tap on empty stage unpins the non-anchor label (back to 2 anchors).
+        await page.touchscreen.tap(emptyStagePt.x, emptyStagePt.y);
+        await page.waitForTimeout(450);
+        await expect(questLabel).not.toHaveClass(/is-pinned/);
+        expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+        expect(errors).toEqual([]);
+      });
+    }
   });
 });
 
