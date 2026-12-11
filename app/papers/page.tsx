@@ -5,10 +5,11 @@ import EmailCopy from '@/components/EmailCopy';
 import PapersMasthead from '@/components/PapersMasthead';
 import StudioButton from '@/components/StudioButton';
 import { site } from '@/lib/site';
+import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data';
 
 const pageTitle = `Papers | ${site.name}`;
 const pageDescription =
-  'Research notes and evaluations from JJH DIGITAL.';
+  'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across Qwen2.5-7B, Qwen2.5-3B, and SmolLM2-1.7B.';
 const pageUrl = `${site.url}/papers`;
 
 export const metadata: Metadata = {
@@ -27,6 +28,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
+    site: site.twitterHandle,
+    creator: site.twitterHandle,
     title: pageTitle,
     description: pageDescription,
   },
@@ -34,24 +37,33 @@ export const metadata: Metadata = {
 
 const structuredData = {
   '@context': 'https://schema.org',
-  '@type': 'CollectionPage',
-  '@id': `${pageUrl}#collection`,
-  name: 'JJH DIGITAL Papers',
-  description: pageDescription,
-  url: pageUrl,
-  publisher: {
-    '@type': 'Organization',
-    '@id': `${site.url}/#organization`,
-    name: site.name,
-    legalName: site.legalName,
-    url: site.url,
-  },
-  hasPart: [
+  '@graph': [
     {
-      '@type': 'ScholarlyArticle',
-      name: 'Folding KV Caches into Fixed Memory without Retraining',
-      url: `${site.url}/papers/context-folding`,
+      '@type': 'CollectionPage',
+      '@id': `${pageUrl}#collection`,
+      name: 'JJH DIGITAL Papers',
+      description: pageDescription,
+      url: pageUrl,
+      isPartOf: { '@id': SITE_IDS.website },
+      publisher: {
+        '@type': 'Organization',
+        '@id': SITE_IDS.organization,
+        name: site.name,
+        legalName: site.legalName,
+        url: site.url,
+      },
+      hasPart: [
+        {
+          '@type': 'ScholarlyArticle',
+          name: 'Folding KV Caches into Fixed Memory without Retraining',
+          url: `${site.url}/papers/context-folding`,
+        },
+      ],
     },
+    breadcrumbList(pageUrl, [
+      { name: site.name, item: site.url },
+      { name: 'Papers', item: pageUrl },
+    ]),
   ],
 };
 
@@ -61,7 +73,7 @@ export default function PapersIndexPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+          __html: serializeJsonLd(structuredData),
         }}
       />
       <div className="paper-sheet-inner">

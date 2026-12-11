@@ -4,6 +4,12 @@ import EmailCopy from '@/components/EmailCopy';
 import Letterhead from '@/components/Letterhead';
 import StudioButton from '@/components/StudioButton';
 import { site } from '@/lib/site';
+import {
+  SITE_IDS,
+  founderPersonNode,
+  organizationNode,
+  serializeJsonLd,
+} from '@/lib/structured-data';
 
 export const metadata: Metadata = {
   title: site.title,
@@ -21,6 +27,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
+    site: site.twitterHandle,
+    creator: site.twitterHandle,
     title: site.title,
     description: site.description,
   },
@@ -31,22 +39,14 @@ const structuredData = {
   '@graph': [
     {
       '@type': 'WebSite',
-      '@id': `${site.url}/#website`,
+      '@id': SITE_IDS.website,
       name: site.name,
       alternateName: site.legalName,
       url: site.url,
-      publisher: { '@id': `${site.url}/#organization` },
+      publisher: { '@id': SITE_IDS.organization },
     },
-    {
-      '@type': 'Organization',
-      '@id': `${site.url}/#organization`,
-      name: site.name,
-      legalName: site.legalName,
-      alternateName: site.legalName,
-      url: site.url,
-      description: site.description,
-      email: site.email,
-    },
+    organizationNode(),
+    founderPersonNode(),
   ],
 };
 
@@ -55,7 +55,7 @@ export default function HomePage() {
     <main className="letterhead">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
       <Letterhead
         baseFontClassName={displayFont.className}

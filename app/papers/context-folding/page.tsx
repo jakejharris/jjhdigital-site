@@ -15,6 +15,13 @@ import {
   type ParetoDataset,
 } from '@/lib/papers/context-folding-data';
 import { site } from '@/lib/site';
+import {
+  SITE_IDS,
+  breadcrumbList,
+  founderPersonNode,
+  organizationNode,
+  serializeJsonLd,
+} from '@/lib/structured-data';
 
 const pageTitle = `Folding KV Caches into Fixed Memory without Retraining | ${site.name}`;
 const pageDescription =
@@ -37,6 +44,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
+    site: site.twitterHandle,
+    creator: site.twitterHandle,
     title: pageTitle,
     description: pageDescription,
   },
@@ -168,26 +177,16 @@ const structuredData = {
       description: pageDescription,
       url: pageUrl,
       inLanguage: 'en',
-      author: {
-        '@type': 'Organization',
-        '@id': `${site.url}/#organization`,
-        name: site.name,
-        legalName: site.legalName,
-        url: site.url,
-      },
-      publisher: {
-        '@type': 'Organization',
-        '@id': `${site.url}/#organization`,
-        name: site.name,
-        legalName: site.legalName,
-        url: site.url,
-      },
+      author: [{ '@id': SITE_IDS.founder }, { '@id': SITE_IDS.organization }],
+      publisher: { '@id': SITE_IDS.organization },
       about: [
         'Key-value cache compression',
         'Long-context language models',
         'Pareto frontier evaluation',
       ],
     },
+    founderPersonNode(),
+    organizationNode(),
     ...datasetEntries.map(([key, ds]) => ({
       '@type': 'Dataset',
       '@id': `${pageUrl}#dataset-${key}`,
@@ -198,14 +197,14 @@ const structuredData = {
           : 'Sealed blind_test benchmark results comparing Context Folding against O(1) and O(L) KV compression baselines under strict_byte_match=True and query-blind doc_then_query evaluation.',
       url: pageUrl,
       identifier: ds.splitDigest,
-      creator: {
-        '@type': 'Organization',
-        '@id': `${site.url}/#organization`,
-        name: site.name,
-        url: site.url,
-      },
+      creator: { '@id': SITE_IDS.organization },
       measurementTechnique: `strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
     })),
+    breadcrumbList(pageUrl, [
+      { name: site.name, item: site.url },
+      { name: 'Papers', item: `${site.url}/papers` },
+      { name: 'Context Folding', item: pageUrl },
+    ]),
   ],
 };
 
@@ -215,7 +214,7 @@ export default function ContextFoldingPaperPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+          __html: serializeJsonLd(structuredData),
         }}
       />
       <div className="paper-sheet-inner">
