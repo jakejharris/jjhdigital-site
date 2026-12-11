@@ -2989,12 +2989,33 @@ button.homepage-email-button {
   margin-top: 64px;
 }
 
+.paper-results-archived {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 16%, transparent);
+}
+
+.paper-results-archived:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .paper-section-title {
   margin: 0;
   font-size: clamp(28px, 3.8vw, 42px);
   font-weight: 400;
   line-height: 1.08;
   letter-spacing: -0.02em;
+  color: var(--homepage-ink);
+}
+
+.paper-section-subtitle {
+  margin: 0;
+  font-size: clamp(22px, 2.8vw, 30px);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
   color: var(--homepage-ink);
 }
 
@@ -3159,9 +3180,10 @@ button.homepage-email-button {
 }
 
 .paper-footer-links {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 24px;
 }
 
 .paper-footer-link {

@@ -804,7 +804,14 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(guideTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
     await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('strict_byte_match=True');
 
-    // Footer click-to-reveal Email button copies site.email and expands cleanly.
+    // Footer shows StudioButton links (< Back to Papers + JJH DIGITAL >) alongside click-to-reveal Email.
+    const footerBack = page.locator('.paper-footer a.studio-btn[href="/papers"]');
+    const footerHome = page.locator('.paper-footer a.studio-btn[href="/"]');
+    await expect(footerBack).toBeVisible();
+    await expect(footerBack).toContainText('Back to Papers');
+    await expect(footerHome).toBeVisible();
+    await expect(footerHome).toContainText('JJH DIGITAL');
+
     const footerEmail = page.locator('.paper-footer button.homepage-email-button');
     await expect(footerEmail).toHaveAttribute('data-variant', 'click-reveal');
     await footerEmail.click();
@@ -814,11 +821,11 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('jake@jjhdigital.com');
     await expect(page).toHaveURL(/\/papers\/context-folding$/);
 
-    // Verify all controls and reference links meet >= 44px touch target height.
+    // Verify all controls, disclosure toggle, and reference links meet >= 44px touch target height.
     const smallButtons = await page.evaluate(() => {
       const buttons = Array.from(
         document.querySelectorAll(
-          '.specimen-btn, .specimen-paper-btn, .paper-nav a, .concept-guide-tab, .specimen-ref-link, .paper-protocol-link',
+          '.specimen-btn, .specimen-paper-btn, .paper-nav a, .paper-footer a.studio-btn, [data-testid="cfv1-disclosure-toggle"], .concept-guide-tab, .specimen-ref-link, .paper-protocol-link',
         ),
       );
       return buttons
@@ -1398,6 +1405,115 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       });
     }
   });
+
+  test('renders clear CFv2 headings, collapsible CFv1 scaling archive with View in table auto-expand, and StudioButton footer on desktop and mobile', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/papers/context-folding');
+    await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
+
+    // Primary CFv2 headings are immediately visible and unmistakable.
+    await expect(page.getByRole('heading', { level: 2, name: 'Sealed CFv2 4K results' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Sealed CFv2 16K results' })).toBeVisible();
+
+    // CFv1 archive starts collapsed cleanly with aria-expanded="false".
+    const disclosure = page.getByTestId('cfv1-disclosure');
+    const toggle = page.getByTestId('cfv1-disclosure-toggle');
+    await expect(disclosure).toHaveAttribute('data-open', 'false');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toContainText('Earlier CFv1 scaling results (5 sealed runs)');
+    await expect(toggle).toContainText('Show 5 tables');
+
+    // Clicking toggles open revealing all 5 CFv1 tables with explicit CFv1 headings.
+    await toggle.click();
+    await expect(disclosure).toHaveAttribute('data-open', 'true');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toContainText('Hide 5 tables');
+    for (const heading of [
+      'CFv1 scaling: Qwen2.5-7B (4K)',
+      'CFv1 scaling: Qwen2.5-7B (8K)',
+      'CFv1 scaling: Qwen2.5-7B (16K)',
+      'CFv1 scaling: SmolLM2-1.7B (4K)',
+      'CFv1 scaling: SmolLM2-1.7B (8K)',
+    ]) {
+      await expect(disclosure.getByRole('heading', { level: 3, name: heading })).toBeVisible();
+    }
+
+    // Clicking toggles back closed cleanly.
+    await toggle.click();
+    await expect(disclosure).toHaveAttribute('data-open', 'false');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toContainText('Show 5 tables');
+
+    // View in table on a CFv1 dataset method auto-expands the CFv1 collapse, highlights, and scrolls to the row.
+    const qwen7bTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]');
+    await qwen7bTab.scrollIntoViewIfNeeded();
+    await qwen7bTab.click();
+    await page.waitForTimeout(850);
+
+    const cfv1HeroLabel = page.locator('.p3d-label[data-point-id="hybrid_novel"]');
+    await expect(cfv1HeroLabel).toBeVisible();
+    await cfv1HeroLabel.click();
+    await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'true');
+
+    await page.getByTestId('method-popover-jump-table').click();
+    await expect(disclosure).toHaveAttribute('data-open', 'true');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    const cfv1Row = page.locator(
+      '.paper-table[data-dataset="qwen2_5_7b"] tr[data-method-id="hybrid_novel"]',
+    );
+    await expect(cfv1Row).toHaveClass(/is-row-highlighted/);
+    await expect
+      .poll(
+        () =>
+          cfv1Row.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top >= -40 && r.bottom <= window.innerHeight + 40;
+          }),
+        { timeout: 3000 },
+      )
+      .toBe(true);
+
+    // Mobile 390x844: CFv1 collapse and StudioButton footer meet >=44px targets with zero horizontal overflow.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    const mobileMetrics = await page.evaluate(() => {
+      const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+      const backBtn = document.querySelector('.paper-footer a.studio-btn[href="/papers"]') as HTMLElement;
+      const homeBtn = document.querySelector('.paper-footer a.studio-btn[href="/"]') as HTMLElement;
+      const emailBtn = document.querySelector('.paper-footer button.homepage-email-button') as HTMLElement;
+      const disc = document.querySelector('[data-testid="cfv1-disclosure"]') as HTMLElement;
+      const discBtn = document.querySelector('[data-testid="cfv1-disclosure-toggle"]') as HTMLElement;
+      const titleSlot = discBtn.querySelector('.decode-slot') as HTMLElement;
+      const discRect = disc.getBoundingClientRect();
+      const titleRect = titleSlot.getBoundingClientRect();
+      return {
+        overflow,
+        titleInsideBox: titleRect.right <= discRect.right - 1 && titleRect.left >= discRect.left + 1,
+        backH: Math.round(backBtn.getBoundingClientRect().height),
+        homeH: Math.round(homeBtn.getBoundingClientRect().height),
+        emailH: Math.round(emailBtn.getBoundingClientRect().height),
+        discH: Math.round(discBtn.getBoundingClientRect().height),
+      };
+    });
+    expect(mobileMetrics.overflow).toBe(false);
+    expect(mobileMetrics.titleInsideBox).toBe(true);
+    expect(mobileMetrics.backH).toBeGreaterThanOrEqual(44);
+    expect(mobileMetrics.homeH).toBeGreaterThanOrEqual(44);
+    expect(mobileMetrics.emailH).toBeGreaterThanOrEqual(44);
+    expect(mobileMetrics.discH).toBeGreaterThanOrEqual(44);
+
+    await expect(page.locator('body')).not.toContainText('—');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('Papers no-JS crawlability and SEO metadata', () => {
@@ -1430,7 +1546,15 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('.concept-guide')).toContainText('1D dynamic programming');
     await expect(page.locator('.concept-guide')).toContainText('strict_byte_match=True');
 
-    // Complete sealed blind_test tables are readable in SSR HTML without JS.
+    // Complete sealed blind_test tables (all 7: 2 CFv2 + 5 archived CFv1) are visible and readable in SSR HTML without JS.
+    await expect(page.locator('.paper-table')).toHaveCount(7);
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b_8k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b_16k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b_8k"]')).toBeVisible();
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"] tbody tr')).toHaveCount(16);
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"] tbody tr')).toHaveCount(12);
     await expect(page.locator('.paper-table[data-dataset="smollm2_1_7b"] tbody tr')).toHaveCount(10);

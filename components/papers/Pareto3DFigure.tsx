@@ -11,6 +11,7 @@ import {
 } from '@/lib/papers/context-folding-data';
 import { homepagePalettes } from '@/lib/homepage-design/choices';
 import DecodeText from './DecodeText';
+import { PAPER_DISCLOSURE_OPEN_EVENT } from './PaperDisclosure';
 import {
   mountPareto3DEngine,
   type CameraPreset,
@@ -98,6 +99,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<Pareto3DEngineHandle | null>(null);
   const rowHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rowScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlightedRowRef = useRef<HTMLTableRowElement | null>(null);
 
   const displayedPoint = hoveredPoint ?? selectedPoint ?? defaultPoint;
@@ -113,6 +115,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   useEffect(() => {
     return () => {
+      if (rowScrollTimerRef.current !== null) {
+        clearTimeout(rowScrollTimerRef.current);
+        rowScrollTimerRef.current = null;
+      }
       if (rowHighlightTimerRef.current !== null) {
         clearTimeout(rowHighlightTimerRef.current);
         rowHighlightTimerRef.current = null;
@@ -248,6 +254,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       if (highlightedRowRef.current) {
         highlightedRowRef.current.classList.remove('is-row-highlighted');
       }
+      if (rowScrollTimerRef.current !== null) {
+        clearTimeout(rowScrollTimerRef.current);
+        rowScrollTimerRef.current = null;
+      }
       if (rowHighlightTimerRef.current !== null) {
         clearTimeout(rowHighlightTimerRef.current);
         rowHighlightTimerRef.current = null;
@@ -256,20 +266,38 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       const reduced =
         typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      row.scrollIntoView({
-        behavior: reduced ? 'auto' : 'smooth',
-        block: 'center',
-      });
+
+      const disclosure = row.closest<HTMLElement>('[data-paper-disclosure]');
+      const needsExpand = Boolean(disclosure && disclosure.dataset.open !== 'true');
+      if (needsExpand && disclosure) {
+        disclosure.dispatchEvent(new CustomEvent(PAPER_DISCLOSURE_OPEN_EVENT, { bubbles: false }));
+      }
+
+      const scrollToRow = () => {
+        row.scrollIntoView({
+          behavior: reduced ? 'auto' : 'smooth',
+          block: 'center',
+        });
+      };
 
       void row.offsetWidth;
       row.classList.add('is-row-highlighted');
       highlightedRowRef.current = row;
 
+      if (needsExpand) {
+        rowScrollTimerRef.current = setTimeout(() => {
+          rowScrollTimerRef.current = null;
+          scrollToRow();
+        }, reduced ? 20 : 300);
+      } else {
+        scrollToRow();
+      }
+
       rowHighlightTimerRef.current = setTimeout(() => {
         row.classList.remove('is-row-highlighted');
         if (highlightedRowRef.current === row) highlightedRowRef.current = null;
         rowHighlightTimerRef.current = null;
-      }, 2200);
+      }, needsExpand ? 2600 : 2200);
     },
     [datasetKey],
   );
