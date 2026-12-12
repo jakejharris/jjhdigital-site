@@ -471,7 +471,7 @@ export const PRODUCTION_CASE_STUDY = {
     },
   ] as readonly ProductionMetricItem[],
   matchedWavesNote:
-    'Pure-CF ea91082 (S=16 / CAP=262K, 128K striped archive, TP_SHARD_COMPACT=1) matched head-to-head against Stock BF16 with zero general MLA/mHC engine speedups mixed in. Earlier build dd0a1f7 trailed stock end-to-end throughput across cells; ea91082 crosses over to beat stock BF16 end-to-end throughput at 64K C=4 (+6.1%).',
+    'Pure-CF ea91082 (S=16 / CAP=262K, 128K striped archive, TP_SHARD_COMPACT=1) matched head-to-head against Stock BF16 with zero general MLA/mHC engine speedups mixed in. At 64K C=4, end-to-end throughput is comparable to Stock BF16 (7.35 vs 6.93 tok/s from 512 vs 460 completion tokens over 69.69 vs 66.41 s wall time), while decode-window throughput rises +22.7% and observed 64K retrieval improves from 0/4 to match Stock BF16 (1/4).',
   matchedWaves: [
     {
       id: 'wave_15k_c16',
@@ -509,7 +509,7 @@ export const PRODUCTION_CASE_STUDY = {
       decWinCf: '38.44',
       decWinCompare: '+22.7% vs 31.34',
       e2eCf: '7.35',
-      e2eCompare: '+6.1% vs 6.93 (beats BF16)',
+      e2eCompare: 'vs 6.93 (comparable E2E)',
       sumCf: '92.77',
       sumCompare: '+35.5% vs 68.45',
       ttftP50: '63.06s',

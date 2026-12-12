@@ -332,8 +332,8 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     summary:
       'All four confirmatory N=64 suites (18/18 shards, 64 items/task) are locked across Qwen2.5-3B-Instruct (4K Core, 16K Core, 16K RULER-6) and SmolLM2-1.7B-Instruct (4K Core), alongside matched pure-CF ERNIE-5.5 benchmarks (ea91082) on 4x DGX Spark TP=4.',
     facts: [
-      'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.989) tie on M4C; CF reaches 96.7% of Full KV (0.591), wins 3/4 tasks, and saves -0.22 PPL (7.77 vs 7.99).',
-      'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, 21.11 to 21.39 GiB free RAM/rank (+4.62 GiB vs BF16 at 15K C=16), and beats stock BF16 E2E throughput at 64K C=4 (7.35 vs 6.93 tok/s, +6.1%; Dec-Win +22.7%, Sum +35.5%).',
+      'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.989) tie on M4C; CF reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and saves -0.22 PPL (7.77 vs 7.99).',
+      'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, 21.11 to 21.39 GiB free RAM/rank (+4.62 GiB vs BF16 at 15K C=16), comparable E2E throughput at 64K C=4 (7.35 vs 6.93 tok/s across 512 vs 460 tokens over 69.69 vs 66.41 s), Dec-Win +22.7%, Sum +35.5%, and 64K retrieval improved to match Stock BF16 (1/4).',
       'The interactive 3D Pareto explorer and archived tables below preserve v05 pre-registration development sweeps.',
     ],
   },
