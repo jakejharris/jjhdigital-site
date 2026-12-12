@@ -122,7 +122,7 @@ export const CONFIRMATORY_PLAIN_INTRO =
   'All four confirmatory suites (64 test items per task, 18/18 shards) are complete and locked. They compare Context Folding with other ways of saving memory at 4K and 16K context lengths, counting the notes, their bookkeeping, and the re-read index inside the same memory cap.';
 
 export const CONFIRMATORY_PROTOCOL_SUMMARY =
-  'Protocol: 64 items/task, 18/18 shards locked, hardware matched within cells. Each per-session cap covers KV, scales, metadata, statistics, and replay log; covering L tokens costs 3L + 16 log bytes, O(L), and a fixed-size ring drops older coverage. Process overhead, snapshots, scratch, and peak VRAM are separate. Layer 0 BF16, later leaders Q4. M4C = equal average of Needle EM, Overflow EM, aggregation F1, and exact QA containment. PPL (lower is better) is measured without replay. Holm-Bonferroni correction spans preregistered family H1-H6 (100,000 paired bootstrap resamples).';
+  'Protocol: 64 items/task, 18/18 shards locked, hardware matched within cells. Each per-session cap covers KV, scales, metadata, statistics, and replay log; covering L tokens costs 3L + 16 log bytes, O(L), and a fixed-size ring drops older coverage. Process overhead, snapshots, scratch, and peak VRAM are separate. Layer 0 BF16, later leaders Q4. M4C = equal average of Needle EM, Overflow EM, aggregation F1, and exact QA containment. PPL (lower is better) is measured without replay. Holm-Bonferroni correction spans prespecified (hash-frozen) family H1-H6 (100,000 paired bootstrap resamples).';
 
 export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
   {
@@ -213,7 +213,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         ppl: 7.99,
         tasks: { sNiah: 0.922, mkNiah: 0.594, fweAgg: 0.817, qa: 0.578 },
         deltaNote:
-          'H4 vs CF-Count-Realloc: +4.06 pp [-0.03, +8.18], p_raw=0.0576, p_holm=0.1153; promotion-gate latency 2.02x, median TTFT 83.34s vs 39.53s (2.11x) -> gate KEEP_COUNT_REALLOC',
+          'H4 vs CF-Count-Realloc: +4.06 pp [-0.03, +8.18], p_raw=0.0576, p_holm=0.1153; summed wall_sec gate 2.02x (256 solo GB10 pairs), median gen TTFT 86.39s vs 41.99s (2.06x, excl. 64 zero-TTFT PPL rows) -> KEEP_COUNT_REALLOC',
       },
       {
         id: 'cf_witness',
@@ -297,7 +297,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
     lockStatus: 'Locked · 18/18 shards · N=64/task',
     metricHeader: 'RULER-6 Mean',
     showPplColumn: false,
-    note: 'Qwen2.5-3B-Instruct 16K RULER-6 · 12.5% (8x) cap · 64 items/task · H6 is Holm-significant (CF-Count-Realloc 0.503 vs KeyDiff 0.370, +13.24 pp, p_holm=0.00006); secondary highlight S4 shows CF-Witness+Val leading at 0.531 (83.1% of Full KV).',
+    note: 'Qwen2.5-3B-Instruct 16K RULER-6 · 12.5% (8x) cap · 64 items/task · H6 is Holm-significant (replay-enabled CF-Count-Realloc 0.503 vs replay-free KeyDiff 0.370, +13.24 pp, p_holm=0.00006); secondary highlight S4 shows CF-Witness+Val leading at 0.531 (83.1% of Full KV).',
     rows: [
       {
         id: 'full_kv',
@@ -329,7 +329,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         regime: 'Context Folding + Replay',
         primaryMetric: 0.503,
         deltaNote:
-          'H6 vs KeyDiff: +13.24 pp [+9.75, +16.75], p_raw=0.00001, p_holm=0.00006 (Holm-Bonferroni significant)',
+          'H6 vs replay-free KeyDiff: +13.24 pp [+9.75, +16.75], p_raw=0.00001, p_holm=0.00006 (Holm-Bonferroni significant; replay-enabled CF vs replay-free eviction)',
       },
       {
         id: 'h2o_q4_replay',
@@ -343,7 +343,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         method: 'KeyDiff (BF16)',
         regime: 'Baseline',
         primaryMetric: 0.37,
-        deltaNote: 'Key-diversity eviction baseline at matched 8x cap (H6 comparator for CF-Count-Realloc)',
+        deltaNote: 'Replay-free key-diversity eviction baseline at matched 8x cap (H6 comparator for replay-enabled CF-Count-Realloc)',
       },
     ],
   },
@@ -359,7 +359,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
     lockStatus: 'Locked · 18/18 shards · N=64/task',
     metricHeader: 'M4C',
     showPplColumn: true,
-    note: 'SmolLM2-1.7B-Instruct (Full MHA) · 64 items/task · 15% per-session cap · H3 is an honest tie between CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572; +0.05 pp [-5.08, +5.14], p_holm=0.989); CF-Count-Realloc reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and saves -0.22 PPL.',
+    note: 'SmolLM2-1.7B-Instruct (Full MHA) · 64 items/task · 15% per-session cap · H3 is an honest tie between CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572; +0.05 pp [-5.08, +5.14], p_holm=0.989); CF-Count-Realloc reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (from unrounded means).',
     rows: [
       {
         id: 'full_kv',
@@ -379,7 +379,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         ppl: 7.77,
         tasks: { sNiah: 0.969, mkNiah: 0.406, fweAgg: 0.336, qa: 0.578 },
         deltaNote:
-          'H3 honest tie vs H2O-Q4+Replay: +0.05 pp [-5.08, +5.14], p_holm=0.989; ~96.8% of Full KV (0.591); wins 3/4 tasks + -0.22 lower PPL (7.77 vs 7.99)',
+          'H3 honest tie vs H2O-Q4+Replay: +0.05 pp [-5.08, +5.14], p_holm=0.989; ~96.8% of Full KV (0.591); wins 3/4 tasks + -0.23 lower PPL (7.77 vs 7.99, unrounded delta)',
       },
       {
         id: 'h2o_q4_replay',
@@ -398,7 +398,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
 export const CORE_VS_RULER_TRADEOFF = {
   eyebrow: 'LOCKED ARCHITECTURAL TRADEOFF · 16K CORE VS RULER-6',
   title: 'Descriptive 16K shift between CF-Witness, CF-Witness+Val, and CF-Count-Realloc',
-  body: 'Under the locked 12.5% (8x) per-session cap, moving from CF-Witness to CF-Witness+Val (adding 18 B/head Layer-0 value residuals) shifts 16K Core M4C from 0.704 to 0.691 (S2: -1.32 pp [-5.23, +2.59], p_raw=0.512) while raising the 16K RULER-6 mean from 0.508 to 0.531 (+2.3 pp; 83.1% of Full KV 0.639; S4: +4.09 pp [+0.68, +7.50], p=0.020 vs H2O-Q4+Replay 0.490, +16.1 pp vs KeyDiff 0.370). Meanwhile CF-Count-Realloc clears H6 on RULER-6 (0.503 vs KeyDiff 0.370, +13.24 pp, p_holm=0.00006) and remains the default over CF-Phase (0.728, +4.06 pp, p_raw=0.0576, 2.02x latency) under the KEEP_COUNT_REALLOC gate.',
+  body: 'Under the locked 12.5% (8x) per-session cap, moving from CF-Witness to CF-Witness+Val (adding 18 B/head Layer-0 value residuals) shifts 16K Core M4C from 0.704 to 0.691 (S2: -1.32 pp [-5.23, +2.59], p_raw=0.512) while raising the 16K RULER-6 mean from 0.508 to 0.531 (+2.3 pp; 83.1% of Full KV 0.639; S4: +4.09 pp [+0.68, +7.50], p=0.020 vs H2O-Q4+Replay 0.490, +16.1 pp vs replay-free KeyDiff 0.370). Meanwhile replay-enabled CF-Count-Realloc clears H6 against replay-free KeyDiff on RULER-6 (0.503 vs 0.370, +13.24 pp, p_holm=0.00006) and remains the default over CF-Phase (0.728, +4.06 pp, p_raw=0.0576, 2.02x summed wall_sec gate) under KEEP_COUNT_REALLOC.',
 } as const;
 
 export type ProductionMetricItem = {
@@ -465,13 +465,13 @@ export const PRODUCTION_CASE_STUDY = {
     },
     {
       id: 'ram_headroom',
-      label: 'Free RAM / Rank (15K to 64K)',
+      label: 'Post-Wave Rank-0 MemAvailable',
       value: '21.11 to 21.39 GiB',
-      detail: '21.39 GiB at 15K C=16 (+4.62 GiB vs stock BF16 16.77 GiB), 21.24 GiB at 32K C=4, and 21.11 GiB at 64K C=4',
+      detail: 'Measured rank-0 MemAvailable directly: 21.39 GiB at 15K C=16 (vs 19.95 GiB dd0a1f7, 16.77 GiB Stock BF16 after an extra C=8 wave), 21.24 GiB at 32K C=4, and 21.11 GiB at 64K C=4',
     },
   ] as readonly ProductionMetricItem[],
   matchedWavesNote:
-    'Pure-CF ea91082 (S=16 / CAP=262K, 128K striped archive, TP_SHARD_COMPACT=1) matched head-to-head against Stock BF16 with zero general MLA/mHC engine speedups mixed in. At 64K C=4, end-to-end throughput is comparable to Stock BF16 (7.35 vs 6.93 tok/s from 512 vs 460 completion tokens over 69.69 vs 66.41 s wall time), while decode-window throughput rises +22.7% and observed 64K retrieval improves from 0/4 to match Stock BF16 (1/4).',
+    'Pure-CF ea91082 (S=16 / CAP=262K, 128K striped archive, TP_SHARD_COMPACT=1) matched head-to-head against Stock BF16 with zero general MLA/mHC engine speedups mixed in. At 15K-32K, TTFT is +12-15% higher under folding. At 64K C=4, both arms returned 1/4 visible hits; unequal completion lengths (512 vs 460 tokens over 69.69 vs 66.41 s) and one wave per arm preclude an E2E speed ranking, while decode-window throughput rises +22.7%. Post-wave rank-0 MemAvailable is reported directly rather than as a cross-arm consumption delta (Stock BF16 ran an extra C=8 wave before 15K C=16).',
   matchedWaves: [
     {
       id: 'wave_15k_c16',
@@ -486,7 +486,7 @@ export const PRODUCTION_CASE_STUDY = {
       needles: '16/16',
       needlesCompare: '100% verbatim',
       freeRam: '21.39 GiB',
-      freeRamCompare: '+4.62 GiB vs BF16 16.77 GiB',
+      freeRamCompare: 'rank-0 MemAvail (BF16 16.77 GiB)',
     },
     {
       id: 'wave_32k_c4',
@@ -509,7 +509,7 @@ export const PRODUCTION_CASE_STUDY = {
       decWinCf: '38.44',
       decWinCompare: '+22.7% vs 31.34',
       e2eCf: '7.35',
-      e2eCompare: 'vs 6.93 (comparable E2E)',
+      e2eCompare: 'vs 6.93 (no E2E ranking; 512 vs 460 tok)',
       sumCf: '92.77',
       sumCompare: '+35.5% vs 68.45',
       ttftP50: '63.06s',

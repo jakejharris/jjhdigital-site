@@ -69,21 +69,21 @@ const archivedCfv1Entries = datasetEntries.filter(
 
 const CFV2_SECTION_META: Record<string, { title: string; note: string }> = {
   qwen2_5_3b: {
-    title: 'v05 pre-registration development: CFv2 4K',
-    note: 'v05 pre-registration development reference · Qwen2.5-3B (GQA 8:1) · N=24 · L=4096 · Full KV 144.4 MiB.',
+    title: 'v05 development: CFv2 4K',
+    note: 'v05 development reference · Qwen2.5-3B (GQA 8:1) · N=24 · L=4096 · Full KV 144.4 MiB.',
   },
   qwen2_5_3b_16k: {
-    title: 'v05 pre-registration development: CFv2 16K',
-    note: 'v05 pre-registration development reference · Qwen2.5-3B (GQA 8:1) · N=12 · L=16384 · Full KV 576.5 MiB.',
+    title: 'v05 development: CFv2 16K',
+    note: 'v05 development reference · Qwen2.5-3B (GQA 8:1) · N=12 · L=16384 · Full KV 576.5 MiB.',
   },
 };
 
 const CFV1_SECTION_TITLES: Record<string, string> = {
-  qwen2_5_7b: 'v05 pre-registration CFv1: Qwen2.5-7B (4K)',
-  qwen2_5_7b_8k: 'v05 pre-registration CFv1: Qwen2.5-7B (8K)',
-  qwen2_5_7b_16k: 'v05 pre-registration CFv1: Qwen2.5-7B (16K)',
-  smollm2_1_7b: 'v05 pre-registration CFv1: SmolLM2-1.7B-Instruct (4K)',
-  smollm2_1_7b_8k: 'v05 pre-registration CFv1: SmolLM2-1.7B-Instruct (8K)',
+  qwen2_5_7b: 'v05 development CFv1: Qwen2.5-7B (4K)',
+  qwen2_5_7b_8k: 'v05 development CFv1: Qwen2.5-7B (8K)',
+  qwen2_5_7b_16k: 'v05 development CFv1: Qwen2.5-7B (16K)',
+  smollm2_1_7b: 'v05 development CFv1: SmolLM2-1.7B-Instruct (4K)',
+  smollm2_1_7b_8k: 'v05 development CFv1: SmolLM2-1.7B-Instruct (8K)',
 };
 
 function renderResultsTable(
@@ -168,8 +168,8 @@ function renderResultsTable(
 
       <p className="paper-digest-full">
         {isFullSha256
-          ? 'v05 pre-registration split digest (SHA-256): '
-          : 'v05 pre-registration split ID (16-char digest prefix): '}
+          ? 'v05 development split digest (SHA-256): '
+          : 'v05 development split ID (16-char digest prefix): '}
         <code>{ds.splitDigest}</code>
       </p>
     </section>
@@ -202,11 +202,11 @@ const structuredData = {
       '@id': `${pageUrl}#dataset-${key}`,
       name: ds.label,
       description:
-        'v05 pre-registration development benchmark comparing Context Folding against capped and uncompressed O(L) KV baselines under strict byte matching and query-blind doc_then_query evaluation.',
+        'v05 development benchmark comparing Context Folding against capped and uncompressed O(L) KV baselines under strict byte matching and query-blind doc_then_query evaluation.',
       url: pageUrl,
       identifier: ds.splitDigest,
       creator: { '@id': SITE_IDS.organization },
-      measurementTechnique: `v05 pre-registration development, strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
+      measurementTechnique: `v05 development, strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
     })),
     breadcrumbList(pageUrl, [
       { name: site.name, item: site.url },
@@ -486,7 +486,7 @@ export default function ContextFoldingPaperPage() {
         {/* v05 Pre-Registration Development Reference Tables backing the 3D Pareto Explorer */}
         {primaryCfv2Entries.map(([key, ds]) => {
           const meta = CFV2_SECTION_META[key];
-          const heading = meta?.title ?? `v05 pre-registration development (${ds.label})`;
+          const heading = meta?.title ?? `v05 development (${ds.label})`;
           const note = meta?.note ?? `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
           return renderResultsTable(key, ds, heading, note, 'h2');
         })}
@@ -497,13 +497,13 @@ export default function ContextFoldingPaperPage() {
             id="cfv1-scaling-archive"
             testId="cfv1-disclosure"
             eyebrow="V05 PRE-REGISTRATION DEVELOPMENT · CFV1 ARCHIVE"
-            title={`v05 pre-registration CFv1 scaling (${archivedCfv1Entries.length} runs)`}
+            title={`v05 development CFv1 scaling (${archivedCfv1Entries.length} runs)`}
             meta="Qwen2.5-7B (4K / 8K / 16K) · SmolLM2-1.7B-Instruct (4K / 8K) · Archived prior to CFv2"
             openLabel={`Show ${archivedCfv1Entries.length} tables`}
             closeLabel={`Hide ${archivedCfv1Entries.length} tables`}
           >
             {archivedCfv1Entries.map(([key, ds]) => {
-              const heading = CFV1_SECTION_TITLES[key] ?? `v05 pre-registration CFv1: ${ds.label}`;
+              const heading = CFV1_SECTION_TITLES[key] ?? `v05 development CFv1: ${ds.label}`;
               const note = `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
               return renderResultsTable(key, ds, heading, note, 'h3');
             })}

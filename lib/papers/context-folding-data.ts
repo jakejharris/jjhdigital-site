@@ -91,7 +91,7 @@ export const MODEL_LINKS = {
 export const METHOD_GUIDES: Record<string, MethodGuide> = {
   hybrid_novel: {
     explainer:
-      'v05 pre-registration development (CFv1): pairs surprisal-guided atomic span preservation (Pillar 1) with a folded recurrent state (Pillar 2) under a configured per-session KV cap.',
+      'v05 development (CFv1): pairs surprisal-guided atomic span preservation (Pillar 1) with a folded recurrent state (Pillar 2) under a configured per-session KV cap.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -99,7 +99,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf2_c2c_calibrated: {
     explainer:
-      'v05 pre-registration development: 4-bit Hadamard KV mass store paired with document-only quenched Fenton-Wilkinson + 4-band Bessel readout. Reached 78.0% 4K macro (7.19x, 11.81 PPL) and 62.4% 16K macro (12.65 PPL; differs from CFv2 Unified 64.9% and trails H2O-Q4 12.44 PPL) with zero learned parameters.',
+      'v05 development: 4-bit Hadamard KV mass store paired with document-only quenched Fenton-Wilkinson + 4-band Bessel readout. Reached 78.0% 4K macro (7.19x, 11.81 PPL) and 62.4% 16K macro (12.65 PPL; differs from CFv2 Unified 64.9% and trails H2O-Q4 12.44 PPL) with zero learned parameters.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -107,7 +107,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf2_c2b_unified: {
     explainer:
-      'v05 pre-registration development: zero-parameter RHT-Q4 mass store with spectral-RoPE Ward merging and pinned atoms-win replay. Recorded 64.9% 16K macro (8.19x, 79.2% retrieval, 76.1% aggregation, 12.71 PPL), differing from CFv2 Calibrated (62.4% macro, 12.65 PPL).',
+      'v05 development: zero-parameter RHT-Q4 mass store with spectral-RoPE Ward merging and pinned atoms-win replay. Recorded 64.9% 16K macro (8.19x, 79.2% retrieval, 76.1% aggregation, 12.71 PPL), differing from CFv2 Calibrated (62.4% macro, 12.65 PPL).',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -115,7 +115,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   kvmerger_cosine: {
     explainer:
-      'v05 pre-registration development baseline: merges adjacent keys by cosine similarity with Gaussian weights. Under query-blind byte matching, post-RoPE phase cancellation drops it to 21.2% macro at 4K and 18.3% at 16K.',
+      'v05 development baseline: merges adjacent keys by cosine similarity with Gaussian weights. Under query-blind byte matching, post-RoPE phase cancellation drops it to 21.2% macro at 4K and 18.3% at 16K.',
     references: [
       {
         label: 'KVMerger paper (arXiv:2407.08454)',
@@ -126,7 +126,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   h2o_q4: {
     explainer:
-      'v05 pre-registration development control pairing 4-bit RHT-Q4 storage with age-normalized H2O eviction (zero folding, zero replay): 44.1% 4K macro (11.68 PPL) and 40.4% 16K macro (rounded from task means; 0.403 in v08) with 12.44 16K PPL.',
+      'v05 development control pairing 4-bit RHT-Q4 storage with age-normalized H2O eviction (zero folding, zero replay): 44.1% 4K macro (11.68 PPL) and 40.4% 16K macro (rounded from task means; 0.403 in v08) with 12.44 16K PPL.',
     references: [
       {
         label: 'H2O paper (arXiv:2306.14048)',
@@ -137,7 +137,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   kivi_2bit: {
     explainer:
-      'v05 pre-registration development baseline: strict-byte reimplementation of KIVI 2-bit asymmetric quantization (per-channel keys, per-token values, group size 128), reaching 22.9% macro at 4K (19.28 PPL) and 19.9% at 16K (25.04 PPL).',
+      'v05 development baseline: strict-byte reimplementation of KIVI 2-bit asymmetric quantization (per-channel keys, per-token values, group size 128), reaching 22.9% macro at 4K (19.28 PPL) and 19.9% at 16K (25.04 PPL).',
     references: [
       {
         label: 'KIVI paper (arXiv:2402.02750)',
@@ -148,7 +148,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   d2o_merge: {
     explainer:
-      'v05 pre-registration development baseline: strict-byte reimplementation of Dynamic Discriminative Operations (D2O), merging evicted KV entries via exponential-cosine weights (21.9% macro at 4K, 21.2% at 16K).',
+      'v05 development baseline: strict-byte reimplementation of Dynamic Discriminative Operations (D2O), merging evicted KV entries via exponential-cosine weights (21.9% macro at 4K, 21.2% at 16K).',
     references: [
       {
         label: 'D2O paper (arXiv:2406.13035)',
@@ -308,7 +308,7 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     id: 'count-realloc-core-ruler',
     title: 'Count-Only Reallocation & 16K Tradeoff',
     summary:
-      'Real-token RHT-Q4 leaders store conserved integer counts n_i >= 1 (sum n_i = N) with default softmax bias log(1 + (n - 1) exp(beta)) using document-only beta frozen before questions. Across four validation documents, count-only readout achieved 88.7% of CF-Phase output-L2 reduction over log n, letting CF-Count-Realloc add ~7% more standard-layer slots.',
+      'Real-token RHT-Q4 leaders store conserved integer counts n_i >= 1 (sum n_i = N) with default softmax bias log(1 + (n - 1) exp(beta)) using document-only beta frozen before questions. Across four validation documents, count-only readout achieved 88.8% of CF-Phase output-L2 reduction over log n, letting CF-Count-Realloc add ~7% more standard-layer slots.',
     facts: [
       'Locked 4K N=64 Core (Qwen2.5-3B-Instruct, 15% cap): CF-Count-Realloc 0.788 M4C vs H2O-Q4+Replay 0.736 (+5.17 pp [+0.57, +9.73], p_raw=0.0360, p_holm=0.1102; Full KV 0.893).',
       'Locked 16K tradeoff (12.5% cap): CF-Witness -> CF-Witness+Val shifts 16K Core M4C 0.704 -> 0.691 (S2: -1.32 pp) while lifting RULER-6 mean 0.508 -> 0.531 (S4: +4.09 pp vs H2O-Q4+Replay 0.490, 83.1% of Full KV 0.639).',
@@ -332,9 +332,9 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     summary:
       'All four confirmatory N=64 suites (18/18 shards, 64 items/task) are locked across Qwen2.5-3B-Instruct (4K Core, 16K Core, 16K RULER-6) and SmolLM2-1.7B-Instruct (4K Core), alongside matched pure-CF ERNIE-5.5 benchmarks (ea91082) on 4x DGX Spark TP=4.',
     facts: [
-      'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.989) tie on M4C; CF reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and saves -0.22 PPL (7.77 vs 7.99).',
-      'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, 21.11 to 21.39 GiB free RAM/rank (+4.62 GiB vs BF16 at 15K C=16), comparable E2E throughput at 64K C=4 (7.35 vs 6.93 tok/s across 512 vs 460 tokens over 69.69 vs 66.41 s), Dec-Win +22.7%, Sum +35.5%, and 64K retrieval improved to match Stock BF16 (1/4).',
-      'The interactive 3D Pareto explorer and archived tables below preserve v05 pre-registration development sweeps.',
+      'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.989) tie on M4C; CF reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (7.77 vs 7.99, unrounded delta).',
+      'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, post-wave rank-0 MemAvailable 21.39 GiB at 15K C=16 (vs 19.95 GiB dd0a1f7, 16.77 GiB Stock BF16 after an extra C=8 wave), +12-15% TTFT at 15K-32K, and at 64K C=4 both arms returned 1/4 visible hits with unequal completions (512 vs 460 tok over 69.69 vs 66.41 s, precluding an E2E ranking) while Dec-Win rises +22.7%.',
+      'The interactive 3D Pareto explorer and archived tables below preserve v05 development sweeps.',
     ],
   },
 ];

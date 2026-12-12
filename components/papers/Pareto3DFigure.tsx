@@ -359,8 +359,8 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
             </span>
             <span className="specimen-bar-sub">
               {activeDataset.sampleCount
-                ? `v05 pre-registration development · N=${activeDataset.sampleCount}`
-                : 'v05 pre-registration development'}
+                ? `v05 development · N=${activeDataset.sampleCount}`
+                : 'v05 development'}
             </span>
           </div>
           <div

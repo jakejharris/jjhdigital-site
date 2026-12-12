@@ -892,7 +892,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
 
     await guideTabs.nth(1).click();
     await expect(guideTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('88.7%');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('88.8%');
 
     await guideTabs.nth(1).press('ArrowRight');
     await expect(guideTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
@@ -1556,12 +1556,12 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.goto('/papers/context-folding');
     await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
 
-    // Primary v05 pre-registration CFv2 headings are immediately visible and unmistakably labeled.
+    // Primary v05 development CFv2 headings are immediately visible and unmistakably labeled.
     await expect(
-      page.getByRole('heading', { level: 2, name: 'v05 pre-registration development: CFv2 4K' }),
+      page.getByRole('heading', { level: 2, name: 'v05 development: CFv2 4K' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { level: 2, name: 'v05 pre-registration development: CFv2 16K' }),
+      page.getByRole('heading', { level: 2, name: 'v05 development: CFv2 16K' }),
     ).toBeVisible();
 
     // CFv1 archive starts collapsed cleanly with aria-expanded="false".
@@ -1569,20 +1569,20 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const toggle = page.getByTestId('cfv1-disclosure-toggle');
     await expect(disclosure).toHaveAttribute('data-open', 'false');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toContainText('v05 pre-registration CFv1 scaling (5 runs)');
+    await expect(toggle).toContainText('v05 development CFv1 scaling (5 runs)');
     await expect(toggle).toContainText('Show 5 tables');
 
-    // Clicking toggles open revealing all 5 CFv1 tables with explicit v05 pre-registration headings.
+    // Clicking toggles open revealing all 5 CFv1 tables with explicit v05 development headings.
     await toggle.click();
     await expect(disclosure).toHaveAttribute('data-open', 'true');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(toggle).toContainText('Hide 5 tables');
     for (const heading of [
-      'v05 pre-registration CFv1: Qwen2.5-7B (4K)',
-      'v05 pre-registration CFv1: Qwen2.5-7B (8K)',
-      'v05 pre-registration CFv1: Qwen2.5-7B (16K)',
-      'v05 pre-registration CFv1: SmolLM2-1.7B-Instruct (4K)',
-      'v05 pre-registration CFv1: SmolLM2-1.7B-Instruct (8K)',
+      'v05 development CFv1: Qwen2.5-7B (4K)',
+      'v05 development CFv1: Qwen2.5-7B (8K)',
+      'v05 development CFv1: Qwen2.5-7B (16K)',
+      'v05 development CFv1: SmolLM2-1.7B-Instruct (4K)',
+      'v05 development CFv1: SmolLM2-1.7B-Instruct (8K)',
     ]) {
       await expect(disclosure.getByRole('heading', { level: 3, name: heading })).toBeVisible();
     }
@@ -1704,7 +1704,7 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       await expect(guidePanels.nth(i)).toBeVisible();
     }
     await expect(page.locator('.concept-guide')).toContainText('6.4x logit MAE');
-    await expect(page.locator('.concept-guide')).toContainText('88.7%');
+    await expect(page.locator('.concept-guide')).toContainText('88.8%');
     await expect(page.locator('.concept-guide')).toContainText('K <= M - P - U');
     await expect(page.locator('.concept-guide')).toContainText('30/30 (100%)');
 

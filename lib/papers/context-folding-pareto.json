@@ -1,6 +1,6 @@
 {
   "title": "Context Folding Compresses KV Caches",
-  "subtitle": "v05 pre-registration development 3D Pareto Explorer (strict measured bytes, query-blind doc_then_query)",
+  "subtitle": "v05 development 3D Pareto Explorer (strict measured bytes, query-blind doc_then_query)",
   "axes": {
     "x": {
       "label": "KV Compression Ratio (x)",
@@ -26,7 +26,7 @@
   },
   "datasets": {
     "qwen2_5_3b": {
-      "label": "Qwen2.5-3B (GQA 8:1, v05 pre-registration development, N=24, L=4096, CFv2 + CFv1 Baselines)",
+      "label": "Qwen2.5-3B (GQA 8:1, v05 development, N=24, L=4096, CFv2 + CFv1 Baselines)",
       "status": "sealed_complete",
       "length": 4096,
       "sampleCount": 24,
@@ -46,7 +46,7 @@
           "ppl": 11.81,
           "qaExactContainment": 50,
           "hero": true,
-          "note": "v05 pre-registration development: document-only quenched Fenton-Wilkinson + 4-band Bessel calibration (0 learned params): 78.0% macro, 100.0% S-NIAH, 79.2% MK-NIAH overflow, 82.8% fwe_agg, 50.0% QA containment, 11.81 PPL at 7.19x (20.1 MiB)."
+          "note": "v05 development: document-only quenched Fenton-Wilkinson + 4-band Bessel calibration (0 learned params): 78.0% macro, 100.0% S-NIAH, 79.2% MK-NIAH overflow, 82.8% fwe_agg, 50.0% QA containment, 11.81 PPL at 7.19x (20.1 MiB)."
         },
         {
           "id": "cf2_c2b_unified",
@@ -276,7 +276,7 @@
       ]
     },
     "qwen2_5_3b_16k": {
-      "label": "Qwen2.5-3B (GQA 8:1, v05 pre-registration development, N=12, L=16384, CFv2 + CFv1 Baselines)",
+      "label": "Qwen2.5-3B (GQA 8:1, v05 development, N=12, L=16384, CFv2 + CFv1 Baselines)",
       "status": "sealed_complete",
       "length": 16384,
       "sampleCount": 12,
@@ -296,7 +296,7 @@
           "ppl": 12.71,
           "qaExactContainment": 25,
           "hero": true,
-          "note": "v05 pre-registration development at 8.19x (70.4 MiB vs 576.5 MiB Full KV): 79.2% exact retrieval, 76.1% fwe_agg, 64.9% 4-task macro (differs from CFv2 Calibrated 62.4%), 12.71 PPL; 16K multi-doc QA containment (25.0%) remains below Full KV (83.3%)."
+          "note": "v05 development at 8.19x (70.4 MiB vs 576.5 MiB Full KV): 79.2% exact retrieval, 76.1% fwe_agg, 64.9% 4-task macro (differs from CFv2 Calibrated 62.4%), 12.71 PPL; 16K multi-doc QA containment (25.0%) remains below Full KV (83.3%)."
         },
         {
           "id": "cf2_c2c_calibrated",
@@ -311,7 +311,7 @@
           "ppl": 12.65,
           "qaExactContainment": 25,
           "hero": false,
-          "note": "v05 pre-registration development at 8.19x (70.4 MiB): 75.0% exact retrieval, 74.4% fwe_agg, 25.0% QA containment, 62.4% 4-task macro, 12.65 PPL (H2O-Q4 reaches 12.44 PPL)."
+          "note": "v05 development at 8.19x (70.4 MiB): 75.0% exact retrieval, 74.4% fwe_agg, 25.0% QA containment, 62.4% 4-task macro, 12.65 PPL (H2O-Q4 reaches 12.44 PPL)."
         },
         {
           "id": "full_kv",
@@ -341,7 +341,7 @@
           "ppl": 12.44,
           "qaExactContainment": 16.7,
           "hero": false,
-          "note": "v05 pre-registration development: matched 4-bit RHT-Q4 storage + age-normalized H2O eviction at 16K (72.0 MiB, 8.01x): 8.3% s_niah, 75.0% mk_niah_overflow, 61.4% fwe_agg, 16.7% QA containment, 40.4% 4-task macro (rounded from task means; 0.403 in v08), 12.44 PPL."
+          "note": "v05 development: matched 4-bit RHT-Q4 storage + age-normalized H2O eviction at 16K (72.0 MiB, 8.01x): 8.3% s_niah, 75.0% mk_niah_overflow, 61.4% fwe_agg, 16.7% QA containment, 40.4% 4-task macro (rounded from task means; 0.403 in v08), 12.44 PPL."
         },
         {
           "id": "hybrid_novel",
@@ -466,7 +466,7 @@
       ]
     },
     "qwen2_5_7b": {
-      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 pre-registration development, N=24, L=4096)",
+      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 development, N=24, L=4096)",
       "status": "sealed_complete",
       "length": 4096,
       "sampleCount": 24,
@@ -485,7 +485,7 @@
           "macro": 47,
           "ppl": 13.34,
           "hero": true,
-          "note": "v05 pre-registration development (CFv1): 77.2% fwe_agg, 54.2% S-NIAH, 47.0% 4-task macro, 13.34 PPL at 7.37x (30.5 MiB capped KV budget)."
+          "note": "v05 development (CFv1): 77.2% fwe_agg, 54.2% S-NIAH, 47.0% 4-task macro, 13.34 PPL at 7.37x (30.5 MiB capped KV budget)."
         },
         {
           "id": "full_kv",
@@ -574,7 +574,7 @@
       ]
     },
     "qwen2_5_7b_8k": {
-      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 pre-registration development, N=16, L=8192)",
+      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 development, N=16, L=8192)",
       "status": "sealed_complete",
       "length": 8192,
       "sampleCount": 16,
@@ -593,7 +593,7 @@
           "macro": 31.6,
           "ppl": 12.31,
           "hero": true,
-          "note": "v05 pre-registration development (CFv1): 31.6% 4-task macro at 8.62x compression (52.1 MiB, 11.6% of Full KV); 37.5% S-NIAH; 51.7% fwe_agg."
+          "note": "v05 development (CFv1): 31.6% 4-task macro at 8.62x compression (52.1 MiB, 11.6% of Full KV); 37.5% S-NIAH; 51.7% fwe_agg."
         },
         {
           "id": "full_kv",
@@ -654,7 +654,7 @@
       ]
     },
     "qwen2_5_7b_16k": {
-      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 pre-registration development, N=12, L=16384)",
+      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 development, N=12, L=16384)",
       "status": "sealed_complete",
       "length": 16384,
       "sampleCount": 12,
@@ -734,7 +734,7 @@
       ]
     },
     "smollm2_1_7b": {
-      "label": "SmolLM2-1.7B-Instruct (Full MHA, v05 pre-registration development, N=24, L=4096)",
+      "label": "SmolLM2-1.7B-Instruct (Full MHA, v05 development, N=24, L=4096)",
       "status": "sealed_complete",
       "splitDigest": "b22162c6d146c9d10f5ae9edc9561691d3124ceee0080b54c7156c9f7e7d8d88",
       "fullKvMib": 773,
@@ -751,7 +751,7 @@
           "macro": 34.3,
           "ppl": 13.77,
           "hero": true,
-          "note": "v05 pre-registration development (CFv1): 38.5% fwe_agg, 41.7% retrieval, 34.3% 4-task macro, 13.77 PPL at 7.80x (99.1 MiB capped KV budget)."
+          "note": "v05 development (CFv1): 38.5% fwe_agg, 41.7% retrieval, 34.3% 4-task macro, 13.77 PPL at 7.80x (99.1 MiB capped KV budget)."
         },
         {
           "id": "full_kv",
@@ -884,7 +884,7 @@
       "sampleCount": 24
     },
     "smollm2_1_7b_8k": {
-      "label": "SmolLM2-1.7B-Instruct (Full MHA, v05 pre-registration development, N=16, L=8192)",
+      "label": "SmolLM2-1.7B-Instruct (Full MHA, v05 development, N=16, L=8192)",
       "status": "sealed_complete",
       "length": 8192,
       "sampleCount": 16,
@@ -903,7 +903,7 @@
           "macro": 16.8,
           "ppl": 13.4,
           "hero": true,
-          "note": "v05 pre-registration development (CFv1): 16.8% 4-task macro at 8.78x compression (175.6 MiB, 11.4% of Full KV); 25.0% MK-NIAH overflow."
+          "note": "v05 development (CFv1): 16.8% 4-task macro at 8.78x compression (175.6 MiB, 11.4% of Full KV); 25.0% MK-NIAH overflow."
         },
         {
           "id": "full_kv",
