@@ -213,7 +213,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         ppl: 7.99,
         tasks: { sNiah: 0.922, mkNiah: 0.594, fweAgg: 0.817, qa: 0.578 },
         deltaNote:
-          'H4 vs CF-Count-Realloc: +4.06 pp [-0.03, +8.18], p_raw=0.0576, p_holm=0.1153; 2.02x latency (83.34s vs 39.53s) -> gate decision KEEP_COUNT_REALLOC',
+          'H4 vs CF-Count-Realloc: +4.06 pp [-0.03, +8.18], p_raw=0.0576, p_holm=0.1153; promotion-gate latency 2.02x, median TTFT 83.34s vs 39.53s (2.11x) -> gate KEEP_COUNT_REALLOC',
       },
       {
         id: 'cf_witness',
@@ -359,7 +359,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
     lockStatus: 'Locked · 18/18 shards · N=64/task',
     metricHeader: 'M4C',
     showPplColumn: true,
-    note: 'SmolLM2-1.7B-Instruct (Full MHA) · 64 items/task · 15% per-session cap · H3 is an honest tie between CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572; +0.05 pp [-5.08, +5.14], p_holm=0.989); CF-Count-Realloc reaches 96.7% of Full KV (0.591), wins 3/4 tasks, and saves -0.22 PPL.',
+    note: 'SmolLM2-1.7B-Instruct (Full MHA) · 64 items/task · 15% per-session cap · H3 is an honest tie between CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572; +0.05 pp [-5.08, +5.14], p_holm=0.989); CF-Count-Realloc reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and saves -0.22 PPL.',
     rows: [
       {
         id: 'full_kv',
@@ -379,7 +379,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         ppl: 7.77,
         tasks: { sNiah: 0.969, mkNiah: 0.406, fweAgg: 0.336, qa: 0.578 },
         deltaNote:
-          'H3 honest tie vs H2O-Q4+Replay: +0.05 pp [-5.08, +5.14], p_holm=0.989; 96.7% of Full KV (0.591); wins 3/4 tasks + -0.22 lower PPL (7.77 vs 7.99)',
+          'H3 honest tie vs H2O-Q4+Replay: +0.05 pp [-5.08, +5.14], p_holm=0.989; ~96.8% of Full KV (0.591); wins 3/4 tasks + -0.22 lower PPL (7.77 vs 7.99)',
       },
       {
         id: 'h2o_q4_replay',
@@ -453,7 +453,7 @@ export const PRODUCTION_CASE_STUDY = {
       id: 'recovery_archive',
       label: 'Striped Recovery Archive',
       value: '128K tokens',
-      detail: 'TP-striped 128K recovery archive across 4 ranks (resolves the earlier 32K-tape 0/4 miss at 64K C=4)',
+      detail: 'TP-striped 128K recovery archive configured across 4 ranks',
     },
   ] as readonly ProductionMetricItem[],
   shortSuiteHighlights: [
@@ -514,7 +514,7 @@ export const PRODUCTION_CASE_STUDY = {
       sumCompare: '+35.5% vs 68.45',
       ttftP50: '63.06s',
       needles: '1/4',
-      needlesCompare: '= BF16 1/4 (resolves 32K-tape 0/4 miss)',
+      needlesCompare: '= BF16 1/4 parity',
       freeRam: '21.11 GiB',
       freeRamCompare: 'per rank after wave',
       highlight: true,
