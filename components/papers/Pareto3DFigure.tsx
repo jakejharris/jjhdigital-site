@@ -358,7 +358,9 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
               Benchmark · Model &amp; Context
             </span>
             <span className="specimen-bar-sub">
-              {activeDataset.sampleCount ? `Sealed blind_test · N=${activeDataset.sampleCount}` : 'Sealed blind_test'}
+              {activeDataset.sampleCount
+                ? `Earlier sealed 3D explorer · N=${activeDataset.sampleCount}`
+                : 'Earlier sealed 3D explorer'}
             </span>
           </div>
           <div
@@ -757,9 +759,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       )}
 
       <p className="specimen-caption">
-        Drag to orbit, pinch or scroll to zoom. Hover a pillar to reveal its label, click a pillar
-        to pin it, or click any floating label for full details. Hover or tap the frontier ridge
-        to read its tradeoffs.
+        Earlier sealed 3D Pareto explorer across seven model-context grids (ready for confirmatory
+        3D points once final runs lock). Drag to orbit, pinch or scroll to zoom. Hover a pillar to
+        reveal its label, click a pillar to pin it, or click any floating label for full details.
+        Hover or tap the frontier ridge to read its tradeoffs.
       </p>
     </section>
   );

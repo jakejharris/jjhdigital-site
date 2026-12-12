@@ -1454,11 +1454,18 @@ button.homepage-email-button {
   font-variant-numeric: tabular-nums;
 }
 
-.paper-protocol-models {
+.paper-protocol-models,
+.paper-protocol-author,
+.paper-protocol-artifacts {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 6px;
+  gap: 0 12px;
+}
+
+.paper-artifact-pending {
+  display: inline-flex;
+  align-items: center;
 }
 
 .paper-protocol-link {
@@ -3410,6 +3417,153 @@ button.homepage-email-button {
   color: var(--homepage-body);
 }
 
+/* Confirmatory N=64 Results, TBD Pills, Tradeoff Callout, & Production Case Study */
+.paper-confirmatory-suite {
+  margin-top: 64px;
+}
+
+.paper-results-confirmatory {
+  margin-top: 40px;
+}
+
+.paper-section-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.paper-lock-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 24%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--homepage-body);
+  white-space: nowrap;
+}
+
+.paper-tbd-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 28%, transparent);
+  background: color-mix(in srgb, var(--homepage-ink) 5%, var(--homepage-background, #f6f4ee));
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--homepage-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.paper-tbd-inline {
+  color: var(--homepage-body);
+  font-style: italic;
+}
+
+.table-comparison-cell {
+  max-width: 44ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--homepage-body);
+}
+
+.paper-editorial-callout {
+  margin-top: 40px;
+  padding: 20px 24px;
+  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 20%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--homepage-ink) 20%, transparent);
+  border-left: 2px solid var(--homepage-accent);
+  background: color-mix(in srgb, var(--homepage-ink) 3%, var(--homepage-background, #f6f4ee));
+}
+
+.paper-callout-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--homepage-body);
+  margin-bottom: 6px;
+}
+
+.paper-callout-title {
+  margin: 0;
+  font-size: clamp(20px, 2.5vw, 28px);
+  font-weight: 400;
+  line-height: 1.16;
+  letter-spacing: -0.015em;
+  color: var(--homepage-ink);
+}
+
+.paper-callout-body {
+  margin: 12px 0 0;
+  max-width: 62ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--homepage-body);
+}
+
+.paper-case-study {
+  margin-top: 64px;
+  padding-top: 40px;
+  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 22%, transparent);
+}
+
+.paper-case-scope {
+  margin: 12px 0 0;
+  display: inline-block;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--homepage-accent) 55%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--homepage-ink);
+  background: color-mix(in srgb, var(--homepage-accent) 7%, var(--homepage-background, #f6f4ee));
+}
+
+.paper-case-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 24px 0 0;
+  padding: 20px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 18%, transparent);
+}
+
+.paper-case-metric {
+  min-width: 0;
+}
+
+.paper-case-metric dt {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--homepage-body);
+}
+
+.paper-case-metric dd {
+  margin: 6px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--homepage-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.paper-case-metric-detail {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--homepage-body);
+}
+
 .paper-digest-full {
   margin: 24px 0 0;
   font-size: 13px;
@@ -3493,8 +3647,15 @@ button.homepage-email-button {
     font-size: 15px;
     line-height: 1.5;
   }
+  .paper-protocol {
+    margin-top: 16px;
+    padding-top: 16px;
+    gap: 8px 20px;
+  }
   .specimen-figure,
-  .specimen-figure-loading,
+  .specimen-figure-loading {
+    margin-top: 32px;
+  }
   .mechanism-section,
   .concept-guide,
   .paper-results,
@@ -3542,6 +3703,16 @@ button.homepage-email-button {
   .mechanism-tablist .specimen-btn,
   .concept-guide-tablist .concept-guide-tab {
     flex: 0 0 auto;
+  }
+  .paper-editorial-callout {
+    padding: 16px;
+  }
+  .paper-case-metrics {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .paper-case-metric dd {
+    font-size: 19px;
   }
   .table-method-note {
     display: none;

@@ -1,4 +1,7 @@
 import rawData from './context-folding-pareto.json';
+import { PAPER_PDF_URL } from './context-folding-v09';
+
+export { PAPER_PDF_URL };
 
 export type ParetoAxis = {
   label: string;
@@ -48,9 +51,6 @@ export type ParetoData = {
 };
 
 export const contextFoldingParetoData = rawData as ParetoData;
-
-// Drop in a published PDF or arXiv URL to turn the header and method slots into live links.
-export const PAPER_PDF_URL: string | null = null;
 
 export type MethodReference = {
   label: string;
@@ -294,44 +294,47 @@ export type ConceptGuideTopic = {
 
 export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
   {
-    id: 'kv-cache-basics',
-    title: 'KV Cache Basics',
+    id: 'all-buffer-byte-ledger',
+    title: 'All-Buffer Byte Ledger',
     summary:
-      'Transformers cache Key and Value vectors for every past token, so memory grows linearly O(L) with prompt length. O(1) compression caps live KV RAM at a fixed ceiling regardless of context size.',
+      'Weight-frozen, query-blind prefill accounts for every persistent buffer under one physical byte cap: the 4-bit KV leader store, per-leader metadata, and the 3 B/tok replay log all share the same budget (15% at 4K, 12.5% = 8x at 16K).',
     facts: [
-      'Full KV on SmolLM2-1.7B takes 773 MiB at 4K and scales to ~193 GiB at 1M tokens.',
-      'Qwen2.5-3B (GQA 8:1) still grows linearly from 144 MiB (4K) to 577 MiB (16K).',
-      'CFv2 holds live KV to 20.1 MiB at 4K (7.19x) and 70.4 MiB at 16K (8.19x).',
+      'Layer 0 stays in BF16 after a same-device 6.4x logit MAE sensitivity audit.',
+      'No hidden metadata or uncounted offload buffers sit outside the reported compression cap.',
+      'All baselines (H2O-Q4+Replay, KeyDiff) are evaluated under the same physical byte cap.',
     ],
   },
   {
-    id: 'three-way-tradeoff',
-    title: 'The 3-Way Tradeoff',
+    id: 'count-realloc-core-ruler',
+    title: 'Count-Only Reallocation & Core vs RULER',
     summary:
-      'Aggressive KV compression usually forces a tradeoff between RAM, verbatim needle recall, and global aggregation (counting frequent themes across the whole document). On the 3D plot, Pareto dominance means winning across all three axes at once.',
+      'Unified 4-bit RHT-Q4 real-token leaders store conserved integer counts n_i >= 1 (sum n_i = N) with document-only 1D Gauss-Newton calibration of beta_h. Exact output-error decomposition shows count-only readout captures 88.7% of output-L2 gain, so CF-Count-Realloc drops phase metadata for ~7% more leaders.',
     facts: [
-      '4K sealed: CFv2 Calibrated hits 78.0% macro (2.0x CFv1, 3.7x KVMerger; p<=0.037).',
-      '16K sealed: CFv2 Unified holds 64.9% macro (2.3x CFv1, 3.5x KVMerger).',
+      '4K N=64 Core: CF-Count-Realloc reaches 0.728 M4C (+8.7 pp vs H2O-Q4+Replay, +2.2 pp vs CF-Phase).',
+      '16K RULER-6 tradeoff: CF-Witness+Val adds Layer-0 survivor certificates and 18-byte gated value residuals, reaching 0.531 macro (83.1% of Full KV, +4.1 pp vs H2O-Q4+Replay).',
+      'CF-Phase retains 4-band RoPE phase modeling (0.685 M4C on 16K Core, 87.7% of Full KV).',
     ],
   },
   {
-    id: 'how-context-folding-works',
-    title: 'How Context Folding Works',
+    id: 'transactional-replay',
+    title: 'Transactional Replay & Conservation',
     summary:
-      'Earlier CFv1 paired 1D dynamic programming spans with a folded state; current Context Folding (CFv2) unifies 4-bit Hadamard mass storage, quenched Fenton-Wilkinson + Bessel readout, and pinned atoms-win replay.',
+      'A byte-counted 3-byte/token raw token-ID ring log pairs with CSR n-gram routing to recover rare verbatim spans on demand. Pre-validated 1:1 span re-encoding swaps keep total token counts strictly conserved without breaking the memory ceiling.',
     facts: [
-      'Zero learned parameters; transfers zero-shot to full MHA SmolLM2-1.7B (100% S-NIAH, 5.90 PPL).',
-      'Open limits: 16K multi-doc QA trails Full KV (25% vs 83.3%) and prefill awaits fused CUDA kernels.',
+      'Every replay swap obeys K <= M - P - U and K <= M - 1 before committing to live KV.',
+      'Checked count conservation enforces sum n_i = N after every eviction, merge, and replay swap.',
+      'Without replay at 4K N=64, CF-Count-Realloc still holds 0.502 M4C (+12.3 pp over H2O-Q4 no replay).',
     ],
   },
   {
-    id: 'sealed-query-blind-eval',
-    title: 'Sealed Query-Blind Eval',
+    id: 'confirmatory-production',
+    title: 'Confirmatory N=64 & Production Scale',
     summary:
-      'Every document is compressed before seeing the question (doc_then_query) under strict measured bytes and strict_byte_match=True grading on sealed held-out splits.',
+      'Confirmatory evaluation runs on untouched N=64 splits over uniform hardware across Qwen2.5-3B (4K Core, 16K Core, 16K RULER-6) and SmolLM2-1.7B (4K Core, 96.7% of Full KV), paired with a strictly pure Context Folding production case study on 4x DGX Spark TP=4 serving ERNIE-5.5.',
     facts: [
-      'All seven tabs report sealed_complete splits (L=4096 N=24, L=8192 N=16, L=16384 N=12).',
-      'Full SHA-256 split digests are published below every results table.',
+      'SmolLM2-1.7B 4K N=64: CF-Count-Realloc reaches 0.469 M4C (96.7% of Full KV, -0.22 PPL vs H2O-Q4+Replay, +35.4 pp vs KeyDiff).',
+      'CF-ERNIE-Unified (4x DGX Spark TP=4): 128K TP-striped recovery archive, S=16 CAP=262K, 20.9 to 23.5 GiB free RAM per rank, 5/5 on 64K CoW + 123K NIAH.',
+      'Earlier sealed 3D Pareto sweeps remain interactive above with full SHA-256 split digests below.',
     ],
   },
 ];

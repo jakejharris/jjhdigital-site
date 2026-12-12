@@ -27,7 +27,7 @@ const ROUTES = [
     path: '/papers',
     title: 'Papers | JJH DIGITAL',
     description:
-      'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across Qwen2.5-7B, Qwen2.5-3B, and SmolLM2-1.7B.',
+      'Research papers and confirmatory N=64 evaluations from JJH DIGITAL, featuring Context Folding: Smaller KV Caches Without Retraining across Qwen2.5-3B, SmolLM2-1.7B, and ERNIE-5.5.',
     canonical: 'https://jjhdigital.com/papers',
     ogType: 'website',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/opengraph-image/,
@@ -35,13 +35,13 @@ const ROUTES = [
   },
   {
     path: '/papers/context-folding',
-    title: 'Folding KV Caches into Fixed Memory without Retraining | JJH DIGITAL',
+    title: 'Context Folding: Smaller KV Caches Without Retraining | JJH DIGITAL',
     description:
-      'Sealed blind_test 3D Pareto frontier for Context Folding (CFv2 7.19x 4K: 78.0% macro, 100% S-NIAH; 8.19x 16K: 64.9% macro) and CFv1 scaling across Qwen2.5-3B, Qwen2.5-7B, and SmolLM2-1.7B.',
+      'Weight-frozen, query-blind KV cache compression under one all-buffer byte ledger (15% at 4K, 12.5% = 8x at 16K). Confirmatory N=64 results across Qwen2.5-3B and SmolLM2-1.7B plus pure-CF ERNIE-5.5 production serving on 4x DGX Spark TP=4.',
     canonical: 'https://jjhdigital.com/papers/context-folding',
     ogType: 'article',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,
-    ogAlt: 'Folding KV Caches into Fixed Memory without Retraining | JJH DIGITAL',
+    ogAlt: 'Context Folding: Smaller KV Caches Without Retraining | JJH DIGITAL',
   },
 ] as const;
 
@@ -221,6 +221,7 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
       const person = graph.find((n) => n['@type'] === 'Person');
       const breadcrumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
       expect(article).toMatchObject({
+        headline: 'Context Folding: Smaller KV Caches Without Retraining',
         author: [
           { '@id': 'https://jjhdigital.com/#founder' },
           { '@id': 'https://jjhdigital.com/#organization' },

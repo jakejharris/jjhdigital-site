@@ -1,47 +1,28 @@
 import { carbonOgPalette, renderEditorialOgCard } from '@/lib/og-card';
-import { contextFoldingParetoData } from '@/lib/papers/context-folding-data';
+import { PAPER_SHORT_TITLE, PAPER_SUBTITLE, PAPER_TITLE } from '@/lib/papers/context-folding-v09';
 import { site } from '@/lib/site';
 
-export const alt = `Folding KV Caches into Fixed Memory without Retraining | ${site.name}`;
+export const alt = `${PAPER_TITLE} | ${site.name}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-function getContextFoldingCardMetrics() {
-  const allDatasets = Object.values(contextFoldingParetoData.datasets);
-  const oursComps = allDatasets
-    .map((ds) => ds.points.find((pt) => pt.id === 'hybrid_novel')?.comp)
-    .filter((v): v is number => typeof v === 'number');
-
-  const minComp = Math.min(...oursComps).toFixed(1);
-  const maxComp = Math.max(...oursComps).toFixed(1);
-
-  const qwen7b = contextFoldingParetoData.datasets.qwen2_5_7b;
-  const qwen7bOurs = qwen7b.points.find((pt) => pt.id === 'hybrid_novel')!;
-
-  return {
-    compressionRange: `${minComp}x to ${maxComp}x`,
-    qwen7bAgg: `${qwen7bOurs.agg.toFixed(1)}%`,
-  };
-}
-
 export default async function ContextFoldingOpenGraphImage() {
   const p = carbonOgPalette;
-  const metrics = getContextFoldingCardMetrics();
 
   const stats = [
     {
-      value: metrics.compressionRange,
-      label: 'KV compression, 4K to 16K',
+      value: '8x',
+      label: '16K all-buffer KV compression',
       accent: false,
     },
     {
-      value: metrics.qwen7bAgg,
-      label: '7B aggregation at 4K',
+      value: '72.8%',
+      label: '4K N=64 M4C (CF-Count-Realloc)',
       accent: true,
     },
     {
-      value: 'O(1)',
-      label: 'Live KV to 1M tokens',
+      value: '0',
+      label: 'Retrained parameters',
       accent: false,
     },
   ];
@@ -68,7 +49,7 @@ export default async function ContextFoldingOpenGraphImage() {
             color: p.ink,
           }}
         >
-          Context Folding
+          {PAPER_SHORT_TITLE}
         </div>
         <div
           style={{
@@ -81,7 +62,7 @@ export default async function ContextFoldingOpenGraphImage() {
             color: p.body,
           }}
         >
-          Folding KV Caches into Fixed Memory without Retraining.
+          {`${PAPER_SUBTITLE}.`}
         </div>
 
         <div

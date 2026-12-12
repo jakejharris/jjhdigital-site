@@ -4,12 +4,13 @@ import { bodyFont, displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
 import PapersMasthead from '@/components/PapersMasthead';
 import StudioButton from '@/components/StudioButton';
+import { PAPER_TITLE } from '@/lib/papers/context-folding-v09';
 import { site } from '@/lib/site';
 import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data';
 
 const pageTitle = `Papers | ${site.name}`;
 const pageDescription =
-  'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across Qwen2.5-7B, Qwen2.5-3B, and SmolLM2-1.7B.';
+  'Research papers and confirmatory N=64 evaluations from JJH DIGITAL, featuring Context Folding: Smaller KV Caches Without Retraining across Qwen2.5-3B, SmolLM2-1.7B, and ERNIE-5.5.';
 const pageUrl = `${site.url}/papers`;
 
 export const metadata: Metadata = {
@@ -55,7 +56,7 @@ const structuredData = {
       hasPart: [
         {
           '@type': 'ScholarlyArticle',
-          name: 'Folding KV Caches into Fixed Memory without Retraining',
+          name: PAPER_TITLE,
           url: `${site.url}/papers/context-folding`,
         },
       ],
@@ -94,14 +95,15 @@ export default function PapersIndexPage() {
             <li className="paper-list-item">
               <h2 className={`paper-list-title ${displayFont.className}`}>
                 <Link href="/papers/context-folding" className="paper-list-link">
-                  Folding KV Caches into Fixed Memory without Retraining
+                  {PAPER_TITLE}
                 </Link>
               </h2>
               <p className="paper-list-summary">
-                Context Folding delivers zero-parameter KV cache compression in fixed memory,
-                evaluated on sealed query-blind benchmarks across 4K to 16K context. Reaches 78.0%
-                macro accuracy at 7.19x compression (4K) and 64.9% at 8.19x (16K), outperforming
-                prior O(1) baselines by 2x to 3.7x without retraining.
+                Weight-frozen, query-blind KV cache compression under one all-buffer physical byte
+                ledger (15% at 4K, 12.5% or 8x at 16K). On untouched N=64 confirmatory splits,
+                CF-Count-Realloc reaches 0.728 M4C at 4K (+8.7 pp over H2O-Q4+Replay),
+                CF-Witness+Val reaches 0.531 on 16K RULER-6, and pure Context Folding scales to
+                128K recovery serving on 4x DGX Spark TP=4.
               </p>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />

@@ -27,40 +27,40 @@ const STAGES: readonly StageMeta[] = [
   {
     id: 'mass-store',
     index: '01',
-    label: 'Mass Store + RHT-Q4',
-    headline: 'Pack 4-bit Hadamard KV slots with exact softmax weight',
+    label: 'RHT-Q4 Leader Store',
+    headline: 'Pack 4-bit real-token leaders with conserved counts under one byte ledger',
     caption:
-      'Hadamard rotation spreads outliers for 4-bit storage; integer multiplicity n_i adds a +log(n_i) bias so merged tokens keep their vote.',
+      'Hadamard rotation spreads outliers for 4-bit RHT-Q4 storage while Layer 0 stays in BF16 (6.4x logit MAE audit). Conserved integer counts n_i >= 1 (sum n_i = N) preserve each leader vote inside one physical cap.',
     metrics: [
-      { label: 'Strict Bytes (4K)', value: '7.19x (20.1 MiB)' },
-      { label: 'Strict Bytes (16K)', value: '8.19x (70.4 MiB)' },
-      { label: 'Learned Params', value: '0 (zero retraining)' },
+      { label: 'All-Buffer Cap (4K)', value: '15% KV (strict ledger)' },
+      { label: 'All-Buffer Cap (16K)', value: '12.5% KV (8x strict)' },
+      { label: 'Learned Params', value: '0 (weight-frozen)' },
     ],
   },
   {
     id: 'phase-readout',
     index: '02',
-    label: 'RoPE Phase & Bessel',
-    headline: 'Model RoPE phase spread instead of letting cosine merges cancel it',
+    label: 'Count-Only Reallocation',
+    headline: 'Drop phase metadata for ~7% more leaders, or model 4-band RoPE phase',
     caption:
-      'Naive cosine merging cancels opposite high-frequency RoPE phases. Context Folding models dispersion analytically with quenched Fenton-Wilkinson + 4-band Bessel calibration from the document alone.',
+      'Exact output-error decomposition shows count-only readout with document-only 1D Gauss-Newton beta_h captures 88.7% of output-L2 gain, letting CF-Count-Realloc trade phase metadata for ~7% more leaders. Optional 4-band RoPE phase (CF-Phase) prevents naive cosine cancellation via quenched Fenton-Wilkinson + Bessel calibration.',
     metrics: [
-      { label: 'CFv2 4K Sealed', value: '78.0% macro · 11.81 PPL' },
-      { label: 'KVMerger 4K', value: '21.2% macro · 15.43 PPL' },
-      { label: 'Query Leakage', value: 'Zero (doc-only fit)' },
+      { label: '4K N=64 CF-Count-Realloc', value: '0.728 M4C (+8.7 pp vs ctrl)' },
+      { label: 'Count-Only Output-L2', value: '88.7% (+~7% more leaders)' },
+      { label: 'Query Leakage', value: 'Zero (doc-only beta_h fit)' },
     ],
   },
   {
     id: 'atoms-replay',
     index: '03',
-    label: 'Pinned Atoms-Win Replay',
-    headline: 'Replay rare verbatim spans on demand while conserving mass',
+    label: 'Transactional Replay',
+    headline: 'Re-encode verbatim spans via pre-validated 1:1 swaps that conserve counts',
     caption:
-      'A tiny token-ID tape re-materializes query-triggered spans into pinned n=1 slots and deducts their count from the parent cluster.',
+      'A byte-counted 3-byte/token raw token-ID ring log with CSR n-gram routing triggers pre-validated 1:1 span re-encoding swaps obeying K <= M - P - U and K <= M - 1 with checked count conservation.',
     metrics: [
-      { label: '4K S-NIAH Recall', value: '100.0% (24/24)' },
-      { label: '4K MK-NIAH Ovf.', value: '79.2% exact' },
-      { label: 'Mass Conservation', value: 'Exact (n -> n-k + k·1)' },
+      { label: 'Replay Log Ledger', value: '3 B/tok (inside cap)' },
+      { label: 'Swap Invariants', value: 'K <= M - P - U, K <= M - 1' },
+      { label: 'Count Conservation', value: 'Exact (sum n_i = N)' },
     ],
   },
 ];
@@ -344,7 +344,7 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
           How Context Folding works
         </h2>
         <p className="paper-section-note">
-          Three zero-parameter mechanisms behind the sealed 4K and 16K results.
+          Three weight-frozen mechanisms inside one strict all-buffer physical byte ledger.
         </p>
       </div>
 
@@ -396,7 +396,7 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
                   className={phaseMode === 'cf2' ? 'specimen-btn is-active' : 'specimen-btn'}
                   onClick={() => setPhaseMode('cf2')}
                 >
-                  CFv2 Bessel
+                  CF-Phase RoPE
                 </button>
                 <button
                   type="button"
@@ -405,7 +405,7 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
                   className={phaseMode === 'naive' ? 'specimen-btn is-active' : 'specimen-btn'}
                   onClick={() => setPhaseMode('naive')}
                 >
-                  KVMerger Cosine
+                  Naive Cosine
                 </button>
               </div>
             )}
@@ -1179,7 +1179,7 @@ function PhaseReadoutSvg({ mode, elapsedMs, settled, animState }: PhaseReadoutSv
         HIGH-FREQ ROPE PHASE CIRCLE (CLUSTER TOKENS)
       </text>
       <text x="392" y="20" className="msvg-kicker">
-        SCHEMATIC BAND RETENTION ({isCf2 ? 'CFV2 BESSEL' : 'KVMERGER COSINE'})
+        SCHEMATIC BAND RETENTION ({isCf2 ? 'CF-PHASE ROPE' : 'NAIVE COSINE'})
       </text>
 
       {/* Unit circle, half-radius reference, and drafting axes */}
@@ -1367,8 +1367,8 @@ function PhaseReadoutSvg({ mode, elapsedMs, settled, animState }: PhaseReadoutSv
       </text>
       <text x="392" y="296" className="msvg-mono-muted">
         {isCf2
-          ? 'Doc-only (kappa_h, beta_h) fit · zero query leakage'
-          : 'KVMerger 4K: 27.1% retr, 0% QA, 15.43 PPL'}
+          ? 'Doc-only 1D Gauss-Newton beta_h · zero query leakage'
+          : 'Count-only drops phase metadata for ~7% more leaders'}
       </text>
     </svg>
   );
@@ -1514,7 +1514,7 @@ function AtomsReplaySvg({
       <DraftingGrid />
 
       <text x="24" y="20" className="msvg-kicker">
-        1. BOUNDED TOKEN-ID TAPE (TINY BYTE FOOTPRINT)
+        1. BYTE-COUNTED TOKEN-ID RING LOG (3 B/TOK + CSR N-GRAM)
       </text>
       <text x="736" y="20" textAnchor="end" className={replayActive ? styles.statusTextAccent : 'msvg-kicker'}>
         {statusTag}

@@ -265,10 +265,10 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       'Research notes and evaluations published by JJH DIGITAL.',
     );
     await expect(page.locator('.paper-list-title')).toContainText(
-      'Folding KV Caches into Fixed Memory without Retraining',
+      'Context Folding: Smaller KV Caches Without Retraining',
     );
     await expect(page.locator('.paper-list-summary')).toContainText(
-      'Context Folding delivers zero-parameter KV cache compression in fixed memory',
+      'Weight-frozen, query-blind KV cache compression under one all-buffer physical byte',
     );
     await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
       'href',
@@ -307,9 +307,16 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const res = await page.goto('/papers/context-folding');
     expect(res?.status()).toBe(200);
 
-    // No AI-style kicker tag, clean paper link slot, and verified Hugging Face model links in header.
+    // No AI-style kicker tag, clean author/ORCID, release artifact slots, and verified Hugging Face model links in header.
     await expect(page.locator('.paper-kicker')).toHaveCount(0);
-    await expect(page.getByTestId('paper-link-slot')).toContainText('Paper (PDF forthcoming)');
+    await expect(page.getByTestId('paper-author-slot')).toContainText('Jake Harris (JJH Digital)');
+    await expect(
+      page.locator('.paper-protocol a[href="https://orcid.org/0009-0004-4292-7223"]'),
+    ).toBeVisible();
+    await expect(page.getByTestId('paper-link-slot')).toContainText('Paper PDF (forthcoming)');
+    await expect(page.getByTestId('paper-link-slot')).toContainText('Zenodo DOI (forthcoming)');
+    await expect(page.getByTestId('paper-link-slot')).toContainText('arXiv cs.CL / cs.LG (forthcoming)');
+    await expect(page.getByTestId('paper-link-slot')).toContainText('Code & Eval (forthcoming)');
     await expect(
       page.locator('.paper-protocol a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]'),
     ).toBeVisible();
@@ -785,6 +792,22 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       ),
     ).toBeVisible();
 
+    // Confirmatory N=64 results suite and pure-CF ERNIE-5.5 production case study render cleanly.
+    const confirmatory = page.getByTestId('confirmatory-results');
+    await expect(confirmatory).toBeVisible();
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.728');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toContainText('0.685');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]')).toContainText('0.531');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]')).toContainText('0.469');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('CF-Witness+Val');
+
+    const prodStudy = page.getByTestId('production-case-study');
+    await expect(prodStudy).toBeVisible();
+    await expect(prodStudy).toContainText('128K tokens');
+    await expect(prodStudy).toContainText('S=16 · CAP=262K');
+    await expect(prodStudy).toContainText('20.9 to 23.5 GiB');
+    await expect(prodStudy).toContainText('5/5 pass');
+
     // Interactive 3-Stage Mechanism Visual switches stages and phase/replay comparison toggles cleanly.
     const mech = page.getByTestId('mechanism-diagram');
     await expect(mech).toBeVisible();
@@ -798,23 +821,23 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await mech.getByTestId('replay-mode-off').click();
     await expect(mech).toContainText('Toggle Query Replay On');
 
-    // Concept Guide tabs switch cleanly across all 4 topics (click + keyboard ArrowRight).
+    // Concept Guide tabs switch cleanly across all 4 v09 topics (click + keyboard ArrowRight).
     const guide = page.getByTestId('concept-guide');
     const guideTabs = guide.locator('[role="tab"]');
     await expect(guideTabs).toHaveCount(4);
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('193 GiB');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('6.4x logit MAE');
 
     await guideTabs.nth(1).click();
     await expect(guideTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('Pareto dominance');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('88.7%');
 
     await guideTabs.nth(1).press('ArrowRight');
     await expect(guideTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('1D dynamic programming');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('K <= M - P - U');
 
     await guideTabs.nth(3).click();
     await expect(guideTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('strict_byte_match=True');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('20.9 to 23.5 GiB');
 
     // Footer shows StudioButton links (< Back to Papers + JJH DIGITAL >) alongside click-to-reveal Email.
     const footerBack = page.locator('.paper-footer a.studio-btn[href="/papers"]');
@@ -930,6 +953,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
 
       // Switch to sealed CF2 3B 16K on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
       await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').click();
+      await page.getByTestId('pareto3d-frame').scrollIntoViewIfNeeded();
       await page.waitForTimeout(850);
       await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
       await expect(page.getByTestId('metric-agg')).toContainText('22.8%');
@@ -1562,7 +1586,7 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     const res = await page.goto('/papers/context-folding');
     expect(res?.status()).toBe(200);
     await expect(page).toHaveTitle(
-      'Folding KV Caches into Fixed Memory without Retraining | JJH DIGITAL',
+      'Context Folding: Smaller KV Caches Without Retraining | JJH DIGITAL',
     );
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
@@ -1573,19 +1597,32 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       'https://jjhdigital.com/papers/context-folding',
     );
 
-    // All four Concept Guide panels are visible and crawlable in HTML without JS.
+    // Author and ORCID surface cleanly in the paper header without JS.
+    await expect(page.getByTestId('paper-author-slot')).toContainText('Jake Harris (JJH Digital)');
+    await expect(
+      page.locator('.paper-protocol a[href="https://orcid.org/0009-0004-4292-7223"]'),
+    ).toBeVisible();
+
+    // All four v09 Concept Guide panels are visible and crawlable in HTML without JS.
     const guidePanels = page.locator('.concept-guide-panel');
     await expect(guidePanels).toHaveCount(4);
     for (let i = 0; i < 4; i++) {
       await expect(guidePanels.nth(i)).toBeVisible();
     }
-    await expect(page.locator('.concept-guide')).toContainText('193 GiB');
-    await expect(page.locator('.concept-guide')).toContainText('Pareto dominance');
-    await expect(page.locator('.concept-guide')).toContainText('1D dynamic programming');
-    await expect(page.locator('.concept-guide')).toContainText('strict_byte_match=True');
+    await expect(page.locator('.concept-guide')).toContainText('6.4x logit MAE');
+    await expect(page.locator('.concept-guide')).toContainText('88.7%');
+    await expect(page.locator('.concept-guide')).toContainText('K <= M - P - U');
+    await expect(page.locator('.concept-guide')).toContainText('20.9 to 23.5 GiB');
 
-    // Complete sealed blind_test tables (all 7: 2 CFv2 + 5 archived CFv1) are visible and readable in SSR HTML without JS.
-    await expect(page.locator('.paper-table')).toHaveCount(7);
+    // Confirmatory N=64 tables (4) + Production Table 4 refresh (1) + earlier sealed Pareto tables (7) = 12 total SSR tables.
+    await expect(page.locator('.paper-table')).toHaveCount(12);
+    await expect(page.locator('.paper-table[data-v09-table]')).toHaveCount(5);
+    await expect(page.locator('.paper-table[data-dataset]')).toHaveCount(7);
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.728');
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toContainText('0.685');
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]')).toContainText('0.531');
+    await expect(page.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]')).toContainText('0.469');
+    await expect(page.locator('.paper-table[data-v09-table="ernie_table4_refresh"]')).toContainText('TBD');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toBeVisible();
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toBeVisible();
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b"]')).toBeVisible();
@@ -1613,7 +1650,6 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('7.38x');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('66.4%');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('19.6 MiB');
-    await expect(page.locator('body')).not.toContainText(/Jake Harris/i);
 
     const schema = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
     expect(schema['@context']).toBe('https://schema.org');

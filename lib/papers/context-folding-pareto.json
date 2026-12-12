@@ -1,6 +1,6 @@
 {
-  "title": "Folding KV Caches into Fixed Memory without Retraining",
-  "subtitle": "3D Sealed Blind-Test Pareto Frontier (strict measured bytes, query-blind doc_then_query)",
+  "title": "Context Folding: Smaller KV Caches Without Retraining",
+  "subtitle": "Earlier Sealed 3D Pareto Explorer (strict measured bytes, query-blind doc_then_query)",
   "axes": {
     "x": {
       "label": "KV Compression Ratio (x)",

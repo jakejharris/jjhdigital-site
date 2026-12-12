@@ -78,8 +78,8 @@ export default function ConceptGuide({
           Guide
         </h2>
         <p className="paper-section-note">
-          Short plain-English notes on the memory bottleneck, the 3-way tradeoff, and the sealed
-          evaluation protocol.
+          Short plain-English notes on the all-buffer byte ledger, count-only reallocation,
+          transactional replay, and confirmatory N=64 plus production scale.
         </p>
       </div>
 

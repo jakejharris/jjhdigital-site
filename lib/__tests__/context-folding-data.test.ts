@@ -14,6 +14,21 @@ import {
   percentOfFullKv,
   shortPointName,
 } from '../papers/context-folding-data';
+import {
+  ARXIV_URL,
+  CODE_REPO_URL,
+  CONFIRMATORY_N64_TABLES,
+  CONFIRMATORY_PROTOCOL_SUMMARY,
+  CORE_VS_RULER_TRADEOFF,
+  PAPER_AUTHOR,
+  PAPER_SUBTITLE,
+  PAPER_TITLE,
+  PRODUCTION_CASE_STUDY,
+  RELEASE_ARTIFACT_SLOTS,
+  RELEASE_LINKS,
+  ZENODO_DOI_URL,
+  formatConfirmatoryScore,
+} from '../papers/context-folding-v09';
 
 describe('context folding sealed blind_test dataset', () => {
   it('preserves exact sealed SmolLM2-1.7B schema and all 10 methods', () => {
@@ -289,6 +304,12 @@ describe('context folding sealed blind_test dataset', () => {
 
   it('ships four plain-English Concept Guide topics with zero em dashes', () => {
     expect(CONCEPT_GUIDE_TOPICS).toHaveLength(4);
+    expect(CONCEPT_GUIDE_TOPICS.map((t) => t.id)).toEqual([
+      'all-buffer-byte-ledger',
+      'count-realloc-core-ruler',
+      'transactional-replay',
+      'confirmatory-production',
+    ]);
     for (const topic of CONCEPT_GUIDE_TOPICS) {
       expect(topic.title.trim().length).toBeGreaterThan(0);
       expect(topic.summary.trim().length).toBeGreaterThan(60);
@@ -297,6 +318,89 @@ describe('context folding sealed blind_test dataset', () => {
       for (const fact of topic.facts) {
         expect(fact).not.toContain('—');
       }
+    }
+  });
+
+  it('locks Context Folding v09 title, release link slots, confirmatory N=64 tables, and pure-CF ERNIE-5.5 case study', () => {
+    expect(PAPER_TITLE).toBe('Context Folding: Smaller KV Caches Without Retraining');
+    expect(PAPER_SUBTITLE).toBe('Smaller KV Caches Without Retraining');
+    expect(contextFoldingParetoData.title).toBe(PAPER_TITLE);
+    expect(PAPER_AUTHOR).toMatchObject({
+      name: 'Jake Harris',
+      affiliation: 'JJH Digital',
+      orcidId: '0009-0004-4292-7223',
+      orcidUrl: 'https://orcid.org/0009-0004-4292-7223',
+    });
+
+    for (const url of [PAPER_PDF_URL, ZENODO_DOI_URL, ARXIV_URL, CODE_REPO_URL]) {
+      expect(url === null || url.startsWith('https://')).toBe(true);
+    }
+    expect(RELEASE_LINKS.PAPER_PDF_URL).toBe(PAPER_PDF_URL);
+    expect(RELEASE_ARTIFACT_SLOTS.map((s) => s.key)).toEqual(['pdf', 'zenodo', 'arxiv', 'code']);
+
+    expect(CONFIRMATORY_N64_TABLES).toHaveLength(4);
+    const byId = Object.fromEntries(CONFIRMATORY_N64_TABLES.map((t) => [t.id, t]));
+
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBe(0.728);
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_phase')?.primaryMetric).toBe(0.706);
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.641);
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_count_realloc_nr')?.primaryMetric).toBe(0.502);
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'h2o_q4_nr')?.primaryMetric).toBe(0.379);
+
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.781);
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBeNull();
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_phase')?.primaryMetric).toBe(0.685);
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_fixed44')?.primaryMetric).toBe(0.663);
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness')?.primaryMetric).toBe(0.663);
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness_val')?.primaryMetric).toBe(0.644);
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBeNull();
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_nr')?.primaryMetric).toBe(0.349);
+
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.639);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness_val')?.primaryMetric).toBe(0.531);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness')?.primaryMetric).toBe(0.508);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBeNull();
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.49);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'keydiff')?.primaryMetric).toBe(0.37);
+
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.485);
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBe(0.469);
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.47);
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'keydiff')?.primaryMetric).toBe(0.115);
+
+    expect(formatConfirmatoryScore(0.728)).toBe('0.728');
+    expect(formatConfirmatoryScore(null)).toBe('TBD');
+
+    expect(PRODUCTION_CASE_STUDY.lockedMetrics).toHaveLength(4);
+    expect(PRODUCTION_CASE_STUDY.table4Slots).toHaveLength(4);
+
+    // Zero em dashes and zero private/internal host or shard codenames in public copy
+    const allCopy = [
+      PAPER_TITLE,
+      PAPER_SUBTITLE,
+      RELEASE_LINKS.RELEASE_STATUS,
+      CONFIRMATORY_PROTOCOL_SUMMARY,
+      CORE_VS_RULER_TRADEOFF.eyebrow,
+      CORE_VS_RULER_TRADEOFF.title,
+      CORE_VS_RULER_TRADEOFF.body,
+      PRODUCTION_CASE_STUDY.scopeBadge,
+      PRODUCTION_CASE_STUDY.summary,
+      ...CONFIRMATORY_N64_TABLES.flatMap((t) => [
+        t.title,
+        t.note,
+        ...t.rows.flatMap((r) => [r.method, r.regime, r.deltaNote, r.tbdLabel ?? '']),
+      ]),
+      ...PRODUCTION_CASE_STUDY.lockedMetrics.flatMap((m) => [m.label, m.value ?? '', m.detail]),
+      ...PRODUCTION_CASE_STUDY.table4Slots.flatMap((m) => [
+        m.label,
+        m.value ?? '',
+        m.detail,
+        m.tbdLabel ?? '',
+      ]),
+    ];
+    for (const text of allCopy) {
+      expect(text).not.toMatch(/[\u2012-\u2015]/);
+      expect(text).not.toMatch(/spark1|Phase C|\/home\/jake|Paper v0\d/i);
     }
   });
 });

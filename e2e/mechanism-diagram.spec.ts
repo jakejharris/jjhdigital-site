@@ -21,7 +21,16 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(mech).not.toContainText('—');
     await expect(mech).not.toContainText(/Frank-Wolfe/i);
 
-    // Stage 01: Mass Store + RHT-Q4 renders packets, RHT-Q4 gate, and zero interactive descendants inside <svg role="img">
+    // Verify v09 stage tab labels
+    await expect(mech.locator('button[data-stage="mass-store"]')).toContainText('RHT-Q4 Leader Store');
+    await expect(mech.locator('button[data-stage="phase-readout"]')).toContainText(
+      'Count-Only Reallocation',
+    );
+    await expect(mech.locator('button[data-stage="atoms-replay"]')).toContainText(
+      'Transactional Replay',
+    );
+
+    // Stage 01: RHT-Q4 Leader Store renders packets, RHT-Q4 gate, and zero interactive descendants inside <svg role="img">
     const stage1Svg = mech.getByTestId('mass-store-svg');
     await expect(stage1Svg).toBeVisible();
     await expect(
