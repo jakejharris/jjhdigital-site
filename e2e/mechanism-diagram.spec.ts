@@ -119,18 +119,19 @@ test.describe('MechanismDiagram interactive animations', () => {
       timeout: 5500,
     });
     await expect(stage3Svg.getByTestId('replay-cluster-chip')).toContainText('n = 5');
-    await expect(stage3Svg.getByTestId('replay-exact-value')).toContainText('100% exact');
+    await expect(stage3Svg.getByTestId('replay-exact-value')).toContainText('Replay slots filled 2/2');
     const onBarWidth = Number(await stage3Svg.getByTestId('replay-exact-bar').getAttribute('width'));
-    expect(onBarWidth).toBeGreaterThan(390);
+    expect(onBarWidth).toBeGreaterThan(350);
 
-    // Toggle Folded Only and verify mass restores to n = 7 and exact bar drops smoothly
+    // Toggle Folded Only and verify mass restores to n = 7 and slot-fill bar drops to 0/2
     await mech.getByTestId('replay-mode-off').click();
     await expect(stage3Svg).toHaveAttribute('data-replay-active', 'false');
     await page.waitForTimeout(480);
     await expect(stage3Svg.getByTestId('replay-cluster-chip')).toContainText('n = 7');
     await expect(stage3Svg.getByTestId('replay-slot-a')).toHaveAttribute('data-pinned', 'false');
+    await expect(stage3Svg.getByTestId('replay-exact-value')).toContainText('Replay slots filled 0/2');
     const offBarWidth = Number(await stage3Svg.getByTestId('replay-exact-bar').getAttribute('width'));
-    expect(offBarWidth).toBeLessThan(150);
+    expect(offBarWidth).toBeLessThan(20);
 
     // Offscreen IntersectionObserver pauses animation loop when scrolled away
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -173,7 +174,7 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(mech.getByTestId('replay-slot-a')).toHaveAttribute('data-pinned', 'true');
     await expect(mech.getByTestId('replay-slot-b')).toHaveAttribute('data-pinned', 'true');
     await expect(mech.getByTestId('replay-cluster-chip')).toContainText('n = 5');
-    await expect(mech.getByTestId('replay-exact-value')).toContainText('100% exact');
+    await expect(mech.getByTestId('replay-exact-value')).toContainText('Replay slots filled 2/2');
     await expect(mech.getByTestId('replay-scan-head')).toHaveCount(0);
   });
 

@@ -1,11 +1,11 @@
 import { site } from '@/lib/site';
 
 /**
- * Single source of truth for the Context Folding paper draft:
- * - Locked title, author/ORCID identity, and release artifact link slots
- * - Confirmatory N=64 tables (strict uniform hardware, all-buffer physical byte ledger)
- * - Honest Core vs RULER-6 tradeoff summary
- * - Pure-CF production case study on 4x DGX Spark TP=4 (ERNIE-5.5) with Table 4 TBD slots
+ * Single source of truth for the Context Folding v09 draft:
+ * - Locked title, author/publisher/ORCID identity, and release artifact link slots
+ * - Confirmatory N=64 draft tables (hardware matched within cells; configured per-session cap)
+ * - Descriptive provisional 16K Core vs RULER-6 tradeoff summary
+ * - Standalone ERNIE-5.5 internal smoke test (ea91082) & pending matched Table 4 refresh
  *
  * Dropping a published URL into RELEASE_LINKS immediately upgrades the header
  * and method references from muted "Forthcoming" labels to live external links.
@@ -17,6 +17,7 @@ export const PAPER_SUBTITLE = 'Smaller KV Caches Without Retraining';
 
 export const PAPER_AUTHOR = {
   name: site.founder.name,
+  publisher: 'JJH Digital',
   affiliation: 'JJH Digital',
   orcidId: '0009-0004-4292-7223',
   orcidUrl: site.founder.orcidUrl,
@@ -28,7 +29,7 @@ export const ARXIV_URL: string | null = null;
 export const CODE_REPO_URL: string | null = null;
 
 export const RELEASE_STATUS =
-  'Pre-release draft. Pending final confirmatory run for remaining locked cells.';
+  'Draft results from confirmatory N=64 runs. Remaining 16K cells and matched ERNIE Table 4 refresh are pending.';
 
 export type ReleaseArtifactKey = 'pdf' | 'zenodo' | 'arxiv' | 'code';
 
@@ -91,7 +92,7 @@ export type ConfirmatoryRow = {
   method: string;
   regime: string;
   primaryMetric: number | null;
-  /** Optional long-context perplexity slot (null renders as TBD). */
+  /** Optional long-context perplexity slot (lower is better, measured without replay; null renders as TBD). */
   ppl?: number | null;
   /** Optional per-task scores for one-edit population at final lock. */
   tasks?: ConfirmatoryTaskBreakdown;
@@ -103,11 +104,13 @@ export type ConfirmatoryRow = {
 
 export type ConfirmatoryTable = {
   id: string;
+  tabLabel: string;
   title: string;
   model: string;
   contextLabel: string;
   budgetLabel: string;
   sampleCount: number;
+  provisional: boolean;
   lockStatus: string;
   metricHeader: string;
   showPplColumn: boolean;
@@ -116,29 +119,31 @@ export type ConfirmatoryTable = {
 };
 
 export const CONFIRMATORY_PROTOCOL_SUMMARY =
-  'Untouched N=64 confirmatory split on uniform hardware under a single all-buffer physical byte ledger (KV store, metadata, and 3 B/tok replay log counted toward one cap; Layer 0 kept in BF16 after a same-device 6.4x logit MAE sensitivity audit).';
+  'Draft N=64 results (64 items/task), hardware matched within cells. Each configured per-session cap covers KV, scales, metadata, statistics, and replay log (covering L tokens costs 3L + 16 log bytes, O(L); a fixed-size ring bounds bytes by dropping older coverage; process overhead, snapshots, scratch, and peak VRAM remain separate). Layer 0 stays BF16 (TurboQuant Layer-0 vs later-layers 6.4x logit MAE audit) with later leaders in Q4. M4C is the equal average of Needle EM, Overflow EM, aggregation F1, and QA containment; PPL (lower is better) is measured without replay.';
 
 export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
   {
     id: 'qwen2_5_3b_4k',
-    title: 'Qwen2.5-3B · 4K Core (15% KV Cap)',
+    tabLabel: 'Qwen2.5-3B · 4K Core',
+    title: 'Qwen2.5-3B-Instruct · 4K Core (15% Cap)',
     model: 'Qwen2.5-3B-Instruct (GQA 8:1)',
     contextLabel: '4K context',
-    budgetLabel: '15% all-buffer KV cap',
+    budgetLabel: '15% per-session cap',
     sampleCount: 64,
-    lockStatus: 'Complete N=64',
+    provisional: false,
+    lockStatus: 'Complete cell · 64/task',
     metricHeader: 'M4C',
     showPplColumn: true,
-    note: 'Qwen2.5-3B-Instruct · N=64 confirmatory · 15% all-buffer cap · Full KV and PPL slots await final table export.',
+    note: 'Qwen2.5-3B-Instruct · 64 items/task · 15% per-session cap · Completed compressed cell. Full KV reference and PPL (lower is better, measured without replay) await final table export.',
     rows: [
       {
         id: 'full_kv',
-        method: 'Full KV (Oracle)',
-        regime: 'Oracle · O(L)',
+        method: 'Full KV reference',
+        regime: 'Full KV · O(L)',
         primaryMetric: null,
         ppl: null,
         tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: 'Uncompressed BF16 upper bound (pending final table export)',
+        deltaNote: 'Uncompressed BF16 Full KV reference (pending final table export)',
         oracle: true,
         tbdLabel: 'TBD (final lock)',
       },
@@ -149,7 +154,8 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         primaryMetric: 0.728,
         ppl: null,
         tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: '+8.7 pp vs H2O-Q4+Replay, +2.2 pp vs CF-Phase; drops phase metadata for ~7% more leaders',
+        deltaNote:
+          'With replay: 0.728 vs H2O-Q4+Replay 0.641 (+8.7 pp) and CF-Phase 0.706 (+2.2 pp); drops 44 B/slot phase metadata for ~7% more standard-layer slots',
         hero: true,
       },
       {
@@ -159,7 +165,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         primaryMetric: 0.706,
         ppl: null,
         tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: '4-band RoPE phase modeling with document-only 1D Gauss-Newton beta_h',
+        deltaNote: 'Fits two document-only parameters frozen before questions; phase metadata costs 44 B/slot',
       },
       {
         id: 'h2o_q4_replay',
@@ -168,7 +174,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         primaryMetric: 0.641,
         ppl: null,
         tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: 'Matched 4-bit RHT-Q4 eviction plus byte-counted 3 B/tok replay log',
+        deltaNote: 'Matched 4-bit RHT-Q4 eviction plus byte-counted replay log under the same 15% cap',
       },
       {
         id: 'cf_count_realloc_nr',
@@ -177,7 +183,8 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         primaryMetric: 0.502,
         ppl: null,
         tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: '+12.3 pp vs H2O-Q4 (no replay); count-only readout captures 88.7% of output-L2 gain',
+        deltaNote:
+          '+12.3 pp vs H2O-Q4 (no replay); across four validation documents, count-only readout achieved 88.7% of CF-Phase output-L2 reduction over log n',
       },
       {
         id: 'h2o_q4_nr',
@@ -192,50 +199,52 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
   },
   {
     id: 'qwen2_5_3b_16k_core',
-    title: 'Qwen2.5-3B · 16K Core (12.5% KV = 8x Cap)',
+    tabLabel: 'Qwen2.5-3B · 16K Core (8x)',
+    title: 'Qwen2.5-3B-Instruct · 16K Core (12.5% = 8x Cap)',
     model: 'Qwen2.5-3B-Instruct (GQA 8:1)',
     contextLabel: '16K context',
-    budgetLabel: '12.5% all-buffer KV cap (8x)',
+    budgetLabel: '12.5% per-session cap (8x)',
     sampleCount: 64,
-    lockStatus: '6/8 cells locked',
+    provisional: true,
+    lockStatus: 'Provisional · 6/8 reported',
     metricHeader: 'M4C',
     showPplColumn: false,
-    note: 'Qwen2.5-3B-Instruct · N=64 confirmatory · 12.5% (8x) all-buffer cap · 6/8 cells locked, 2 cells pending final confirmatory run.',
+    note: 'Provisional Qwen2.5-3B-Instruct 16K Core · 12.5% (8x) cap · 64 items/task · 6/8 cells reported; CF-Count-Realloc (with replay and H5 without replay) and matched H2O-Q4+Replay are pending.',
     rows: [
       {
         id: 'full_kv',
-        method: 'Full KV (Oracle)',
-        regime: 'Oracle · O(L)',
+        method: 'Full KV reference',
+        regime: 'Full KV · O(L)',
         primaryMetric: 0.781,
         tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: 'Uncompressed BF16 reference (100% KV)',
+        deltaNote: 'Uncompressed BF16 Full KV reference',
         oracle: true,
       },
       {
         id: 'cf_count_realloc',
         method: 'CF-Count-Realloc',
-        regime: 'Context Folding',
+        regime: 'Context Folding + Replay',
         primaryMetric: null,
         tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: 'Count-only reallocation (~7% more leaders inside 8x cap)',
+        deltaNote: 'Count-only reallocation (~7% more standard-layer slots inside 8x cap)',
         tbdLabel: 'Pending final confirmatory run',
       },
       {
         id: 'cf_phase',
         method: 'CF-Phase',
-        regime: 'Context Folding',
+        regime: 'Context Folding + Replay',
         primaryMetric: 0.685,
         tasks: { sNiah: 0.922, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: '87.7% of Full KV, s_niah 0.922, +33.6 pp vs H2O-Q4 (no replay)',
-        hero: true,
+        deltaNote:
+          'With replay 0.685 vs H2O-Q4 without replay 0.349 (+33.6 pp); matched H2O-Q4+Replay and CF-Count-Realloc pending (87.7% of Full KV, s_niah 0.922)',
       },
       {
         id: 'cf_count_fixed44',
-        method: 'CF-Count (fixed 44 B)',
-        regime: 'Context Folding',
+        method: 'CF-Count (fixed 44 B/slot)',
+        regime: 'Context Folding + Replay',
         primaryMetric: 0.663,
         tasks: { sNiah: 0.953, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: 'Fixed 44-byte leader budget; s_niah 0.953',
+        deltaNote: 'Fixed 44 B/slot metadata budget; s_niah 0.953',
       },
       {
         id: 'cf_witness',
@@ -251,7 +260,17 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         regime: 'Context Folding Ext.',
         primaryMetric: 0.644,
         tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
-        deltaNote: 'Survivor certificates plus 18-byte gated value residuals (tuned for RULER-6)',
+        deltaNote:
+          'Survivor certificates plus 18 B/head value residuals (CF-Witness -> CF-Witness+Val shifts 16K Core 0.663 -> 0.644, -1.9 pp)',
+      },
+      {
+        id: 'cf_count_realloc_nr',
+        method: 'CF-Count-Realloc (no replay, H5)',
+        regime: 'Context Folding · No Replay',
+        primaryMetric: null,
+        tasks: { sNiah: null, mkNiah: null, fweAgg: null, qa: null },
+        deltaNote: 'H5 no-replay confirmatory comparison at 16K Core (12.5% cap)',
+        tbdLabel: 'Pending final confirmatory run',
       },
       {
         id: 'h2o_q4_replay',
@@ -274,22 +293,24 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
   },
   {
     id: 'qwen2_5_3b_16k_ruler6',
-    title: 'Qwen2.5-3B · 16K RULER-6 (12.5% KV = 8x Cap)',
+    tabLabel: 'Qwen2.5-3B · 16K RULER-6 (8x)',
+    title: 'Qwen2.5-3B-Instruct · 16K RULER-6 (12.5% = 8x Cap)',
     model: 'Qwen2.5-3B-Instruct (GQA 8:1)',
     contextLabel: '16K context',
-    budgetLabel: '12.5% all-buffer KV cap (8x)',
+    budgetLabel: '12.5% per-session cap (8x)',
     sampleCount: 64,
-    lockStatus: '4/5 compressed cells locked',
-    metricHeader: 'Macro',
+    provisional: true,
+    lockStatus: 'Provisional · 4/5 compressed',
+    metricHeader: 'RULER-6 Mean',
     showPplColumn: false,
-    note: 'Qwen2.5-3B-Instruct · N=64 confirmatory RULER-6 · 12.5% (8x) all-buffer cap · 4/5 compressed cells locked plus Full KV oracle.',
+    note: 'Provisional Qwen2.5-3B-Instruct 16K RULER-6 · 12.5% (8x) cap · 64 items/task · 4/5 compressed arms reported plus Full KV reference; H6 compares CF-Count-Realloc against KeyDiff (pending).',
     rows: [
       {
         id: 'full_kv',
-        method: 'Full KV (Oracle)',
-        regime: 'Oracle · O(L)',
+        method: 'Full KV reference',
+        regime: 'Full KV · O(L)',
         primaryMetric: 0.639,
-        deltaNote: 'Uncompressed BF16 reference (100% KV)',
+        deltaNote: 'Uncompressed BF16 Full KV reference',
         oracle: true,
       },
       {
@@ -297,8 +318,8 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         method: 'CF-Witness+Val',
         regime: 'Context Folding Ext.',
         primaryMetric: 0.531,
-        deltaNote: '83.1% of Full KV, +4.1 pp vs H2O-Q4+Replay, +16.1 pp vs KeyDiff',
-        hero: true,
+        deltaNote:
+          'CF-Witness -> CF-Witness+Val shifts RULER-6 mean 0.508 -> 0.531 (+2.3 pp); 83.1% of Full KV, +4.1 pp vs H2O-Q4+Replay',
       },
       {
         id: 'cf_witness',
@@ -310,9 +331,9 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
       {
         id: 'cf_count_realloc',
         method: 'CF-Count-Realloc',
-        regime: 'Context Folding',
+        regime: 'Context Folding + Replay',
         primaryMetric: null,
-        deltaNote: 'Count-only leader reallocation evaluated on RULER-6',
+        deltaNote: 'H6 compares CF-Count-Realloc against KeyDiff on 16K RULER-6',
         tbdLabel: 'Pending final confirmatory run',
       },
       {
@@ -327,44 +348,47 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         method: 'KeyDiff',
         regime: 'Baseline',
         primaryMetric: 0.37,
-        deltaNote: 'Key-diversity eviction baseline at matched 8x byte budget',
+        deltaNote: 'Key-diversity eviction baseline at matched 8x cap (H6 comparator for CF-Count-Realloc)',
       },
     ],
   },
   {
     id: 'smollm2_1_7b_4k',
-    title: 'SmolLM2-1.7B · 4K Core (15% KV Cap)',
-    model: 'SmolLM2-1.7B (Full MHA)',
+    tabLabel: 'SmolLM2-1.7B · 4K Core',
+    title: 'SmolLM2-1.7B-Instruct · 4K Core (15% Cap)',
+    model: 'SmolLM2-1.7B-Instruct (Full MHA)',
     contextLabel: '4K context',
-    budgetLabel: '15% all-buffer KV cap',
+    budgetLabel: '15% per-session cap',
     sampleCount: 64,
-    lockStatus: 'Complete N=64',
+    provisional: false,
+    lockStatus: 'Complete cell · 64/task',
     metricHeader: 'M4C',
     showPplColumn: false,
-    note: 'SmolLM2-1.7B (Full MHA) · N=64 confirmatory · 15% all-buffer cap · Complete confirmatory split.',
+    note: 'SmolLM2-1.7B-Instruct (Full MHA) · 64 items/task · 15% per-session cap · Near-tie between CF-Count-Realloc (0.469) and H2O-Q4+Replay (0.470); PPL (lower is better) measured without replay.',
     rows: [
       {
         id: 'full_kv',
-        method: 'Full KV (Oracle)',
-        regime: 'Oracle · O(L)',
+        method: 'Full KV reference',
+        regime: 'Full KV · O(L)',
         primaryMetric: 0.485,
-        deltaNote: 'Uncompressed BF16 reference (Full MHA)',
+        deltaNote: 'Uncompressed BF16 Full KV reference (Full MHA)',
         oracle: true,
       },
       {
         id: 'cf_count_realloc',
         method: 'CF-Count-Realloc',
-        regime: 'Context Folding',
+        regime: 'Context Folding + Replay',
         primaryMetric: 0.469,
-        deltaNote: '96.7% of Full KV, wins 3/4 tasks, -0.22 PPL vs H2O-Q4+Replay, +35.4 pp vs KeyDiff',
-        hero: true,
+        deltaNote:
+          'Near-tie with H2O-Q4+Replay (0.469 vs 0.470; 96.7% of Full KV); -0.22 lower PPL (without replay), +35.4 pp vs KeyDiff',
       },
       {
         id: 'h2o_q4_replay',
         method: 'H2O-Q4+Replay',
         regime: 'Strict-Byte Control',
         primaryMetric: 0.47,
-        deltaNote: 'Honest M4C tie (0.470 vs 0.469); +0.22 worse PPL and loses 3 of 4 individual tasks',
+        deltaNote:
+          'Near-tie with CF-Count-Realloc (0.470 vs 0.469); +0.22 higher PPL (measured without replay)',
       },
       {
         id: 'keydiff',
@@ -378,9 +402,9 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
 ];
 
 export const CORE_VS_RULER_TRADEOFF = {
-  eyebrow: 'EXPLICIT ARCHITECTURAL TRADEOFF · CORE VS RULER-6',
-  title: 'Count-only reallocation leads Core; witness + value residuals lead RULER-6',
-  body: 'Under a fixed 12.5% (8x) physical byte ledger, spending bytes on survivor certificates and 18-byte gated value residuals leaves fewer leader slots for Core tasks (CF-Witness+Val 0.644 vs CF-Phase 0.685 on 16K Core), but lifts multi-hop and variable-tracking RULER-6 macro to 0.531 (83.1% of Full KV, +4.1 pp over H2O-Q4+Replay, +16.1 pp over KeyDiff). Neither variant is hidden: both sit on the same strict byte ledger.',
+  eyebrow: 'PROVISIONAL ARCHITECTURAL TRADEOFF · 16K CORE VS RULER-6',
+  title: 'Descriptive 16K shift between CF-Witness and CF-Witness+Val',
+  body: 'Under the provisional 12.5% (8x) per-session cap, moving from CF-Witness to CF-Witness+Val (adding 18 B/head value residuals) shifts 16K Core M4C from 0.663 to 0.644 (-1.9 pp) and shifts the 16K RULER-6 six-task mean from 0.508 to 0.531 (+2.3 pp). Both arms sit inside the same configured cap; H6 compares CF-Count-Realloc against KeyDiff on RULER-6 once the pending arm completes.',
 } as const;
 
 export type ProductionMetricItem = {
@@ -393,66 +417,85 @@ export type ProductionMetricItem = {
 
 export const PRODUCTION_CASE_STUDY = {
   id: 'cf_ernie_unified',
-  systemName: 'CF-ERNIE-Unified',
+  systemName: 'Section 5.4 · Pure-CF ERNIE-5.5',
   hardware: '4x DGX Spark (TP=4)',
   model: 'ERNIE-5.5',
-  scopeBadge: 'Pure Context Folding · Zero General Engine Speedups Mixed In',
+  buildRef: 'ea91082',
+  priorBuildRef: 'dd0a1f7',
+  scopeBadge: 'Internal Smoke Test (ea91082) · Matched 15-Minute Pure-CF Table 4 Refresh Pending',
   summary:
-    'Production deployment of pure Context Folding on a 4-rank DGX Spark tensor-parallel cluster serving ERNIE-5.5. No unrelated attention or runtime speedups are mixed into these measurements: every gain and memory bound comes strictly from the Context Folding cache and TP-striped recovery archive.',
-  lockedMetrics: [
+    'Internal smoke test of pure Context Folding on 4x DGX Spark (TP=4) serving ERNIE-5.5 (build ea91082). General MLA/mHC engine speedups are excluded from pure-CF comparisons; a matched 15-minute pure-CF Table 4 refresh is pending, and the earlier build (dd0a1f7) trailed stock end-to-end throughput across Table 4 cells.',
+  configuredArchitecture: [
+    {
+      id: 'cluster_topology',
+      label: 'Cluster & Build',
+      value: '4x DGX Spark · TP=4 · ea91082',
+      detail: 'Tensor-parallel ERNIE-5.5 smoke build with calibration disabled and archived MLA rows restored',
+    },
+    {
+      id: 'configured_cap',
+      label: 'Configured Concurrency & Cap',
+      value: 'S=16 · CAP=262K',
+      detail: 'Configured slot ceiling and aggregate KV capacity (process overhead, snapshots, scratch, and peak VRAM tracked separately)',
+    },
     {
       id: 'recovery_archive',
-      label: 'TP-Striped Recovery Archive',
+      label: 'Striped Recovery Archive',
       value: '128K tokens',
-      detail: 'Distributed across TP=4 ranks inside the strict physical ledger',
+      detail: 'TP-striped recovery archive configured across 4 ranks; 128K full recall remains unverified',
     },
-    {
-      id: 'concurrency_cap',
-      label: 'Serving Concurrency & Cap',
-      value: 'S=16 · CAP=262K',
-      detail: 'Sustained concurrent slots at 262K aggregate KV capacity',
-    },
+  ] as readonly ProductionMetricItem[],
+  smokeProbes: [
     {
       id: 'ram_headroom',
-      label: 'Free RAM Headroom / Rank',
+      label: 'Free RAM / Rank (Smoke)',
       value: '20.9 to 23.5 GiB',
-      detail: 'Measured free memory remaining on every TP=4 rank under load',
+      detail: 'Observed free memory per TP=4 rank during ea91082 internal smoke runs',
     },
     {
       id: 'correctness_probes',
-      label: 'Long-Context Probes',
-      value: '5/5 pass',
-      detail: 'Verified on 64K Copy-on-Write (CoW) and 123K NIAH probes',
+      label: 'Internal Smoke Probes',
+      value: 'Reported 5/5',
+      detail: 'Reported 5/5 on 64K Copy-on-Write (CoW) and 123K NIAH probes (internal smoke check, not a throughput benchmark)',
     },
   ] as readonly ProductionMetricItem[],
+  priorBaselineNote:
+    'Earlier build dd0a1f7 trailed stock end-to-end throughput across Table 4 cells. Matched 15-minute pure-CF Table 4 runs will isolate pure Context Folding from general MLA/mHC engine gains.',
   table4Slots: [
     {
       id: 'decode_window_throughput',
-      label: 'Decode-window throughput',
+      label: 'Decode-window tok/s',
       value: null,
-      detail: 'Matched pure-CF TP=4 decode-window measurement (Table 4 refresh)',
-      tbdLabel: 'TBD (final lock)',
+      detail: 'Matched 15-minute pure-CF TP=4 decode-window throughput (excluding general MLA/mHC engine gains)',
+      tbdLabel: 'TBD (Table 4 refresh)',
     },
     {
       id: 'end_to_end_throughput',
-      label: 'End-to-end throughput',
+      label: 'End-to-end tok/s',
       value: null,
-      detail: 'Matched prefill + decode throughput under pure Context Folding',
-      tbdLabel: 'TBD (final lock)',
+      detail: 'Matched 15-minute prefill + decode throughput under pure Context Folding (earlier build dd0a1f7 trailed stock)',
+      tbdLabel: 'TBD (Table 4 refresh)',
     },
     {
-      id: 'retrieval_64k',
-      label: '64K retrieval accuracy',
+      id: 'ttft',
+      label: 'TTFT',
       value: null,
-      detail: 'Matched 64K retrieval wave on ERNIE-5.5 TP=4',
-      tbdLabel: 'TBD (final lock)',
+      detail: 'Matched time-to-first-token across Table 4 cells under pure Context Folding',
+      tbdLabel: 'TBD (Table 4 refresh)',
     },
     {
-      id: 'locked_artifact_sha',
-      label: 'Locked commit / artifact SHA',
+      id: 'archive_coverage',
+      label: 'Archive coverage',
       value: null,
-      detail: 'Frozen reproducibility digest paired with Zenodo release',
-      tbdLabel: 'TBD (final lock)',
+      detail: 'Measured striped recovery archive coverage across the 15-minute workload',
+      tbdLabel: 'TBD (Table 4 refresh)',
+    },
+    {
+      id: 'hits_trials',
+      label: 'Hits / trials',
+      value: null,
+      detail: 'Measured recovery replay hits over total trials on matched Table 4 probes',
+      tbdLabel: 'TBD (Table 4 refresh)',
     },
   ] as readonly ProductionMetricItem[],
 } as const;

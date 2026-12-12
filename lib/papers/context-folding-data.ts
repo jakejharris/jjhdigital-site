@@ -66,10 +66,10 @@ export type MethodGuide = {
 
 export const MODEL_LINKS = {
   smollm2_1_7b: {
-    name: 'SmolLM2-1.7B',
+    name: 'SmolLM2-1.7B-Instruct',
     architecture: 'Full MHA',
-    label: 'SmolLM2-1.7B on Hugging Face',
-    href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B',
+    label: 'SmolLM2-1.7B-Instruct on Hugging Face',
+    href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct',
     kind: 'model' as const,
   },
   qwen2_5_3b: {
@@ -91,7 +91,7 @@ export const MODEL_LINKS = {
 export const METHOD_GUIDES: Record<string, MethodGuide> = {
   hybrid_novel: {
     explainer:
-      'Context Folding pairs surprisal-guided atomic span preservation (Pillar 1) with a folded recurrent state (Pillar 2). Together they keep exact verbatim facts and whole-document statistics in constant O(1) memory.',
+      'v05 pre-registration development (CFv1): pairs surprisal-guided atomic span preservation (Pillar 1) with a folded recurrent state (Pillar 2) under a configured per-session KV cap.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -99,7 +99,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf2_c2c_calibrated: {
     explainer:
-      '4-bit Hadamard KV mass store (+log(n_i)) paired with document-only quenched Fenton-Wilkinson + 4-band Bessel readout. Hits 78.0% 4K macro (7.19x, 100% S-NIAH, 11.81 PPL) and best compressed 16K PPL (12.65) with zero learned parameters.',
+      'v05 pre-registration development: 4-bit Hadamard KV mass store paired with document-only quenched Fenton-Wilkinson + 4-band Bessel readout. Reached 78.0% 4K macro (7.19x, 11.81 PPL) and 62.4% 16K macro (12.65 PPL; differs from CFv2 Unified 64.9% and trails H2O-Q4 12.44 PPL) with zero learned parameters.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -107,7 +107,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf2_c2b_unified: {
     explainer:
-      'Zero-parameter RHT-Q4 mass store with spectral-RoPE Ward merging and pinned atoms-win replay. Leads sealed 16K accuracy at 64.9% macro (8.19x, 79.2% retrieval, 76.1% aggregation).',
+      'v05 pre-registration development: zero-parameter RHT-Q4 mass store with spectral-RoPE Ward merging and pinned atoms-win replay. Recorded 64.9% 16K macro (8.19x, 79.2% retrieval, 76.1% aggregation, 12.71 PPL), differing from CFv2 Calibrated (62.4% macro, 12.65 PPL).',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -115,7 +115,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   kvmerger_cosine: {
     explainer:
-      'Merges adjacent keys by cosine similarity with Gaussian weights. Under query-blind byte matching, post-RoPE phase cancellation drops it to 21.2% macro at 4K and 18.3% at 16K.',
+      'v05 pre-registration development baseline: merges adjacent keys by cosine similarity with Gaussian weights. Under query-blind byte matching, post-RoPE phase cancellation drops it to 21.2% macro at 4K and 18.3% at 16K.',
     references: [
       {
         label: 'KVMerger paper (arXiv:2407.08454)',
@@ -126,7 +126,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   h2o_q4: {
     explainer:
-      'Strict-byte control pairing the exact same 4-bit RHT-Q4 storage used by CFv2 with age-normalized H2O eviction, with zero folding and zero replay. It isolates how much gain comes from 4-bit quantization alone (44.1% 4K / 40.4% 16K macro) versus Context Folding (+33.9pp at 4K, +24.5pp at 16K).',
+      'v05 pre-registration development control pairing 4-bit RHT-Q4 storage with age-normalized H2O eviction (zero folding, zero replay): 44.1% 4K macro (11.68 PPL) and 40.4% 16K macro (rounded from task means; 0.403 in v08) with 12.44 16K PPL.',
     references: [
       {
         label: 'H2O paper (arXiv:2306.14048)',
@@ -137,7 +137,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   kivi_2bit: {
     explainer:
-      'Strict-byte reimplementation of KIVI 2-bit asymmetric quantization (per-channel keys, per-token values, group size 128). Keeping nearly all tokens at 2 bits avoids eviction, yet heavy quantization noise collapses macro accuracy to 22.9% at 4K (19.28 PPL) and 19.9% at 16K (25.04 PPL).',
+      'v05 pre-registration development baseline: strict-byte reimplementation of KIVI 2-bit asymmetric quantization (per-channel keys, per-token values, group size 128), reaching 22.9% macro at 4K (19.28 PPL) and 19.9% at 16K (25.04 PPL).',
     references: [
       {
         label: 'KIVI paper (arXiv:2402.02750)',
@@ -148,7 +148,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   d2o_merge: {
     explainer:
-      'Strict-byte reimplementation of Dynamic Discriminative Operations (D2O), which merges evicted KV entries into retained tokens via exponential-cosine weights. Under query-blind compression it reaches 21.9% macro at 4K and 21.2% at 16K.',
+      'v05 pre-registration development baseline: strict-byte reimplementation of Dynamic Discriminative Operations (D2O), merging evicted KV entries via exponential-cosine weights (21.9% macro at 4K, 21.2% at 16K).',
     references: [
       {
         label: 'D2O paper (arXiv:2406.13035)',
@@ -159,7 +159,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   full_kv: {
     explainer:
-      'Standard Transformers store every past token Key and Value tensor uncompressed in memory. That sets the upper-bound accuracy ceiling at the cost of linear O(L) VRAM growth, reaching roughly 193 GiB at 1M tokens on SmolLM2-1.7B.',
+      'Uncompressed BF16 Full KV reference storing every past Key and Value tensor in memory. Sets the uncompressed accuracy reference with linear O(L) KV growth across context length.',
     references: [
       {
         label: MODEL_LINKS.smollm2_1_7b.label,
@@ -295,56 +295,56 @@ export type ConceptGuideTopic = {
 export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
   {
     id: 'all-buffer-byte-ledger',
-    title: 'All-Buffer Byte Ledger',
+    title: 'Per-Session Byte Ledger',
     summary:
-      'Weight-frozen, query-blind prefill accounts for every persistent buffer under one physical byte cap: the 4-bit KV leader store, per-leader metadata, and the 3 B/tok replay log all share the same budget (15% at 4K, 12.5% = 8x at 16K).',
+      'Each configured per-session cap covers KV, scales, metadata, statistics, and replay log (15% at 4K, 12.5% = 8x at 16K). Covering L tokens costs 3L + 16 log bytes (O(L)), and a fixed-size ring bounds bytes by dropping older coverage; process overhead, snapshots, scratch, and peak VRAM remain separate.',
     facts: [
-      'Layer 0 stays in BF16 after a same-device 6.4x logit MAE sensitivity audit.',
-      'No hidden metadata or uncounted offload buffers sit outside the reported compression cap.',
-      'All baselines (H2O-Q4+Replay, KeyDiff) are evaluated under the same physical byte cap.',
+      'Layer 0 stays in BF16 and later leaders use Q4 after the TurboQuant Layer-0 vs later-layers 6.4x logit MAE sensitivity audit.',
+      'CF-Phase metadata costs 44 B/slot; value residuals in CF-Witness+Val cost 18 B/head.',
+      'Matched baselines (H2O-Q4+Replay, KeyDiff) are evaluated under the same configured per-session cap and hardware within each cell.',
     ],
   },
   {
     id: 'count-realloc-core-ruler',
-    title: 'Count-Only Reallocation & Core vs RULER',
+    title: 'Count-Only Reallocation & 16K Tradeoff',
     summary:
-      'Unified 4-bit RHT-Q4 real-token leaders store conserved integer counts n_i >= 1 (sum n_i = N) with document-only 1D Gauss-Newton calibration of beta_h. Exact output-error decomposition shows count-only readout captures 88.7% of output-L2 gain, so CF-Count-Realloc drops phase metadata for ~7% more leaders.',
+      'Real-token RHT-Q4 leaders store conserved integer counts n_i >= 1 (sum n_i = N) with default softmax bias log(1 + (n - 1) exp(beta)) using document-only beta frozen before questions. Across four validation documents, count-only readout achieved 88.7% of CF-Phase output-L2 reduction over log n, letting CF-Count-Realloc add ~7% more standard-layer slots.',
     facts: [
-      '4K N=64 Core: CF-Count-Realloc reaches 0.728 M4C (+8.7 pp vs H2O-Q4+Replay, +2.2 pp vs CF-Phase).',
-      '16K RULER-6 tradeoff: CF-Witness+Val adds Layer-0 survivor certificates and 18-byte gated value residuals, reaching 0.531 macro (83.1% of Full KV, +4.1 pp vs H2O-Q4+Replay).',
-      'CF-Phase retains 4-band RoPE phase modeling (0.685 M4C on 16K Core, 87.7% of Full KV).',
+      'Completed 4K N=64 Core draft (Qwen2.5-3B-Instruct, 15% cap): CF-Count-Realloc with replay 0.728 M4C vs H2O-Q4+Replay 0.641 (+8.7 pp) and CF-Phase 0.706 (+2.2 pp).',
+      'Provisional 16K tradeoff (12.5% cap): CF-Witness -> CF-Witness+Val shifts 16K Core M4C 0.663 -> 0.644 (-1.9 pp) and RULER-6 mean 0.508 -> 0.531 (+2.3 pp).',
+      'M4C is the equal average of Needle EM, Overflow EM, aggregation F1, and QA containment; PPL (lower is better) is measured without replay.',
     ],
   },
   {
     id: 'transactional-replay',
     title: 'Transactional Replay & Conservation',
     summary:
-      'A byte-counted 3-byte/token raw token-ID ring log pairs with CSR n-gram routing to recover rare verbatim spans on demand. Pre-validated 1:1 span re-encoding swaps keep total token counts strictly conserved without breaking the memory ceiling.',
+      'Covering L tokens in the raw token-ID replay log costs 3L + 16 bytes (O(L)); a fixed-size ring bounds bytes by dropping older coverage. During query-triggered replay, victims are folded first and re-encoded singletons debit eligible donors: counts balance exactly (sum n_i = N), while ancestry and attention mass are approximate.',
     facts: [
-      'Every replay swap obeys K <= M - P - U and K <= M - 1 before committing to live KV.',
-      'Checked count conservation enforces sum n_i = N after every eviction, merge, and replay swap.',
-      'Without replay at 4K N=64, CF-Count-Realloc still holds 0.502 M4C (+12.3 pp over H2O-Q4 no replay).',
+      'Pre-validated 1:1 replay swaps obey K <= M - P - U and K <= M - 1 before committing to live KV.',
+      'Count conservation enforces sum n_i = N after evictions, merges, and replay swaps; donor ancestry and attention mass remain approximate.',
+      'Without replay at 4K N=64, CF-Count-Realloc scores 0.502 M4C vs H2O-Q4 (no replay) 0.379 (+12.3 pp).',
     ],
   },
   {
     id: 'confirmatory-production',
-    title: 'Confirmatory N=64 & Production Scale',
+    title: 'Confirmatory N=64 & ERNIE Smoke Tests',
     summary:
-      'Confirmatory evaluation runs on untouched N=64 splits over uniform hardware across Qwen2.5-3B (4K Core, 16K Core, 16K RULER-6) and SmolLM2-1.7B (4K Core, 96.7% of Full KV), paired with a strictly pure Context Folding production case study on 4x DGX Spark TP=4 serving ERNIE-5.5.',
+      'Draft N=64 results (64 items/task) span Qwen2.5-3B-Instruct (completed 4K Core; provisional 16K Core 6/8 and 16K RULER-6 4/5 compressed) and SmolLM2-1.7B-Instruct (4K Core near-tie), alongside separate ERNIE-5.5 internal smoke tests (ea91082) on 4x DGX Spark TP=4.',
     facts: [
-      'SmolLM2-1.7B 4K N=64: CF-Count-Realloc reaches 0.469 M4C (96.7% of Full KV, -0.22 PPL vs H2O-Q4+Replay, +35.4 pp vs KeyDiff).',
-      'CF-ERNIE-Unified (4x DGX Spark TP=4): 128K TP-striped recovery archive, S=16 CAP=262K, 20.9 to 23.5 GiB free RAM per rank, 5/5 on 64K CoW + 123K NIAH.',
-      'Earlier sealed 3D Pareto sweeps remain interactive above with full SHA-256 split digests below.',
+      'SmolLM2-1.7B-Instruct 4K Core: CF-Count-Realloc (0.469) and H2O-Q4+Replay (0.470) nearly tie on M4C (Full KV reference 0.485); -0.22 lower PPL (without replay).',
+      'ERNIE-5.5 internal smoke test (ea91082): configured S=16 / CAP=262K, 128K striped recovery archive, 20.9 to 23.5 GiB free RAM/rank, reported 5/5 on 64K CoW + 123K NIAH; matched 15-minute pure-CF Table 4 refresh is pending.',
+      'The interactive 3D Pareto explorer and archived tables below preserve v05 pre-registration development sweeps.',
     ],
   },
 ];
 
 export const GROUP_LABELS: Record<ParetoGroup, string> = {
-  ours: 'Context Folding · O(1)',
-  oracle: 'Oracle · O(L)',
+  ours: 'Context Folding · Capped',
+  oracle: 'Full KV · O(L)',
   ol: 'O(L) Storage',
-  ablation: 'Ablation · O(1)',
-  baseline: 'Baseline · O(1)',
+  ablation: 'Ablation · Capped',
+  baseline: 'Baseline · Capped',
 };
 
 export const SHORT_POINT_NAMES: Record<string, string> = {
@@ -399,7 +399,7 @@ export function computeParetoFrontier(points: readonly ParetoPoint[]): ParetoPoi
 export const FRONTIER_TITLE = '3D Pareto Frontier';
 
 export const FRONTIER_EXPLAINER =
-  'The ridge links the methods that no other tested method beats on all three axes at once: compression, retrieval, and aggregation.';
+  'No rival matches or exceeds all axes and improves at least one.';
 
 export type FrontierSegment = {
   from: ParetoPoint;

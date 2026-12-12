@@ -1294,6 +1294,7 @@ button.homepage-email-button {
   .specimen-btn:active,
   .specimen-paper-btn:active,
   .concept-guide-tab:active,
+  .confirmatory-ledger-tab:active,
   .studio-btn,
   .studio-btn:hover,
   .studio-btn:active,
@@ -1428,14 +1429,21 @@ button.homepage-email-button {
 }
 
 .paper-protocol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px 24px;
   margin: 24px 0 0;
   padding-top: 24px;
   border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 18%, transparent);
   font-size: 13px;
   line-height: 1.6;
+}
+
+@media (min-width: 768px) {
+  .paper-protocol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 32px;
+  }
 }
 
 .paper-protocol > div {
@@ -3417,9 +3425,64 @@ button.homepage-email-button {
   color: var(--homepage-body);
 }
 
-/* Confirmatory N=64 Results, TBD Pills, Tradeoff Callout, & Production Case Study */
+/* Confirmatory N=64 Tabbed Specimen Ledger, TBD Pills, Tradeoff Callout, & ERNIE-5.5 Drafting Plate */
 .paper-confirmatory-suite {
   margin-top: 64px;
+}
+
+.confirmatory-ledger-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 24px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--homepage-ink) 20%, transparent);
+}
+
+.confirmatory-ledger-tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 22%, transparent);
+  border-radius: 0;
+  background: var(--homepage-background, #f6f4ee);
+  color: var(--homepage-body);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.confirmatory-ledger-tab:hover {
+  color: var(--homepage-ink);
+  border-color: var(--homepage-ink);
+}
+
+.confirmatory-ledger-tab.is-active {
+  color: var(--homepage-ink);
+  border-color: var(--homepage-ink);
+  box-shadow: inset 0 -2px 0 var(--homepage-accent);
+}
+
+.confirmatory-ledger-tab:active {
+  transform: translateY(1px);
+}
+
+.confirmatory-ledger-panels {
+  padding-top: 24px;
+}
+
+.confirmatory-ledger-panel:not([data-active='true']) {
+  display: none;
+}
+
+.confirmatory-ledger-panel:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 6px;
 }
 
 .paper-results-confirmatory {
@@ -3448,6 +3511,11 @@ button.homepage-email-button {
   white-space: nowrap;
 }
 
+.paper-lock-tag.is-provisional {
+  border-style: dashed;
+  color: var(--homepage-ink);
+}
+
 .paper-tbd-badge {
   display: inline-block;
   padding: 1px 6px;
@@ -3474,7 +3542,7 @@ button.homepage-email-button {
 }
 
 .paper-editorial-callout {
-  margin-top: 40px;
+  margin-top: 24px;
   padding: 20px 24px;
   border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 20%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--homepage-ink) 20%, transparent);
@@ -3509,10 +3577,12 @@ button.homepage-email-button {
   color: var(--homepage-body);
 }
 
-.paper-case-study {
+/* Standalone Pure-CF ERNIE-5.5 Drafting Plate */
+.ernie-plate {
   margin-top: 64px;
-  padding-top: 40px;
-  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 22%, transparent);
+  padding: 24px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 24%, transparent);
+  background: color-mix(in srgb, var(--homepage-ink) 2%, var(--homepage-background, #f6f4ee));
 }
 
 .paper-case-scope {
@@ -3527,13 +3597,98 @@ button.homepage-email-button {
   background: color-mix(in srgb, var(--homepage-accent) 7%, var(--homepage-background, #f6f4ee));
 }
 
-.paper-case-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.ernie-plate-zones {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
   gap: 24px;
-  margin: 24px 0 0;
-  padding: 20px 0 0;
+}
+
+.ernie-zone {
+  padding-top: 24px;
   border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 18%, transparent);
+}
+
+.ernie-zone-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.ernie-zone-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--homepage-ink);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--homepage-ink);
+  flex: 0 0 auto;
+}
+
+.ernie-zone-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--homepage-ink);
+}
+
+.ernie-zone-note {
+  margin: 12px 0 0;
+  max-width: 62ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--homepage-body);
+}
+
+.ernie-zone-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 16px 0 0;
+}
+
+.ernie-zone-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ernie-memory-strip {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed color-mix(in srgb, var(--homepage-ink) 18%, transparent);
+}
+
+.ernie-memory-bar {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 4px;
+  height: 8px;
+  width: 100%;
+}
+
+.ernie-memory-seg {
+  display: block;
+  height: 100%;
+}
+
+.ernie-memory-seg-kv {
+  background: var(--homepage-ink);
+}
+
+.ernie-memory-seg-archive {
+  background: var(--homepage-accent);
+}
+
+.ernie-memory-caption {
+  margin: 8px 0 0;
+  max-width: 64ch;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--homepage-body);
 }
 
 .paper-case-metric {
@@ -3550,9 +3705,9 @@ button.homepage-email-button {
 
 .paper-case-metric dd {
   margin: 6px 0 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
   color: var(--homepage-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -3634,6 +3789,9 @@ button.homepage-email-button {
   .specimen-metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .ernie-zone-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 639px) {
@@ -3678,7 +3836,8 @@ button.homepage-email-button {
   }
   .specimen-datasets,
   .mechanism-tablist,
-  .concept-guide-tablist {
+  .concept-guide-tablist,
+  .confirmatory-ledger-tablist {
     width: 100%;
     max-width: 100%;
     min-width: 0;
@@ -3696,23 +3855,46 @@ button.homepage-email-button {
   }
   .specimen-datasets::-webkit-scrollbar,
   .mechanism-tablist::-webkit-scrollbar,
-  .concept-guide-tablist::-webkit-scrollbar {
+  .concept-guide-tablist::-webkit-scrollbar,
+  .confirmatory-ledger-tablist::-webkit-scrollbar {
     display: none;
   }
   .specimen-datasets .specimen-btn,
   .mechanism-tablist .specimen-btn,
-  .concept-guide-tablist .concept-guide-tab {
+  .concept-guide-tablist .concept-guide-tab,
+  .confirmatory-ledger-tablist .confirmatory-ledger-tab {
     flex: 0 0 auto;
+  }
+  .paper-table-sticky th:first-child,
+  .paper-table-sticky td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--homepage-background, #f6f4ee);
+    padding-right: 14px;
+    box-shadow: inset -1px 0 0 color-mix(in srgb, var(--homepage-ink) 16%, transparent);
+    max-width: 158px;
+  }
+  .paper-table-sticky thead th:first-child {
+    z-index: 2;
+  }
+  .paper-table-sticky th:nth-child(2),
+  .paper-table-sticky td:nth-child(2) {
+    padding-left: 12px;
   }
   .paper-editorial-callout {
     padding: 16px;
   }
-  .paper-case-metrics {
+  .ernie-plate {
+    padding: 16px;
+  }
+  .ernie-zone-grid,
+  .ernie-zone-grid-2 {
     grid-template-columns: 1fr;
     gap: 16px;
   }
   .paper-case-metric dd {
-    font-size: 19px;
+    font-size: 18px;
   }
   .table-method-note {
     display: none;

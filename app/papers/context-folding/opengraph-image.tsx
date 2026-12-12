@@ -12,12 +12,12 @@ export default async function ContextFoldingOpenGraphImage() {
   const stats = [
     {
       value: '8x',
-      label: '16K all-buffer KV compression',
+      label: 'Qwen2.5-3B 16K retained-state vs BF16',
       accent: false,
     },
     {
-      value: '72.8%',
-      label: '4K N=64 M4C (CF-Count-Realloc)',
+      value: '64',
+      label: 'Items per task (confirmatory)',
       accent: true,
     },
     {

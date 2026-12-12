@@ -10,7 +10,7 @@ import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data
 
 const pageTitle = `Papers | ${site.name}`;
 const pageDescription =
-  'Research papers and confirmatory N=64 evaluations from JJH DIGITAL, featuring Context Folding: Smaller KV Caches Without Retraining across Qwen2.5-3B, SmolLM2-1.7B, and ERNIE-5.5.';
+  'Research papers and draft N=64 evaluations from JJH DIGITAL, featuring Context Folding: Smaller KV Caches Without Retraining across Qwen and SmolLM2 benchmarks plus separate ERNIE smoke tests.';
 const pageUrl = `${site.url}/papers`;
 
 export const metadata: Metadata = {
@@ -99,11 +99,11 @@ export default function PapersIndexPage() {
                 </Link>
               </h2>
               <p className="paper-list-summary">
-                Weight-frozen, query-blind KV cache compression under one all-buffer physical byte
-                ledger (15% at 4K, 12.5% or 8x at 16K). On untouched N=64 confirmatory splits,
-                CF-Count-Realloc reaches 0.728 M4C at 4K (+8.7 pp over H2O-Q4+Replay),
-                CF-Witness+Val reaches 0.531 on 16K RULER-6, and pure Context Folding scales to
-                128K recovery serving on 4x DGX Spark TP=4.
+                Weight-frozen, query-blind KV cache compression under configured per-session caps
+                (15% at 4K, 12.5% = 8x at 16K). Draft Qwen2.5-3B-Instruct 4K Core results (64
+                items/task): CF-Count-Realloc with replay reaches 0.728 M4C versus H2O-Q4+Replay
+                at 0.641 (+8.7 pp); provisional 16K sweeps and separate ERNIE-5.5 internal smoke
+                tests are tracked alongside pending confirmatory cells.
               </p>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />

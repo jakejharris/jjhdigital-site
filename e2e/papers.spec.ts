@@ -225,7 +225,7 @@ async function activateRidge(page: Page, mode: 'hover' | 'tap'): Promise<{ x: nu
 function expectFrontierCopy(text: string) {
   expect(text).toContain('3D Pareto Frontier');
   expect(text).toContain('3 non-dominated methods');
-  expect(text).toContain('no other tested method beats on all three axes at once');
+  expect(text).toContain('No rival matches or exceeds all axes and improves at least one.');
   // Frontier methods ordered by compression, with their sealed values.
   const order = ['Full KV (Oracle) 1.00x', 'CFv2 Calibrated 7.19x', 'CFv1 7.38x'].map((row) =>
     text.lastIndexOf(row),
@@ -268,7 +268,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       'Context Folding: Smaller KV Caches Without Retraining',
     );
     await expect(page.locator('.paper-list-summary')).toContainText(
-      'Weight-frozen, query-blind KV cache compression under one all-buffer physical byte',
+      'Weight-frozen, query-blind KV cache compression under configured per-session caps',
     );
     await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
       'href',
@@ -307,18 +307,28 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const res = await page.goto('/papers/context-folding');
     expect(res?.status()).toBe(200);
 
-    // No AI-style kicker tag, clean author/ORCID, release artifact slots, and verified Hugging Face model links in header.
+    // No AI-style kicker tag, clean 2-column colophon, author/publisher/ORCID, release artifact slots, and verified Hugging Face model links in header.
     await expect(page.locator('.paper-kicker')).toHaveCount(0);
-    await expect(page.getByTestId('paper-author-slot')).toContainText('Jake Harris (JJH Digital)');
+    await expect(page.getByTestId('paper-author-slot')).toContainText(
+      'Author Jake Harris · Publisher JJH Digital',
+    );
     await expect(
       page.locator('.paper-protocol a[href="https://orcid.org/0009-0004-4292-7223"]'),
     ).toBeVisible();
+    const protocolCols = await page.evaluate(() => {
+      const el = document.querySelector('.paper-protocol');
+      if (!el) return 0;
+      return getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length;
+    });
+    expect(protocolCols).toBe(2);
     await expect(page.getByTestId('paper-link-slot')).toContainText('Paper PDF (forthcoming)');
     await expect(page.getByTestId('paper-link-slot')).toContainText('Zenodo DOI (forthcoming)');
     await expect(page.getByTestId('paper-link-slot')).toContainText('arXiv cs.CL / cs.LG (forthcoming)');
     await expect(page.getByTestId('paper-link-slot')).toContainText('Code & Eval (forthcoming)');
     await expect(
-      page.locator('.paper-protocol a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]'),
+      page.locator(
+        '.paper-protocol a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct"]',
+      ),
     ).toBeVisible();
     await expect(
       page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]'),
@@ -788,36 +798,75 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(260);
     await expect(
       page.locator(
-        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]',
+        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct"]',
       ),
     ).toBeVisible();
 
-    // Confirmatory N=64 results suite and pure-CF ERNIE-5.5 production case study render cleanly.
+    // Tabbed Confirmatory N=64 specimen ledger: click + keyboard switching, zero winner styling on provisional/near-tie tables, H5 TBD row.
     const confirmatory = page.getByTestId('confirmatory-results');
     await expect(confirmatory).toBeVisible();
+    const ledgerTabs = confirmatory.locator('[role="tab"]');
+    await expect(ledgerTabs).toHaveCount(4);
+    await expect(ledgerTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toBeVisible();
     await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.728');
-    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toContainText('0.685');
-    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]')).toContainText('0.531');
-    await expect(confirmatory.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]')).toContainText('0.469');
-    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('CF-Witness+Val');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toBeHidden();
 
+    // Switch via click to provisional 16K Core tab: verify H5 TBD row and zero winner highlight
+    await ledgerTabs.nth(1).click();
+    await expect(ledgerTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    const core16kTable = confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]');
+    await expect(core16kTable).toBeVisible();
+    await expect(core16kTable).toContainText('0.685');
+    await expect(core16kTable.locator('tr[data-v09-row="cf_count_realloc_nr"]')).toContainText('H5');
+    await expect(core16kTable.locator('tr.is-hero-row')).toHaveCount(0);
+
+    // Keyboard ArrowRight to provisional 16K RULER-6 tab: verify zero winner highlight and H6 note
+    await ledgerTabs.nth(1).press('ArrowRight');
+    await expect(ledgerTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    const ruler16kTable = confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]');
+    await expect(ruler16kTable).toBeVisible();
+    await expect(ruler16kTable).toContainText('0.531');
+    await expect(ruler16kTable.locator('tr.is-hero-row')).toHaveCount(0);
+
+    // Keyboard End to SmolLM2-1.7B-Instruct 4K Core near-tie tab, then Home back to 4K Core
+    await ledgerTabs.nth(2).press('End');
+    await expect(ledgerTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+    const smolTable = confirmatory.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]');
+    await expect(smolTable).toBeVisible();
+    await expect(smolTable).toContainText('0.469');
+    await expect(smolTable).toContainText('0.470');
+    await expect(smolTable.locator('tr.is-hero-row')).toHaveCount(0);
+
+    await ledgerTabs.nth(3).press('Home');
+    await expect(ledgerTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('CF-Witness+Val');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('-1.9 pp');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('+2.3 pp');
+
+    // Standalone 3-zone pure-CF ERNIE-5.5 internal smoke test drafting plate
     const prodStudy = page.getByTestId('production-case-study');
     await expect(prodStudy).toBeVisible();
-    await expect(prodStudy).toContainText('128K tokens');
-    await expect(prodStudy).toContainText('S=16 · CAP=262K');
-    await expect(prodStudy).toContainText('20.9 to 23.5 GiB');
-    await expect(prodStudy).toContainText('5/5 pass');
+    await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('ea91082');
+    await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('S=16 · CAP=262K');
+    await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('128K tokens');
+    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('20.9 to 23.5 GiB');
+    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('Reported 5/5');
+    await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('dd0a1f7');
+    await expect(
+      prodStudy.locator('.paper-table[data-v09-table="ernie_table4_refresh"] tbody tr'),
+    ).toHaveCount(5);
 
     // Interactive 3-Stage Mechanism Visual switches stages and phase/replay comparison toggles cleanly.
     const mech = page.getByTestId('mechanism-diagram');
     await expect(mech).toBeVisible();
     await mech.locator('button[data-stage="phase-readout"]').click();
     await expect(mech).toContainText('quenched Fenton-Wilkinson');
-    await expect(mech).toContainText('SCHEMATIC BAND RETENTION');
+    await expect(mech).toContainText('ILLUSTRATIVE BAND RETENTION');
     await mech.getByTestId('phase-mode-naive').click();
     await expect(mech).toContainText('Naive average cancels opposite phases');
     await mech.locator('button[data-stage="atoms-replay"]').click();
-    await expect(mech).toContainText('zero double-counting');
+    await expect(mech).toContainText('Counts balance');
     await mech.getByTestId('replay-mode-off').click();
     await expect(mech).toContainText('Toggle Query Replay On');
 
@@ -860,7 +909,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const smallButtons = await page.evaluate(() => {
       const buttons = Array.from(
         document.querySelectorAll(
-          '.specimen-btn, .specimen-paper-btn, .paper-nav a, .paper-footer a.studio-btn, [data-testid="cfv1-disclosure-toggle"], .concept-guide-tab, .specimen-ref-link, .paper-protocol-link',
+          '.specimen-btn, .specimen-paper-btn, .paper-nav a, .paper-footer a.studio-btn, [data-testid="cfv1-disclosure-toggle"], .concept-guide-tab, .confirmatory-ledger-tab, .specimen-ref-link, .paper-protocol-link',
         ),
       );
       return buttons
@@ -897,9 +946,15 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
       await assertNoOverlayClipping(page);
 
-      // Verify all mobile tab rails are bounded to viewport width and actually scroll horizontally.
+      // Verify all mobile tab rails are bounded to viewport width and actually scroll horizontally,
+      // and the sticky first column pins method names inside the N=64 ledger table on phones.
       const scrollCheck = await page.evaluate(() => {
-        const rails = ['.specimen-datasets', '.mechanism-tablist', '.concept-guide-tablist'];
+        const rails = [
+          '.specimen-datasets',
+          '.confirmatory-ledger-tablist',
+          '.mechanism-tablist',
+          '.concept-guide-tablist',
+        ];
         return rails.map((sel) => {
           const el = document.querySelector(sel) as HTMLElement | null;
           if (!el) return { sel, missing: true };
@@ -918,6 +973,13 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       for (const r of scrollCheck) {
         expect(r).toEqual({ sel: r.sel, bounded: true, overflows: true, scrolled: true });
       }
+      const stickyFirstCol = await page.evaluate(() => {
+        const td = document.querySelector(
+          '.paper-table-sticky[data-v09-table="qwen2_5_3b_4k"] tbody td:first-child',
+        ) as HTMLElement | null;
+        return td ? getComputedStyle(td).position : '';
+      });
+      expect(stickyFirstCol).toBe('sticky');
 
       // Verify vertical touch scroll is not trapped by OrbitControls on mobile, and iOS
       // address-bar viewport height shifts do not resize the 3D frame or clear the WebGL buffer.
@@ -1479,29 +1541,33 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.goto('/papers/context-folding');
     await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
 
-    // Primary CFv2 headings are immediately visible and unmistakable.
-    await expect(page.getByRole('heading', { level: 2, name: 'Sealed CFv2 4K results' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Sealed CFv2 16K results' })).toBeVisible();
+    // Primary v05 pre-registration CFv2 headings are immediately visible and unmistakably labeled.
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'v05 pre-registration development: CFv2 4K' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'v05 pre-registration development: CFv2 16K' }),
+    ).toBeVisible();
 
     // CFv1 archive starts collapsed cleanly with aria-expanded="false".
     const disclosure = page.getByTestId('cfv1-disclosure');
     const toggle = page.getByTestId('cfv1-disclosure-toggle');
     await expect(disclosure).toHaveAttribute('data-open', 'false');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toContainText('Earlier CFv1 scaling results (5 sealed runs)');
+    await expect(toggle).toContainText('v05 pre-registration CFv1 scaling (5 runs)');
     await expect(toggle).toContainText('Show 5 tables');
 
-    // Clicking toggles open revealing all 5 CFv1 tables with explicit CFv1 headings.
+    // Clicking toggles open revealing all 5 CFv1 tables with explicit v05 pre-registration headings.
     await toggle.click();
     await expect(disclosure).toHaveAttribute('data-open', 'true');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(toggle).toContainText('Hide 5 tables');
     for (const heading of [
-      'CFv1 scaling: Qwen2.5-7B (4K)',
-      'CFv1 scaling: Qwen2.5-7B (8K)',
-      'CFv1 scaling: Qwen2.5-7B (16K)',
-      'CFv1 scaling: SmolLM2-1.7B (4K)',
-      'CFv1 scaling: SmolLM2-1.7B (8K)',
+      'v05 pre-registration CFv1: Qwen2.5-7B (4K)',
+      'v05 pre-registration CFv1: Qwen2.5-7B (8K)',
+      'v05 pre-registration CFv1: Qwen2.5-7B (16K)',
+      'v05 pre-registration CFv1: SmolLM2-1.7B-Instruct (4K)',
+      'v05 pre-registration CFv1: SmolLM2-1.7B-Instruct (8K)',
     ]) {
       await expect(disclosure.getByRole('heading', { level: 3, name: heading })).toBeVisible();
     }
@@ -1597,11 +1663,24 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       'https://jjhdigital.com/papers/context-folding',
     );
 
-    // Author and ORCID surface cleanly in the paper header without JS.
-    await expect(page.getByTestId('paper-author-slot')).toContainText('Jake Harris (JJH Digital)');
+    // Author, publisher, and ORCID surface cleanly in the paper header without JS.
+    await expect(page.getByTestId('paper-author-slot')).toContainText(
+      'Author Jake Harris · Publisher JJH Digital',
+    );
     await expect(
       page.locator('.paper-protocol a[href="https://orcid.org/0009-0004-4292-7223"]'),
     ).toBeVisible();
+
+    // All four ConfirmatoryLedger N=64 panels and tables are visible and crawlable sequentially without JS.
+    const ledgerPanels = page.locator('.confirmatory-ledger-panel');
+    await expect(ledgerPanels).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      await expect(ledgerPanels.nth(i)).toBeVisible();
+    }
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]')).toBeVisible();
 
     // All four v09 Concept Guide panels are visible and crawlable in HTML without JS.
     const guidePanels = page.locator('.concept-guide-panel');

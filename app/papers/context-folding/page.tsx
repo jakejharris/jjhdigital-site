@@ -3,6 +3,7 @@ import { displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
 import StudioButton from '@/components/StudioButton';
 import ConceptGuide from '@/components/papers/ConceptGuide';
+import ConfirmatoryLedger from '@/components/papers/ConfirmatoryLedger';
 import MechanismDiagram from '@/components/papers/MechanismDiagram';
 import PaperDisclosure from '@/components/papers/PaperDisclosure';
 import Pareto3DClient from '@/components/papers/Pareto3DClient';
@@ -14,17 +15,12 @@ import {
   type ParetoDataset,
 } from '@/lib/papers/context-folding-data';
 import {
-  CONFIRMATORY_N64_TABLES,
-  CONFIRMATORY_PROTOCOL_SUMMARY,
-  CORE_VS_RULER_TRADEOFF,
   PAPER_AUTHOR,
   PAPER_SHORT_TITLE,
   PAPER_SUBTITLE,
   PAPER_TITLE,
   PRODUCTION_CASE_STUDY,
   RELEASE_ARTIFACT_SLOTS,
-  formatConfirmatoryScore,
-  type ConfirmatoryTable,
 } from '@/lib/papers/context-folding-v09';
 import { site } from '@/lib/site';
 import {
@@ -37,7 +33,7 @@ import {
 
 const pageTitle = `${PAPER_TITLE} | ${site.name}`;
 const pageDescription =
-  'Weight-frozen, query-blind KV cache compression under one all-buffer byte ledger (15% at 4K, 12.5% = 8x at 16K). Confirmatory N=64 results across Qwen2.5-3B and SmolLM2-1.7B plus pure-CF ERNIE-5.5 production serving on 4x DGX Spark TP=4.';
+  'Weight-frozen, query-blind KV cache compression under configured per-session caps. Draft N=64 results across Qwen and SmolLM2 benchmarks plus separate ERNIE smoke tests.';
 const pageUrl = `${site.url}/papers/context-folding`;
 
 export const metadata: Metadata = {
@@ -73,114 +69,22 @@ const archivedCfv1Entries = datasetEntries.filter(
 
 const CFV2_SECTION_META: Record<string, { title: string; note: string }> = {
   qwen2_5_3b: {
-    title: 'Sealed CFv2 4K results',
-    note: 'Earlier sealed explorer reference · Qwen2.5-3B (GQA 8:1) · N=24 · L=4096 · Full KV 144.4 MiB.',
+    title: 'v05 pre-registration development: CFv2 4K',
+    note: 'v05 pre-registration development reference · Qwen2.5-3B (GQA 8:1) · N=24 · L=4096 · Full KV 144.4 MiB.',
   },
   qwen2_5_3b_16k: {
-    title: 'Sealed CFv2 16K results',
-    note: 'Earlier sealed explorer reference · Qwen2.5-3B (GQA 8:1) · N=12 · L=16384 · Full KV 576.5 MiB.',
+    title: 'v05 pre-registration development: CFv2 16K',
+    note: 'v05 pre-registration development reference · Qwen2.5-3B (GQA 8:1) · N=12 · L=16384 · Full KV 576.5 MiB.',
   },
 };
 
 const CFV1_SECTION_TITLES: Record<string, string> = {
-  qwen2_5_7b: 'CFv1 scaling: Qwen2.5-7B (4K)',
-  qwen2_5_7b_8k: 'CFv1 scaling: Qwen2.5-7B (8K)',
-  qwen2_5_7b_16k: 'CFv1 scaling: Qwen2.5-7B (16K)',
-  smollm2_1_7b: 'CFv1 scaling: SmolLM2-1.7B (4K)',
-  smollm2_1_7b_8k: 'CFv1 scaling: SmolLM2-1.7B (8K)',
+  qwen2_5_7b: 'v05 pre-registration CFv1: Qwen2.5-7B (4K)',
+  qwen2_5_7b_8k: 'v05 pre-registration CFv1: Qwen2.5-7B (8K)',
+  qwen2_5_7b_16k: 'v05 pre-registration CFv1: Qwen2.5-7B (16K)',
+  smollm2_1_7b: 'v05 pre-registration CFv1: SmolLM2-1.7B-Instruct (4K)',
+  smollm2_1_7b_8k: 'v05 pre-registration CFv1: SmolLM2-1.7B-Instruct (8K)',
 };
-
-function renderConfirmatoryTable(table: ConfirmatoryTable) {
-  return (
-    <section
-      key={table.id}
-      className="paper-results paper-results-confirmatory"
-      aria-labelledby={`confirmatory-heading-${table.id}`}
-    >
-      <div className="paper-section-head">
-        <div className="paper-section-head-row">
-          <h3
-            id={`confirmatory-heading-${table.id}`}
-            className={`paper-section-subtitle ${displayFont.className}`}
-          >
-            {table.title}
-          </h3>
-          <span className="paper-lock-tag">{table.lockStatus}</span>
-        </div>
-        <p className="paper-section-note">{table.note}</p>
-      </div>
-
-      <div className="paper-table-scroll">
-        <table className="paper-table" data-v09-table={table.id}>
-          <thead>
-            <tr>
-              <th scope="col">Method</th>
-              <th scope="col">Class</th>
-              <th scope="col" className="num">
-                {table.metricHeader}
-              </th>
-              {table.showPplColumn && (
-                <th scope="col" className="num">
-                  Long PPL
-                </th>
-              )}
-              <th scope="col">Key Comparison</th>
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((row) => (
-              <tr
-                key={row.id}
-                data-v09-row={row.id}
-                className={
-                  row.hero ? 'is-hero-row' : row.oracle ? 'is-oracle-row' : undefined
-                }
-              >
-                <td>
-                  <div className="table-method-name">{row.method}</div>
-                </td>
-                <td className="table-group">{row.regime}</td>
-                <td className="num">
-                  {row.primaryMetric !== null ? (
-                    formatConfirmatoryScore(row.primaryMetric)
-                  ) : (
-                    <span
-                      className="paper-tbd-badge"
-                      title={row.tbdLabel ?? 'Pending final confirmatory run'}
-                    >
-                      TBD
-                    </span>
-                  )}
-                </td>
-                {table.showPplColumn && (
-                  <td className="num">
-                    {row.ppl != null ? (
-                      row.ppl.toFixed(2)
-                    ) : (
-                      <span className="paper-tbd-badge" title="TBD (final lock)">
-                        TBD
-                      </span>
-                    )}
-                  </td>
-                )}
-                <td className="table-comparison-cell">
-                  {row.primaryMetric === null && row.tbdLabel ? (
-                    <>
-                      <span>{row.deltaNote}</span>
-                      <span className="paper-tbd-inline"> · {row.tbdLabel}</span>
-                    </>
-                  ) : (
-                    row.deltaNote
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
 
 function renderResultsTable(
   key: string,
@@ -190,6 +94,7 @@ function renderResultsTable(
   headingLevel: 'h2' | 'h3',
 ) {
   const HeadingTag = headingLevel;
+  const isFullSha256 = /^[0-9a-f]{64}$/i.test(ds.splitDigest);
   return (
     <section
       key={key}
@@ -221,7 +126,7 @@ function renderResultsTable(
               <th scope="col" className="num">Agg.</th>
               <th scope="col" className="num">Live KV</th>
               <th scope="col" className="num">Macro</th>
-              <th scope="col" className="num">Long PPL</th>
+              <th scope="col" className="num">Long PPL ↓</th>
             </tr>
           </thead>
           <tbody>
@@ -262,9 +167,9 @@ function renderResultsTable(
       </div>
 
       <p className="paper-digest-full">
-        {ds.status === 'val_preliminary'
-          ? 'Validation split digest (SHA-256 prefix): '
-          : 'Sealed split digest (SHA-256): '}
+        {isFullSha256
+          ? 'v05 pre-registration split digest (SHA-256): '
+          : 'v05 pre-registration split ID (16-char digest prefix): '}
         <code>{ds.splitDigest}</code>
       </p>
     </section>
@@ -281,12 +186,12 @@ const structuredData = {
       description: pageDescription,
       url: pageUrl,
       inLanguage: 'en',
-      author: [{ '@id': SITE_IDS.founder }, { '@id': SITE_IDS.organization }],
+      author: { '@id': SITE_IDS.founder },
       publisher: { '@id': SITE_IDS.organization },
       about: [
         'Key-value cache compression',
         'Long-context language models',
-        'All-buffer physical byte ledger',
+        'Per-session KV byte ledger',
         'Transactional KV replay',
       ],
     },
@@ -297,13 +202,11 @@ const structuredData = {
       '@id': `${pageUrl}#dataset-${key}`,
       name: ds.label,
       description:
-        ds.status === 'val_preliminary'
-          ? 'Preliminary 4K validation benchmark results comparing Context Folding against Full KV and KVMerger under strict 15.0% KV byte accounting and query-blind doc_then_query evaluation.'
-          : 'Sealed blind_test benchmark results comparing Context Folding against O(1) and O(L) KV compression baselines under strict_byte_match=True and query-blind doc_then_query evaluation.',
+        'v05 pre-registration development benchmark comparing Context Folding against capped and uncompressed O(L) KV baselines under strict byte matching and query-blind doc_then_query evaluation.',
       url: pageUrl,
       identifier: ds.splitDigest,
       creator: { '@id': SITE_IDS.organization },
-      measurementTechnique: `strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
+      measurementTechnique: `v05 pre-registration development, strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
     })),
     breadcrumbList(pageUrl, [
       { name: site.name, item: site.url },
@@ -332,18 +235,18 @@ export default function ContextFoldingPaperPage() {
           <h1 className={`paper-title ${displayFont.className}`}>{PAPER_SHORT_TITLE}</h1>
           <p className="paper-subtitle">{PAPER_SUBTITLE}</p>
           <p className="paper-lead">
-            Weight-frozen, query-blind KV cache compression under one all-buffer physical byte
-            ledger (15% at 4K, 12.5% or 8x at 16K). Unified 4-bit RHT-Q4 real-token leaders with
-            conserved counts and transactional replay reach 0.728 M4C on untouched N=64 Qwen2.5-3B
-            4K (+8.7 pp over H2O-Q4+Replay), 0.531 on 16K RULER-6 with witness value residuals, and
-            pure-CF 128K serving on 4x DGX Spark TP=4.
+            Weight-frozen, query-blind KV cache compression under configured per-session caps (15%
+            at 4K, 12.5% = 8x at 16K). On completed Qwen2.5-3B-Instruct 4K Core draft runs (64
+            items/task), CF-Count-Realloc with replay scores 0.728 M4C versus H2O-Q4+Replay at
+            0.641 (+8.7 pp). Provisional 16K Core (6/8) and 16K RULER-6 (4/5 compressed) runs and
+            separate ERNIE-5.5 internal smoke tests appear below with pending cells marked TBD.
           </p>
           <dl className="paper-protocol" aria-label="Paper metadata and evaluation protocol">
             <div>
-              <dt>Author</dt>
+              <dt>Colophon</dt>
               <dd className="paper-protocol-author" data-testid="paper-author-slot">
                 <span>
-                  {PAPER_AUTHOR.name} ({PAPER_AUTHOR.affiliation})
+                  Author {PAPER_AUTHOR.name} · Publisher {PAPER_AUTHOR.publisher}
                 </span>
                 <a
                   href={PAPER_AUTHOR.orcidUrl}
@@ -415,120 +318,143 @@ export default function ContextFoldingPaperPage() {
                   <span>{MODEL_LINKS.qwen2_5_7b.name}</span>
                   <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
                 </a>
-                <span className="paper-protocol-muted">ERNIE-5.5 (TP=4)</span>
+                <span className="paper-protocol-muted">ERNIE-5.5 (TP=4 smoke test)</span>
               </dd>
             </div>
             <div>
               <dt>Protocol</dt>
-              <dd>N=64 confirmatory · all-buffer ledger (15% 4K / 12.5% 16K) · query-blind</dd>
+              <dd>
+                64 items/task draft · per-session cap (15% 4K / 12.5% 16K) · 3L+16 B log ·
+                query-blind
+              </dd>
             </div>
           </dl>
         </header>
 
         <Pareto3DClient data={contextFoldingParetoData} />
 
-        {/* Confirmatory N=64 Results (Strict Uniform Hardware, All-Buffer Byte Ledger) */}
-        <section
-          id="confirmatory-results"
-          className="paper-results paper-confirmatory-suite"
-          aria-labelledby="confirmatory-suite-heading"
-          data-testid="confirmatory-results"
-        >
-          <div className="paper-section-head">
-            <h2
-              id="confirmatory-suite-heading"
-              className={`paper-section-title ${displayFont.className}`}
-            >
-              Confirmatory N=64 results
-            </h2>
-            <p className="paper-section-note">{CONFIRMATORY_PROTOCOL_SUMMARY}</p>
-          </div>
+        {/* Single Tabbed Confirmatory N=64 Specimen Ledger (all 4 tables SSR-crawlable without JS) */}
+        <ConfirmatoryLedger headingClassName={displayFont.className} />
 
-          {CONFIRMATORY_N64_TABLES.slice(0, 3).map(renderConfirmatoryTable)}
-
-          <aside
-            className="paper-editorial-callout"
-            aria-label="Core versus RULER-6 tradeoff"
-            data-testid="core-vs-ruler-callout"
-          >
-            <span className="paper-callout-eyebrow">{CORE_VS_RULER_TRADEOFF.eyebrow}</span>
-            <h3 className={`paper-callout-title ${displayFont.className}`}>
-              {CORE_VS_RULER_TRADEOFF.title}
-            </h3>
-            <p className="paper-callout-body">{CORE_VS_RULER_TRADEOFF.body}</p>
-          </aside>
-
-          {CONFIRMATORY_N64_TABLES.slice(3).map(renderConfirmatoryTable)}
-        </section>
-
-        {/* Production Case Study: Pure Context Folding on 4x DGX Spark TP=4 (ERNIE-5.5) */}
+        {/* Standalone Drafting Plate: Section 5.4 Pure-CF ERNIE-5.5 (3 Distinct Zones) */}
         <section
           id="production-case-study"
-          className="paper-results paper-case-study"
+          className="paper-results ernie-plate"
           aria-labelledby="production-case-heading"
           data-testid="production-case-study"
         >
           <div className="paper-section-head">
             <span className="paper-callout-eyebrow">
               {PRODUCTION_CASE_STUDY.systemName} · {PRODUCTION_CASE_STUDY.hardware} ·{' '}
-              {PRODUCTION_CASE_STUDY.model}
+              {PRODUCTION_CASE_STUDY.model} · {PRODUCTION_CASE_STUDY.buildRef}
             </span>
             <h2
               id="production-case-heading"
               className={`paper-section-title ${displayFont.className}`}
             >
-              Production case study: Pure-CF ERNIE-5.5
+              Pure-CF ERNIE-5.5 internal smoke test
             </h2>
             <p className="paper-section-note">{PRODUCTION_CASE_STUDY.summary}</p>
             <p className="paper-case-scope">{PRODUCTION_CASE_STUDY.scopeBadge}</p>
           </div>
 
-          <dl className="paper-case-metrics" aria-label="Locked production metrics">
-            {PRODUCTION_CASE_STUDY.lockedMetrics.map((metric) => (
-              <div key={metric.id} className="paper-case-metric">
-                <dt>{metric.label}</dt>
-                <dd>{metric.value}</dd>
-                <p className="paper-case-metric-detail">{metric.detail}</p>
+          <div className="ernie-plate-zones">
+            {/* Zone A: Configured Architecture */}
+            <div className="ernie-zone" data-testid="ernie-zone-architecture">
+              <div className="ernie-zone-head">
+                <span className="ernie-zone-index">A</span>
+                <h3 className="ernie-zone-title">Configured architecture</h3>
               </div>
-            ))}
-          </dl>
-
-          <div className="paper-table-scroll">
-            <table className="paper-table" data-v09-table="ernie_table4_refresh">
-              <thead>
-                <tr>
-                  <th scope="col">Matched Table 4 Metric</th>
-                  <th scope="col" className="num">
-                    Value
-                  </th>
-                  <th scope="col">Scope</th>
-                </tr>
-              </thead>
-              <tbody>
-                {PRODUCTION_CASE_STUDY.table4Slots.map((slot) => (
-                  <tr key={slot.id} data-v09-row={slot.id}>
-                    <td>
-                      <div className="table-method-name">{slot.label}</div>
-                    </td>
-                    <td className="num">
-                      {slot.value !== null ? (
-                        slot.value
-                      ) : (
-                        <span className="paper-tbd-badge" title={slot.tbdLabel ?? 'TBD (final lock)'}>
-                          TBD
-                        </span>
-                      )}
-                    </td>
-                    <td className="table-comparison-cell">
-                      {slot.detail}
-                      {slot.value === null && slot.tbdLabel && (
-                        <span className="paper-tbd-inline"> · {slot.tbdLabel}</span>
-                      )}
-                    </td>
-                  </tr>
+              <dl className="ernie-zone-grid" aria-label="Configured ERNIE-5.5 architecture">
+                {PRODUCTION_CASE_STUDY.configuredArchitecture.map((item) => (
+                  <div key={item.id} className="paper-case-metric">
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
+                    <p className="paper-case-metric-detail">{item.detail}</p>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </dl>
+              <div className="ernie-memory-strip" aria-label="Configured capacity partition">
+                <div className="ernie-memory-bar" aria-hidden="true">
+                  <span className="ernie-memory-seg ernie-memory-seg-kv" />
+                  <span className="ernie-memory-seg ernie-memory-seg-archive" />
+                </div>
+                <p className="ernie-memory-caption">
+                  Configured S=16 / CAP=262K live ceiling paired with 128K TP-striped recovery
+                  archive across 4 ranks; calibration disabled, archived MLA rows restored. Process
+                  overhead, snapshots, scratch, and peak VRAM remain separate.
+                </p>
+              </div>
+            </div>
+
+            {/* Zone B: Internal Smoke Probes (ea91082) */}
+            <div className="ernie-zone" data-testid="ernie-zone-probes">
+              <div className="ernie-zone-head">
+                <span className="ernie-zone-index">B</span>
+                <h3 className="ernie-zone-title">
+                  Internal smoke probes ({PRODUCTION_CASE_STUDY.buildRef})
+                </h3>
+              </div>
+              <dl className="ernie-zone-grid ernie-zone-grid-2" aria-label="Internal smoke probes">
+                {PRODUCTION_CASE_STUDY.smokeProbes.map((metric) => (
+                  <div key={metric.id} className="paper-case-metric">
+                    <dt>{metric.label}</dt>
+                    <dd>{metric.value}</dd>
+                    <p className="paper-case-metric-detail">{metric.detail}</p>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            {/* Zone C: Pending Matched Table 4 Refresh (TBD) */}
+            <div className="ernie-zone" data-testid="ernie-zone-table4">
+              <div className="ernie-zone-head">
+                <span className="ernie-zone-index">C</span>
+                <h3 className="ernie-zone-title">Pending matched Table 4 refresh (TBD)</h3>
+              </div>
+              <p className="ernie-zone-note">{PRODUCTION_CASE_STUDY.priorBaselineNote}</p>
+
+              <div className="paper-table-scroll">
+                <table className="paper-table" data-v09-table="ernie_table4_refresh">
+                  <thead>
+                    <tr>
+                      <th scope="col">Matched 15-Min Pure-CF Metric</th>
+                      <th scope="col" className="num">
+                        Value
+                      </th>
+                      <th scope="col">Scope</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {PRODUCTION_CASE_STUDY.table4Slots.map((slot) => (
+                      <tr key={slot.id} data-v09-row={slot.id}>
+                        <td>
+                          <div className="table-method-name">{slot.label}</div>
+                        </td>
+                        <td className="num">
+                          {slot.value !== null ? (
+                            slot.value
+                          ) : (
+                            <span
+                              className="paper-tbd-badge"
+                              title={slot.tbdLabel ?? 'TBD (Table 4 refresh)'}
+                            >
+                              TBD
+                            </span>
+                          )}
+                        </td>
+                        <td className="table-comparison-cell">
+                          {slot.detail}
+                          {slot.value === null && slot.tbdLabel && (
+                            <span className="paper-tbd-inline"> · {slot.tbdLabel}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -536,27 +462,27 @@ export default function ContextFoldingPaperPage() {
 
         <ConceptGuide headingClassName={displayFont.className} />
 
-        {/* Earlier Sealed CFv2 Reference Tables backing the 3D Pareto Explorer */}
+        {/* v05 Pre-Registration Development Reference Tables backing the 3D Pareto Explorer */}
         {primaryCfv2Entries.map(([key, ds]) => {
           const meta = CFV2_SECTION_META[key];
-          const heading = meta?.title ?? `Sealed CFv2 results (${ds.label})`;
+          const heading = meta?.title ?? `v05 pre-registration development (${ds.label})`;
           const note = meta?.note ?? `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
           return renderResultsTable(key, ds, heading, note, 'h2');
         })}
 
-        {/* Earlier CFv1 Scaling Archive (collapsed with DecodeText + SSR-crawlable no-JS HTML) */}
+        {/* v05 Pre-Registration CFv1 Scaling Archive (collapsed with DecodeText + SSR-crawlable no-JS HTML) */}
         {archivedCfv1Entries.length > 0 && (
           <PaperDisclosure
             id="cfv1-scaling-archive"
             testId="cfv1-disclosure"
-            eyebrow="EARLIER ARCHITECTURE · CFV1 SCALING ARCHIVE"
-            title={`Earlier CFv1 scaling results (${archivedCfv1Entries.length} sealed runs)`}
-            meta="Qwen2.5-7B (4K / 8K / 16K) · SmolLM2-1.7B (4K / 8K) · Archived prior to CFv2"
+            eyebrow="V05 PRE-REGISTRATION DEVELOPMENT · CFV1 ARCHIVE"
+            title={`v05 pre-registration CFv1 scaling (${archivedCfv1Entries.length} runs)`}
+            meta="Qwen2.5-7B (4K / 8K / 16K) · SmolLM2-1.7B-Instruct (4K / 8K) · Archived prior to CFv2"
             openLabel={`Show ${archivedCfv1Entries.length} tables`}
             closeLabel={`Hide ${archivedCfv1Entries.length} tables`}
           >
             {archivedCfv1Entries.map(([key, ds]) => {
-              const heading = CFV1_SECTION_TITLES[key] ?? `CFv1 scaling: ${ds.label}`;
+              const heading = CFV1_SECTION_TITLES[key] ?? `v05 pre-registration CFv1: ${ds.label}`;
               const note = `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
               return renderResultsTable(key, ds, heading, note, 'h3');
             })}

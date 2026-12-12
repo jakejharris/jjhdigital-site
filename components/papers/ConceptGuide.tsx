@@ -78,8 +78,8 @@ export default function ConceptGuide({
           Guide
         </h2>
         <p className="paper-section-note">
-          Short plain-English notes on the all-buffer byte ledger, count-only reallocation,
-          transactional replay, and confirmatory N=64 plus production scale.
+          Short plain-English notes on the per-session byte ledger, count-only reallocation,
+          transactional replay, and draft N=64 plus ERNIE smoke tests.
         </p>
       </div>
 

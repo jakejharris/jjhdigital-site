@@ -27,7 +27,7 @@ const ROUTES = [
     path: '/papers',
     title: 'Papers | JJH DIGITAL',
     description:
-      'Research papers and confirmatory N=64 evaluations from JJH DIGITAL, featuring Context Folding: Smaller KV Caches Without Retraining across Qwen2.5-3B, SmolLM2-1.7B, and ERNIE-5.5.',
+      'Research papers and draft N=64 evaluations from JJH DIGITAL, featuring Context Folding: Smaller KV Caches Without Retraining across Qwen and SmolLM2 benchmarks plus separate ERNIE smoke tests.',
     canonical: 'https://jjhdigital.com/papers',
     ogType: 'website',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/opengraph-image/,
@@ -37,7 +37,7 @@ const ROUTES = [
     path: '/papers/context-folding',
     title: 'Context Folding: Smaller KV Caches Without Retraining | JJH DIGITAL',
     description:
-      'Weight-frozen, query-blind KV cache compression under one all-buffer byte ledger (15% at 4K, 12.5% = 8x at 16K). Confirmatory N=64 results across Qwen2.5-3B and SmolLM2-1.7B plus pure-CF ERNIE-5.5 production serving on 4x DGX Spark TP=4.',
+      'Weight-frozen, query-blind KV cache compression under configured per-session caps. Draft N=64 results across Qwen and SmolLM2 benchmarks plus separate ERNIE smoke tests.',
     canonical: 'https://jjhdigital.com/papers/context-folding',
     ogType: 'article',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,
@@ -222,10 +222,8 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
       const breadcrumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
       expect(article).toMatchObject({
         headline: 'Context Folding: Smaller KV Caches Without Retraining',
-        author: [
-          { '@id': 'https://jjhdigital.com/#founder' },
-          { '@id': 'https://jjhdigital.com/#organization' },
-        ],
+        author: { '@id': 'https://jjhdigital.com/#founder' },
+        publisher: { '@id': 'https://jjhdigital.com/#organization' },
       });
       expect(person).toMatchObject({
         '@id': 'https://jjhdigital.com/#founder',

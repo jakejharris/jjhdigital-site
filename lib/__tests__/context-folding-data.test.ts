@@ -198,7 +198,9 @@ describe('context folding sealed blind_test dataset', () => {
 
   it('keeps frontier tooltip copy plain: no em dashes, no retired branding', () => {
     expect(FRONTIER_TITLE).toBe('3D Pareto Frontier');
-    expect(FRONTIER_EXPLAINER).toContain('compression, retrieval, and aggregation');
+    expect(FRONTIER_EXPLAINER).toBe(
+      'No rival matches or exceeds all axes and improves at least one.',
+    );
     const copy = [
       FRONTIER_TITLE,
       FRONTIER_EXPLAINER,
@@ -240,7 +242,7 @@ describe('context folding sealed blind_test dataset', () => {
     expect(getMethodGuide('full_kv', 'smollm2_1_7b')?.references).toEqual([
       {
         label: MODEL_LINKS.smollm2_1_7b.label,
-        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B',
+        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct',
         kind: 'model',
       },
     ]);
@@ -275,7 +277,7 @@ describe('context folding sealed blind_test dataset', () => {
     expect(getMethodGuide('full_kv', 'smollm2_1_7b_8k')?.references).toEqual([
       {
         label: MODEL_LINKS.smollm2_1_7b.label,
-        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B',
+        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct',
         kind: 'model',
       },
     ]);
@@ -347,8 +349,11 @@ describe('context folding sealed blind_test dataset', () => {
     expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_count_realloc_nr')?.primaryMetric).toBe(0.502);
     expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'h2o_q4_nr')?.primaryMetric).toBe(0.379);
 
+    expect(byId.qwen2_5_3b_16k_core.provisional).toBe(true);
+    expect(byId.qwen2_5_3b_16k_core.rows.some((r) => r.hero)).toBe(false);
     expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.781);
     expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBeNull();
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc_nr')?.primaryMetric).toBeNull();
     expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_phase')?.primaryMetric).toBe(0.685);
     expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_fixed44')?.primaryMetric).toBe(0.663);
     expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness')?.primaryMetric).toBe(0.663);
@@ -356,6 +361,8 @@ describe('context folding sealed blind_test dataset', () => {
     expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBeNull();
     expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_nr')?.primaryMetric).toBe(0.349);
 
+    expect(byId.qwen2_5_3b_16k_ruler6.provisional).toBe(true);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.some((r) => r.hero)).toBe(false);
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.639);
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness_val')?.primaryMetric).toBe(0.531);
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness')?.primaryMetric).toBe(0.508);
@@ -363,6 +370,7 @@ describe('context folding sealed blind_test dataset', () => {
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.49);
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'keydiff')?.primaryMetric).toBe(0.37);
 
+    expect(byId.smollm2_1_7b_4k.rows.some((r) => r.hero)).toBe(false);
     expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.485);
     expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBe(0.469);
     expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.47);
@@ -371,10 +379,11 @@ describe('context folding sealed blind_test dataset', () => {
     expect(formatConfirmatoryScore(0.728)).toBe('0.728');
     expect(formatConfirmatoryScore(null)).toBe('TBD');
 
-    expect(PRODUCTION_CASE_STUDY.lockedMetrics).toHaveLength(4);
-    expect(PRODUCTION_CASE_STUDY.table4Slots).toHaveLength(4);
+    expect(PRODUCTION_CASE_STUDY.configuredArchitecture).toHaveLength(3);
+    expect(PRODUCTION_CASE_STUDY.smokeProbes).toHaveLength(2);
+    expect(PRODUCTION_CASE_STUDY.table4Slots).toHaveLength(5);
 
-    // Zero em dashes and zero private/internal host or shard codenames in public copy
+    // Zero em dashes, zero unqualified O(1) claims, and zero private/internal host or shard codenames in public copy
     const allCopy = [
       PAPER_TITLE,
       PAPER_SUBTITLE,
@@ -385,12 +394,19 @@ describe('context folding sealed blind_test dataset', () => {
       CORE_VS_RULER_TRADEOFF.body,
       PRODUCTION_CASE_STUDY.scopeBadge,
       PRODUCTION_CASE_STUDY.summary,
+      PRODUCTION_CASE_STUDY.priorBaselineNote,
       ...CONFIRMATORY_N64_TABLES.flatMap((t) => [
+        t.tabLabel,
         t.title,
         t.note,
         ...t.rows.flatMap((r) => [r.method, r.regime, r.deltaNote, r.tbdLabel ?? '']),
       ]),
-      ...PRODUCTION_CASE_STUDY.lockedMetrics.flatMap((m) => [m.label, m.value ?? '', m.detail]),
+      ...PRODUCTION_CASE_STUDY.configuredArchitecture.flatMap((m) => [
+        m.label,
+        m.value ?? '',
+        m.detail,
+      ]),
+      ...PRODUCTION_CASE_STUDY.smokeProbes.flatMap((m) => [m.label, m.value ?? '', m.detail]),
       ...PRODUCTION_CASE_STUDY.table4Slots.flatMap((m) => [
         m.label,
         m.value ?? '',
@@ -400,6 +416,7 @@ describe('context folding sealed blind_test dataset', () => {
     ];
     for (const text of allCopy) {
       expect(text).not.toMatch(/[\u2012-\u2015]/);
+      expect(text).not.toMatch(/O\(1\)/);
       expect(text).not.toMatch(/spark1|Phase C|\/home\/jake|Paper v0\d/i);
     }
   });
