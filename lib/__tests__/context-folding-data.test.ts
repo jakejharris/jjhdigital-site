@@ -324,8 +324,8 @@ describe('context folding sealed blind_test dataset', () => {
   });
 
   it('locks Context Folding v09 title, release link slots, confirmatory N=64 tables, and pure-CF ERNIE-5.5 case study', () => {
-    expect(PAPER_TITLE).toBe('Folding KV Caches Without Retraining');
-    expect(PAPER_SUBTITLE).toBe('Folding KV Caches Without Retraining');
+    expect(PAPER_TITLE).toBe('Context Folding Compresses KV Caches');
+    expect(PAPER_SUBTITLE).toBe('Context Folding Compresses KV Caches');
     expect(contextFoldingParetoData.title).toBe(PAPER_TITLE);
     expect(PAPER_AUTHOR).toMatchObject({
       name: 'Jake Harris',

@@ -11,9 +11,9 @@ import { site } from '@/lib/site';
  * and method references from muted "Forthcoming" labels to live external links.
  */
 
-export const PAPER_TITLE = 'Folding KV Caches Without Retraining';
+export const PAPER_TITLE = 'Context Folding Compresses KV Caches';
 export const PAPER_SHORT_TITLE = 'Context Folding';
-export const PAPER_SUBTITLE = 'Folding KV Caches Without Retraining';
+export const PAPER_SUBTITLE = 'Context Folding Compresses KV Caches';
 
 export const PAPER_AUTHOR = {
   name: site.founder.name,

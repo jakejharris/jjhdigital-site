@@ -265,7 +265,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       'Research notes and evaluations published by JJH DIGITAL.',
     );
     await expect(page.locator('.paper-list-title')).toContainText(
-      'Folding KV Caches Without Retraining',
+      'Context Folding Compresses KV Caches',
     );
     await expect(page.locator('.paper-list-summary')).toContainText(
       'Context Folding shrinks the working notes an AI model keeps on everything it reads',
@@ -1667,7 +1667,7 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     const res = await page.goto('/papers/context-folding');
     expect(res?.status()).toBe(200);
     await expect(page).toHaveTitle(
-      'Folding KV Caches Without Retraining | JJH DIGITAL',
+      'Context Folding Compresses KV Caches | JJH DIGITAL',
     );
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
