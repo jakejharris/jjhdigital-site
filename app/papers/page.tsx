@@ -10,7 +10,7 @@ import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data
 
 const pageTitle = `Papers | ${site.name}`;
 const pageDescription =
-  'Research papers from JJH DIGITAL. Context Folding shrinks the working notes AI models keep as they read, with no retraining. Draft results.';
+  'Research papers from JJH DIGITAL. Context Folding shrinks the working notes AI models keep as they read, with no retraining. Locked confirmatory results (64 items per task).';
 const pageUrl = `${site.url}/papers`;
 
 export const metadata: Metadata = {
@@ -100,8 +100,9 @@ export default function PapersIndexPage() {
               </h2>
               <p className="paper-list-summary">
                 Context Folding shrinks the working notes an AI model keeps on everything it reads,
-                on existing models with no retraining. Draft 4K and 16K tests compare its answers
-                with other space-saving methods at the same memory budget.
+                on existing models with no retraining. Locked confirmatory 4K and 16K tests (64
+                items per task) compare its answers with other space-saving methods at the same
+                memory budget.
               </p>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />

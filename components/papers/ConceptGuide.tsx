@@ -79,7 +79,7 @@ export default function ConceptGuide({
         </h2>
         <p className="paper-section-note">
           Short plain-English notes on the per-session byte ledger, count-only reallocation,
-          transactional replay, and draft N=64 plus ERNIE smoke tests.
+          transactional replay, and locked N=64 plus pure-CF ERNIE-5.5 benchmarks.
         </p>
       </div>
 

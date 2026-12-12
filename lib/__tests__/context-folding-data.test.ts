@@ -343,45 +343,139 @@ describe('context folding sealed blind_test dataset', () => {
     expect(CONFIRMATORY_N64_TABLES).toHaveLength(4);
     const byId = Object.fromEntries(CONFIRMATORY_N64_TABLES.map((t) => [t.id, t]));
 
-    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBe(0.728);
-    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_phase')?.primaryMetric).toBe(0.706);
-    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.641);
-    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_count_realloc_nr')?.primaryMetric).toBe(0.502);
-    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'h2o_q4_nr')?.primaryMetric).toBe(0.379);
+    for (const table of CONFIRMATORY_N64_TABLES) {
+      expect(table.provisional, `${table.id} should be locked`).toBe(false);
+      expect(table.lockStatus).toBe('Locked · 18/18 shards · N=64/task');
+      for (const row of table.rows) {
+        expect(row.primaryMetric, `${table.id}.${row.id} should not be TBD`).not.toBeNull();
+        if (table.showPplColumn) {
+          expect(row.ppl, `${table.id}.${row.id} PPL should not be TBD`).not.toBeNull();
+        }
+      }
+    }
 
-    expect(byId.qwen2_5_3b_16k_core.provisional).toBe(true);
-    expect(byId.qwen2_5_3b_16k_core.rows.some((r) => r.hero)).toBe(false);
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.781);
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBeNull();
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc_nr')?.primaryMetric).toBeNull();
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_phase')?.primaryMetric).toBe(0.685);
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_fixed44')?.primaryMetric).toBe(0.663);
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness')?.primaryMetric).toBe(0.663);
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness_val')?.primaryMetric).toBe(0.644);
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBeNull();
-    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_nr')?.primaryMetric).toBe(0.349);
+    // Qwen2.5-3B 4K Core (15% cap, exact QA containment M4C)
+    expect(byId.qwen2_5_3b_4k.showPplColumn).toBe(true);
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'full_kv')).toMatchObject({
+      primaryMetric: 0.893,
+      ppl: 7.26,
+      oracle: true,
+    });
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_count_realloc')).toMatchObject({
+      primaryMetric: 0.788,
+      ppl: 7.37,
+      hero: true,
+    });
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_witness_val')).toMatchObject({
+      primaryMetric: 0.752,
+      ppl: 7.38,
+    });
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'h2o_q4_replay')).toMatchObject({
+      primaryMetric: 0.736,
+      ppl: 7.38,
+    });
 
-    expect(byId.qwen2_5_3b_16k_ruler6.provisional).toBe(true);
-    expect(byId.qwen2_5_3b_16k_ruler6.rows.some((r) => r.hero)).toBe(false);
+    // Qwen2.5-3B 16K Core (12.5% = 8x cap)
+    expect(byId.qwen2_5_3b_16k_core.showPplColumn).toBe(true);
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'full_kv')).toMatchObject({
+      primaryMetric: 0.843,
+      ppl: 7.86,
+      oracle: true,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_phase')).toMatchObject({
+      primaryMetric: 0.728,
+      ppl: 7.99,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness')).toMatchObject({
+      primaryMetric: 0.704,
+      ppl: 7.97,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_fixed44')).toMatchObject({
+      primaryMetric: 0.7,
+      ppl: 7.99,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness_val')).toMatchObject({
+      primaryMetric: 0.691,
+      ppl: 7.97,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc')).toMatchObject({
+      primaryMetric: 0.687,
+      ppl: 7.97,
+      hero: true,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_replay')).toMatchObject({
+      primaryMetric: 0.626,
+      ppl: 7.93,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc_nr')).toMatchObject({
+      primaryMetric: 0.547,
+      ppl: 7.97,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_nr')).toMatchObject({
+      primaryMetric: 0.368,
+      ppl: 7.92,
+    });
+
+    // Qwen2.5-3B 16K RULER-6 (12.5% = 8x cap)
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.639);
-    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness_val')?.primaryMetric).toBe(0.531);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness_val')).toMatchObject({
+      primaryMetric: 0.531,
+      hero: true,
+    });
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness')?.primaryMetric).toBe(0.508);
-    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBeNull();
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBe(0.503);
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.49);
     expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'keydiff')?.primaryMetric).toBe(0.37);
 
+    // SmolLM2-1.7B 4K Core (15% cap, honest tie H3)
+    expect(byId.smollm2_1_7b_4k.showPplColumn).toBe(true);
     expect(byId.smollm2_1_7b_4k.rows.some((r) => r.hero)).toBe(false);
-    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.485);
-    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBe(0.469);
-    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.47);
-    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'keydiff')?.primaryMetric).toBe(0.115);
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'full_kv')).toMatchObject({
+      primaryMetric: 0.591,
+      ppl: 7.65,
+      oracle: true,
+    });
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'cf_count_realloc')).toMatchObject({
+      primaryMetric: 0.572,
+      ppl: 7.77,
+    });
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'h2o_q4_replay')).toMatchObject({
+      primaryMetric: 0.572,
+      ppl: 7.99,
+    });
 
-    expect(formatConfirmatoryScore(0.728)).toBe('0.728');
+    expect(formatConfirmatoryScore(0.788)).toBe('0.788');
     expect(formatConfirmatoryScore(null)).toBe('TBD');
 
     expect(PRODUCTION_CASE_STUDY.configuredArchitecture).toHaveLength(3);
-    expect(PRODUCTION_CASE_STUDY.smokeProbes).toHaveLength(2);
-    expect(PRODUCTION_CASE_STUDY.table4Slots).toHaveLength(5);
+    expect(PRODUCTION_CASE_STUDY.shortSuiteHighlights).toHaveLength(2);
+    expect(PRODUCTION_CASE_STUDY.shortSuiteHighlights[0].value).toBe('30/30 (100%)');
+    expect(PRODUCTION_CASE_STUDY.matchedWaves).toHaveLength(3);
+    expect(PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_15k_c16')).toMatchObject({
+      decWinCf: '47.90',
+      e2eCf: '26.50',
+      sumCf: '187.00',
+      ttftP50: '64.70s',
+      needles: '16/16',
+      freeRam: '21.39 GiB',
+    });
+    expect(PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_32k_c4')).toMatchObject({
+      decWinCf: '57.51',
+      e2eCf: '14.02',
+      sumCf: '119.42',
+      ttftP50: '31.70s',
+      needles: '3/4',
+      freeRam: '21.24 GiB',
+    });
+    expect(PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_64k_c4')).toMatchObject({
+      decWinCf: '38.44',
+      e2eCf: '7.35',
+      sumCf: '92.77',
+      ttftP50: '63.06s',
+      needles: '1/4',
+      freeRam: '21.11 GiB',
+      highlight: true,
+    });
 
     // Zero em dashes, zero unqualified O(1) claims, and zero private/internal host or shard codenames in public copy
     const allCopy = [
@@ -394,7 +488,7 @@ describe('context folding sealed blind_test dataset', () => {
       CORE_VS_RULER_TRADEOFF.body,
       PRODUCTION_CASE_STUDY.scopeBadge,
       PRODUCTION_CASE_STUDY.summary,
-      PRODUCTION_CASE_STUDY.priorBaselineNote,
+      PRODUCTION_CASE_STUDY.matchedWavesNote,
       ...CONFIRMATORY_N64_TABLES.flatMap((t) => [
         t.tabLabel,
         t.title,
@@ -406,12 +500,24 @@ describe('context folding sealed blind_test dataset', () => {
         m.value ?? '',
         m.detail,
       ]),
-      ...PRODUCTION_CASE_STUDY.smokeProbes.flatMap((m) => [m.label, m.value ?? '', m.detail]),
-      ...PRODUCTION_CASE_STUDY.table4Slots.flatMap((m) => [
+      ...PRODUCTION_CASE_STUDY.shortSuiteHighlights.flatMap((m) => [
         m.label,
         m.value ?? '',
         m.detail,
-        m.tbdLabel ?? '',
+      ]),
+      ...PRODUCTION_CASE_STUDY.matchedWaves.flatMap((w) => [
+        w.wave,
+        w.decWinCf,
+        w.decWinCompare,
+        w.e2eCf,
+        w.e2eCompare,
+        w.sumCf,
+        w.sumCompare,
+        w.ttftP50,
+        w.needles,
+        w.needlesCompare,
+        w.freeRam,
+        w.freeRamCompare,
       ]),
     ];
     for (const text of allCopy) {

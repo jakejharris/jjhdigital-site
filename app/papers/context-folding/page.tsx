@@ -33,7 +33,7 @@ import {
 
 const pageTitle = `${PAPER_TITLE} | ${site.name}`;
 const pageDescription =
-  'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Draft results at 4K and 16K tokens.';
+  'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Locked confirmatory results (64 items per task) at 4K and 16K tokens.';
 const pageUrl = `${site.url}/papers/context-folding`;
 
 export const metadata: Metadata = {
@@ -238,7 +238,8 @@ export default function ContextFoldingPaperPage() {
             AI models keep working notes on everything they read. Context Folding shrinks those
             notes up to 8x on existing models, with no retraining: it folds similar notes into one
             real example with a count, and keeps a small index for re-reading a passage when a
-            question needs it. Protocol and draft results (64 items per task) are below.
+            question needs it. Protocol and locked confirmatory results (64 items per task) are
+            below.
           </p>
           <dl className="paper-protocol" aria-label="Paper metadata and evaluation protocol">
             <div>
@@ -317,14 +318,14 @@ export default function ContextFoldingPaperPage() {
                   <span>{MODEL_LINKS.qwen2_5_7b.name}</span>
                   <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
                 </a>
-                <span className="paper-protocol-muted">ERNIE-5.5 (TP=4 smoke test)</span>
+                <span className="paper-protocol-muted">ERNIE-5.5 (TP=4 pure-CF)</span>
               </dd>
             </div>
             <div>
               <dt>Protocol</dt>
               <dd>
-                64 items/task draft · per-session cap (15% 4K / 12.5% 16K) · 3L+16 B log ·
-                query-blind
+                Locked 18/18 shards · 64 items/task · per-session cap (15% 4K / 12.5% 16K) · 3L+16
+                B log · query-blind
               </dd>
             </div>
           </dl>
@@ -351,7 +352,7 @@ export default function ContextFoldingPaperPage() {
               id="production-case-heading"
               className={`paper-section-title ${displayFont.className}`}
             >
-              Pure-CF ERNIE-5.5 internal smoke test
+              Pure-CF ERNIE-5.5 matched benchmark
             </h2>
             <p className="paper-section-note">{PRODUCTION_CASE_STUDY.summary}</p>
             <p className="paper-case-scope">{PRODUCTION_CASE_STUDY.scopeBadge}</p>
@@ -379,23 +380,26 @@ export default function ContextFoldingPaperPage() {
                   <span className="ernie-memory-seg ernie-memory-seg-archive" />
                 </div>
                 <p className="ernie-memory-caption">
-                  Configured S=16 / CAP=262K live ceiling paired with 128K TP-striped recovery
-                  archive across 4 ranks; calibration disabled, archived MLA rows restored. Process
-                  overhead, snapshots, scratch, and peak VRAM remain separate.
+                  Configured S=16 / CAP=262K live ceiling paired with a 128K TP-striped recovery
+                  archive across 4 ranks (TP_SHARD_COMPACT=1; zero general MLA/mHC engine speedups
+                  mixed in). Process overhead, snapshots, scratch, and peak VRAM remain separate.
                 </p>
               </div>
             </div>
 
-            {/* Zone B: Internal Smoke Probes (ea91082) */}
+            {/* Zone B: Locked Short Suite & Memory Headroom (ea91082) */}
             <div className="ernie-zone" data-testid="ernie-zone-probes">
               <div className="ernie-zone-head">
                 <span className="ernie-zone-index">B</span>
                 <h3 className="ernie-zone-title">
-                  Internal smoke probes ({PRODUCTION_CASE_STUDY.buildRef})
+                  Short suite & memory headroom ({PRODUCTION_CASE_STUDY.buildRef})
                 </h3>
               </div>
-              <dl className="ernie-zone-grid ernie-zone-grid-2" aria-label="Internal smoke probes">
-                {PRODUCTION_CASE_STUDY.smokeProbes.map((metric) => (
+              <dl
+                className="ernie-zone-grid ernie-zone-grid-2"
+                aria-label="Locked short suite recall and memory headroom"
+              >
+                {PRODUCTION_CASE_STUDY.shortSuiteHighlights.map((metric) => (
                   <div key={metric.id} className="paper-case-metric">
                     <dt>{metric.label}</dt>
                     <dd>{metric.value}</dd>
@@ -405,48 +409,66 @@ export default function ContextFoldingPaperPage() {
               </dl>
             </div>
 
-            {/* Zone C: Pending Matched Table 4 Refresh (TBD) */}
+            {/* Zone C: Locked Matched 3-Wave Benchmark (Pure-CF ea91082 vs Stock BF16) */}
             <div className="ernie-zone" data-testid="ernie-zone-table4">
               <div className="ernie-zone-head">
                 <span className="ernie-zone-index">C</span>
-                <h3 className="ernie-zone-title">Pending matched Table 4 refresh (TBD)</h3>
+                <h3 className="ernie-zone-title">
+                  Matched 3-wave benchmark ({PRODUCTION_CASE_STUDY.buildRef} vs stock BF16)
+                </h3>
               </div>
-              <p className="ernie-zone-note">{PRODUCTION_CASE_STUDY.priorBaselineNote}</p>
+              <p className="ernie-zone-note">{PRODUCTION_CASE_STUDY.matchedWavesNote}</p>
 
               <div className="paper-table-scroll">
                 <table className="paper-table" data-v09-table="ernie_table4_refresh">
                   <thead>
                     <tr>
-                      <th scope="col">Matched 15-Min Pure-CF Metric</th>
+                      <th scope="col">Wave</th>
                       <th scope="col" className="num">
-                        Value
+                        Dec-Win tok/s
                       </th>
-                      <th scope="col">Scope</th>
+                      <th scope="col" className="num">
+                        E2E tok/s
+                      </th>
+                      <th scope="col" className="num">
+                        Sum tok/s
+                      </th>
+                      <th scope="col" className="num">
+                        TTFT p50
+                      </th>
+                      <th scope="col">Needles & Free RAM</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {PRODUCTION_CASE_STUDY.table4Slots.map((slot) => (
-                      <tr key={slot.id} data-v09-row={slot.id}>
+                    {PRODUCTION_CASE_STUDY.matchedWaves.map((row) => (
+                      <tr
+                        key={row.id}
+                        data-v09-row={row.id}
+                        className={row.highlight ? 'is-hero-row' : undefined}
+                      >
                         <td>
-                          <div className="table-method-name">{slot.label}</div>
+                          <div className="table-method-name">{row.wave}</div>
                         </td>
                         <td className="num">
-                          {slot.value !== null ? (
-                            slot.value
-                          ) : (
-                            <span
-                              className="paper-tbd-badge"
-                              title={slot.tbdLabel ?? 'TBD (Table 4 refresh)'}
-                            >
-                              TBD
-                            </span>
-                          )}
+                          {row.decWinCf}
+                          <span className="table-sub-num">{row.decWinCompare}</span>
                         </td>
+                        <td className="num">
+                          {row.e2eCf}
+                          <span className="table-sub-num">{row.e2eCompare}</span>
+                        </td>
+                        <td className="num">
+                          {row.sumCf}
+                          <span className="table-sub-num">{row.sumCompare}</span>
+                        </td>
+                        <td className="num">{row.ttftP50}</td>
                         <td className="table-comparison-cell">
-                          {slot.detail}
-                          {slot.value === null && slot.tbdLabel && (
-                            <span className="paper-tbd-inline"> · {slot.tbdLabel}</span>
-                          )}
+                          <div>
+                            <strong>{row.needles}</strong> ({row.needlesCompare})
+                          </div>
+                          <div>
+                            {row.freeRam} ({row.freeRamCompare})
+                          </div>
                         </td>
                       </tr>
                     ))}

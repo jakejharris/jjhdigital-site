@@ -802,60 +802,74 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       ),
     ).toBeVisible();
 
-    // Tabbed Confirmatory N=64 specimen ledger: click + keyboard switching, zero winner styling on provisional/near-tie tables, H5 TBD row.
+    // Tabbed Confirmatory N=64 specimen ledger: 100% locked 18/18 shards, click + keyboard switching, zero TBD badges, honest tie on SmolLM2.
     const confirmatory = page.getByTestId('confirmatory-results');
     await expect(confirmatory).toBeVisible();
+    await expect(confirmatory.locator('.paper-tbd-badge')).toHaveCount(0);
     const ledgerTabs = confirmatory.locator('[role="tab"]');
     await expect(ledgerTabs).toHaveCount(4);
     await expect(ledgerTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
     await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toBeVisible();
-    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.728');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.788');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.736');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('7.37');
     await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toBeHidden();
 
-    // Switch via click to provisional 16K Core tab: verify H5 TBD row and zero winner highlight
+    // Switch via click to locked 16K Core tab: verify H1, H4, H5 locked rows
     await ledgerTabs.nth(1).click();
     await expect(ledgerTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
     const core16kTable = confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]');
     await expect(core16kTable).toBeVisible();
-    await expect(core16kTable).toContainText('0.685');
+    await expect(core16kTable).toHaveAttribute('data-provisional', 'false');
+    await expect(core16kTable).toContainText('0.843');
+    await expect(core16kTable).toContainText('0.728');
+    await expect(core16kTable).toContainText('0.687');
+    await expect(core16kTable.locator('tr[data-v09-row="cf_count_realloc_nr"]')).toContainText('0.547');
     await expect(core16kTable.locator('tr[data-v09-row="cf_count_realloc_nr"]')).toContainText('H5');
-    await expect(core16kTable.locator('tr.is-hero-row')).toHaveCount(0);
+    await expect(core16kTable.locator('tr[data-v09-row="cf_count_realloc"]')).toHaveClass(/is-hero-row/);
 
-    // Keyboard ArrowRight to provisional 16K RULER-6 tab: verify zero winner highlight and H6 note
+    // Keyboard ArrowRight to locked 16K RULER-6 tab: verify CF-Witness+Val 0.531 (S4) and CF-Count-Realloc 0.503 (H6)
     await ledgerTabs.nth(1).press('ArrowRight');
     await expect(ledgerTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
     const ruler16kTable = confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]');
     await expect(ruler16kTable).toBeVisible();
+    await expect(ruler16kTable).toHaveAttribute('data-provisional', 'false');
     await expect(ruler16kTable).toContainText('0.531');
-    await expect(ruler16kTable.locator('tr.is-hero-row')).toHaveCount(0);
+    await expect(ruler16kTable).toContainText('0.503');
+    await expect(ruler16kTable).toContainText('+13.24 pp');
+    await expect(ruler16kTable.locator('tr[data-v09-row="cf_witness_val"]')).toHaveClass(/is-hero-row/);
 
-    // Keyboard End to SmolLM2-1.7B-Instruct 4K Core near-tie tab, then Home back to 4K Core
+    // Keyboard End to SmolLM2-1.7B-Instruct 4K Core honest-tie tab (zero hero row), then Home back to 4K Core
     await ledgerTabs.nth(2).press('End');
     await expect(ledgerTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
     const smolTable = confirmatory.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]');
     await expect(smolTable).toBeVisible();
-    await expect(smolTable).toContainText('0.469');
-    await expect(smolTable).toContainText('0.470');
+    await expect(smolTable).toContainText('0.591');
+    await expect(smolTable).toContainText('0.572');
+    await expect(smolTable).toContainText('7.77');
     await expect(smolTable.locator('tr.is-hero-row')).toHaveCount(0);
 
     await ledgerTabs.nth(3).press('Home');
     await expect(ledgerTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('CF-Witness+Val');
-    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('-1.9 pp');
-    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('+2.3 pp');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('-1.32 pp');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('+4.09 pp');
 
-    // Standalone 3-zone pure-CF ERNIE-5.5 internal smoke test drafting plate
+    // Standalone 3-zone locked pure-CF ERNIE-5.5 matched benchmark drafting plate
     const prodStudy = page.getByTestId('production-case-study');
     await expect(prodStudy).toBeVisible();
+    await expect(prodStudy.locator('.paper-tbd-badge')).toHaveCount(0);
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('ea91082');
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('S=16 · CAP=262K');
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('128K tokens');
-    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('20.9 to 23.5 GiB');
-    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('Reported 5/5');
-    await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('dd0a1f7');
+    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('30/30 (100%)');
+    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('21.11 to 21.39 GiB');
+    await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('187.00');
+    await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('57.51');
+    await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('7.35');
     await expect(
       prodStudy.locator('.paper-table[data-v09-table="ernie_table4_refresh"] tbody tr'),
-    ).toHaveCount(5);
+    ).toHaveCount(3);
 
     // Interactive 3-Stage Mechanism Visual switches stages and phase/replay comparison toggles cleanly.
     const mech = page.getByTestId('mechanism-diagram');
@@ -886,7 +900,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
 
     await guideTabs.nth(3).click();
     await expect(guideTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('20.9 to 23.5 GiB');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('30/30 (100%)');
 
     // Footer shows StudioButton links (icon-only < Back to Papers + JJH DIGITAL >) alongside click-to-reveal Email.
     const footerBack = page.locator('.paper-footer a.studio-btn[href="/papers"]');
@@ -1692,17 +1706,18 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('.concept-guide')).toContainText('6.4x logit MAE');
     await expect(page.locator('.concept-guide')).toContainText('88.7%');
     await expect(page.locator('.concept-guide')).toContainText('K <= M - P - U');
-    await expect(page.locator('.concept-guide')).toContainText('20.9 to 23.5 GiB');
+    await expect(page.locator('.concept-guide')).toContainText('30/30 (100%)');
 
-    // Confirmatory N=64 tables (4) + Production Table 4 refresh (1) + earlier sealed Pareto tables (7) = 12 total SSR tables.
+    // Confirmatory N=64 tables (4) + Production matched 3-wave table (1) + earlier sealed Pareto tables (7) = 12 total SSR tables, zero TBD badges.
     await expect(page.locator('.paper-table')).toHaveCount(12);
     await expect(page.locator('.paper-table[data-v09-table]')).toHaveCount(5);
     await expect(page.locator('.paper-table[data-dataset]')).toHaveCount(7);
-    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.728');
-    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toContainText('0.685');
+    await expect(page.locator('.paper-tbd-badge')).toHaveCount(0);
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.788');
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toContainText('0.687');
     await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]')).toContainText('0.531');
-    await expect(page.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]')).toContainText('0.469');
-    await expect(page.locator('.paper-table[data-v09-table="ernie_table4_refresh"]')).toContainText('TBD');
+    await expect(page.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]')).toContainText('0.572');
+    await expect(page.locator('.paper-table[data-v09-table="ernie_table4_refresh"]')).toContainText('7.35');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toBeVisible();
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toBeVisible();
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b"]')).toBeVisible();

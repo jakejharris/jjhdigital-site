@@ -310,9 +310,9 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     summary:
       'Real-token RHT-Q4 leaders store conserved integer counts n_i >= 1 (sum n_i = N) with default softmax bias log(1 + (n - 1) exp(beta)) using document-only beta frozen before questions. Across four validation documents, count-only readout achieved 88.7% of CF-Phase output-L2 reduction over log n, letting CF-Count-Realloc add ~7% more standard-layer slots.',
     facts: [
-      'Completed 4K N=64 Core draft (Qwen2.5-3B-Instruct, 15% cap): CF-Count-Realloc with replay 0.728 M4C vs H2O-Q4+Replay 0.641 (+8.7 pp) and CF-Phase 0.706 (+2.2 pp).',
-      'Provisional 16K tradeoff (12.5% cap): CF-Witness -> CF-Witness+Val shifts 16K Core M4C 0.663 -> 0.644 (-1.9 pp) and RULER-6 mean 0.508 -> 0.531 (+2.3 pp).',
-      'M4C is the equal average of Needle EM, Overflow EM, aggregation F1, and QA containment; PPL (lower is better) is measured without replay.',
+      'Locked 4K N=64 Core (Qwen2.5-3B-Instruct, 15% cap): CF-Count-Realloc 0.788 M4C vs H2O-Q4+Replay 0.736 (+5.17 pp [+0.57, +9.73], p_raw=0.0360, p_holm=0.1102; Full KV 0.893).',
+      'Locked 16K tradeoff (12.5% cap): CF-Witness -> CF-Witness+Val shifts 16K Core M4C 0.704 -> 0.691 (S2: -1.32 pp) while lifting RULER-6 mean 0.508 -> 0.531 (S4: +4.09 pp vs H2O-Q4+Replay 0.490, 83.1% of Full KV 0.639).',
+      'M4C is the equal average of Needle EM, Overflow EM, aggregation F1, and exact QA containment; PPL (lower is better) is measured without replay.',
     ],
   },
   {
@@ -323,17 +323,17 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     facts: [
       'Pre-validated 1:1 replay swaps obey K <= M - P - U and K <= M - 1 before committing to live KV.',
       'Count conservation enforces sum n_i = N after evictions, merges, and replay swaps; donor ancestry and attention mass remain approximate.',
-      'Without replay at 4K N=64, CF-Count-Realloc scores 0.502 M4C vs H2O-Q4 (no replay) 0.379 (+12.3 pp).',
+      'Without replay at 16K N=64 (H5, Holm-significant), CF-Count-Realloc scores 0.547 M4C vs H2O-Q4 (no replay) 0.368 (+17.86 pp [+12.10, +23.66], p_holm=0.00006).',
     ],
   },
   {
     id: 'confirmatory-production',
-    title: 'Confirmatory N=64 & ERNIE Smoke Tests',
+    title: 'Locked N=64 & Pure-CF ERNIE-5.5',
     summary:
-      'Draft N=64 results (64 items/task) span Qwen2.5-3B-Instruct (completed 4K Core; provisional 16K Core 6/8 and 16K RULER-6 4/5 compressed) and SmolLM2-1.7B-Instruct (4K Core near-tie), alongside separate ERNIE-5.5 internal smoke tests (ea91082) on 4x DGX Spark TP=4.',
+      'All four confirmatory N=64 suites (18/18 shards, 64 items/task) are locked across Qwen2.5-3B-Instruct (4K Core, 16K Core, 16K RULER-6) and SmolLM2-1.7B-Instruct (4K Core), alongside matched pure-CF ERNIE-5.5 benchmarks (ea91082) on 4x DGX Spark TP=4.',
     facts: [
-      'SmolLM2-1.7B-Instruct 4K Core: CF-Count-Realloc (0.469) and H2O-Q4+Replay (0.470) nearly tie on M4C (Full KV reference 0.485); -0.22 lower PPL (without replay).',
-      'ERNIE-5.5 internal smoke test (ea91082): configured S=16 / CAP=262K, 128K striped recovery archive, 20.9 to 23.5 GiB free RAM/rank, reported 5/5 on 64K CoW + 123K NIAH; matched 15-minute pure-CF Table 4 refresh is pending.',
+      'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.989) tie on M4C; CF reaches 96.7% of Full KV (0.591), wins 3/4 tasks, and saves -0.22 PPL (7.77 vs 7.99).',
+      'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, 21.11 to 21.39 GiB free RAM/rank (+4.62 GiB vs BF16 at 15K C=16), and beats stock BF16 E2E throughput at 64K C=4 (7.35 vs 6.93 tok/s, +6.1%; Dec-Win +22.7%, Sum +35.5%).',
       'The interactive 3D Pareto explorer and archived tables below preserve v05 pre-registration development sweeps.',
     ],
   },

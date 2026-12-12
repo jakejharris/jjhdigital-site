@@ -27,7 +27,7 @@ const ROUTES = [
     path: '/papers',
     title: 'Papers | JJH DIGITAL',
     description:
-      'Research papers from JJH DIGITAL. Context Folding shrinks the working notes AI models keep as they read, with no retraining. Draft results.',
+      'Research papers from JJH DIGITAL. Context Folding shrinks the working notes AI models keep as they read, with no retraining. Locked confirmatory results (64 items per task).',
     canonical: 'https://jjhdigital.com/papers',
     ogType: 'website',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/opengraph-image/,
@@ -37,7 +37,7 @@ const ROUTES = [
     path: '/papers/context-folding',
     title: 'Folding KV Caches Without Retraining | JJH DIGITAL',
     description:
-      'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Draft results at 4K and 16K tokens.',
+      'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Locked confirmatory results (64 items per task) at 4K and 16K tokens.',
     canonical: 'https://jjhdigital.com/papers/context-folding',
     ogType: 'article',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,

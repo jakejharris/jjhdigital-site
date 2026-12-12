@@ -45,7 +45,7 @@ const STAGES: readonly StageMeta[] = [
     caption:
       'Across four validation documents, count-only readout achieved 88.7% of CF-Phase output-L2 reduction over log n, letting CF-Count-Realloc reallocate 44 B/slot phase metadata into ~7% more standard-layer slots. CF-Phase fits two document-only parameters frozen before questions via quenched Fenton-Wilkinson + 4-band Bessel calibration. Vector amplitude (0.84) and band bars below are illustrative.',
     metrics: [
-      { label: '4K Core Draft (64/task)', value: '0.728 M4C (+8.7 pp vs ctrl)' },
+      { label: '16K No-Replay (H5, N=64)', value: '+17.9 pp vs H2O-Q4 (Holm p=0.00006)' },
       { label: '4-Doc Val Output-L2', value: '88.7% of CF-Phase vs log n' },
       { label: 'Query Leakage', value: 'Zero (doc-only beta frozen)' },
     ],

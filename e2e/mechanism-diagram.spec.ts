@@ -81,6 +81,7 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(stage2Svg.locator('[tabindex], button, a, [role="button"]')).toHaveCount(0);
     await expect(stage2Svg).toHaveAttribute('data-phase-mode', 'cf2');
     await expect(mech).toContainText('quenched Fenton-Wilkinson');
+    await expect(mech).toContainText('+17.9 pp vs H2O-Q4');
 
     const vecLine = stage2Svg.locator('[data-testid="rope-vector-1"] line');
     const x2Before = Number(await vecLine.getAttribute('x2'));
