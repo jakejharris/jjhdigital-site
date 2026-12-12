@@ -268,7 +268,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       'Context Folding: Smaller KV Caches Without Retraining',
     );
     await expect(page.locator('.paper-list-summary')).toContainText(
-      'Weight-frozen, query-blind KV cache compression under configured per-session caps',
+      'Context Folding shrinks the working notes an AI model keeps on everything it reads',
     );
     await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
       'href',
@@ -888,11 +888,12 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(guideTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
     await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('20.9 to 23.5 GiB');
 
-    // Footer shows StudioButton links (< Back to Papers + JJH DIGITAL >) alongside click-to-reveal Email.
+    // Footer shows StudioButton links (icon-only < Back to Papers + JJH DIGITAL >) alongside click-to-reveal Email.
     const footerBack = page.locator('.paper-footer a.studio-btn[href="/papers"]');
     const footerHome = page.locator('.paper-footer a.studio-btn[href="/"]');
     await expect(footerBack).toBeVisible();
-    await expect(footerBack).toContainText('Back to Papers');
+    await expect(footerBack).toHaveAttribute('aria-label', 'Back to Papers');
+    await expect(footerBack).toHaveClass(/studio-btn-icon/);
     await expect(footerHome).toBeVisible();
     await expect(footerHome).toContainText('JJH DIGITAL');
 

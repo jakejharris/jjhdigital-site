@@ -27,7 +27,7 @@ const ROUTES = [
     path: '/papers',
     title: 'Papers | JJH DIGITAL',
     description:
-      'Research papers and draft N=64 evaluations from JJH DIGITAL, featuring Context Folding: Smaller KV Caches Without Retraining across Qwen and SmolLM2 benchmarks plus separate ERNIE smoke tests.',
+      'Research papers from JJH DIGITAL. Context Folding shrinks the working notes AI models keep as they read, with no retraining. Draft results.',
     canonical: 'https://jjhdigital.com/papers',
     ogType: 'website',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/opengraph-image/,
@@ -37,7 +37,7 @@ const ROUTES = [
     path: '/papers/context-folding',
     title: 'Context Folding: Smaller KV Caches Without Retraining | JJH DIGITAL',
     description:
-      'Weight-frozen, query-blind KV cache compression under configured per-session caps. Draft N=64 results across Qwen and SmolLM2 benchmarks plus separate ERNIE smoke tests.',
+      'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Draft results at 4K and 16K tokens.',
     canonical: 'https://jjhdigital.com/papers/context-folding',
     ogType: 'article',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,

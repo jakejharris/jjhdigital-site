@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   CONFIRMATORY_N64_TABLES,
+  CONFIRMATORY_PLAIN_INTRO,
   CONFIRMATORY_PROTOCOL_SUMMARY,
   CORE_VS_RULER_TRADEOFF,
   formatConfirmatoryScore,
@@ -81,7 +82,7 @@ export default function ConfirmatoryLedger({
         >
           Confirmatory N=64 specimen ledger
         </h2>
-        <p className="paper-section-note">{CONFIRMATORY_PROTOCOL_SUMMARY}</p>
+        <p className="paper-section-note">{CONFIRMATORY_PLAIN_INTRO}</p>
       </div>
 
       <div
@@ -260,6 +261,10 @@ export default function ConfirmatoryLedger({
         </h3>
         <p className="paper-callout-body">{CORE_VS_RULER_TRADEOFF.body}</p>
       </aside>
+
+      <p className="paper-digest-full" data-testid="confirmatory-protocol-footnote">
+        {CONFIRMATORY_PROTOCOL_SUMMARY}
+      </p>
 
       {/* Without JavaScript, reveal all four N=64 specimen tables sequentially so every table stays readable and crawlable. */}
       <noscript>

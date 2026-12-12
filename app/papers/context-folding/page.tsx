@@ -33,7 +33,7 @@ import {
 
 const pageTitle = `${PAPER_TITLE} | ${site.name}`;
 const pageDescription =
-  'Weight-frozen, query-blind KV cache compression under configured per-session caps. Draft N=64 results across Qwen and SmolLM2 benchmarks plus separate ERNIE smoke tests.';
+  'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Draft results at 4K and 16K tokens.';
 const pageUrl = `${site.url}/papers/context-folding`;
 
 export const metadata: Metadata = {
@@ -227,7 +227,7 @@ export default function ContextFoldingPaperPage() {
       />
       <div className="paper-sheet-inner">
         <nav className="paper-nav paper-nav-actions" aria-label="Navigation">
-          <StudioButton href="/papers" label="Back to Papers" direction="back" />
+          <StudioButton href="/papers" label="Back to Papers" direction="back" iconOnly />
           <StudioButton href="/" label={site.name} />
         </nav>
 
@@ -235,11 +235,10 @@ export default function ContextFoldingPaperPage() {
           <h1 className={`paper-title ${displayFont.className}`}>{PAPER_SHORT_TITLE}</h1>
           <p className="paper-subtitle">{PAPER_SUBTITLE}</p>
           <p className="paper-lead">
-            Weight-frozen, query-blind KV cache compression under configured per-session caps (15%
-            at 4K, 12.5% = 8x at 16K). On completed Qwen2.5-3B-Instruct 4K Core draft runs (64
-            items/task), CF-Count-Realloc with replay scores 0.728 M4C versus H2O-Q4+Replay at
-            0.641 (+8.7 pp). Provisional 16K Core (6/8) and 16K RULER-6 (4/5 compressed) runs and
-            separate ERNIE-5.5 internal smoke tests appear below with pending cells marked TBD.
+            AI models keep working notes on everything they read. Context Folding shrinks those
+            notes up to 8x on existing models, with no retraining: it folds similar notes into one
+            real example with a count, and keeps a small index for re-reading a passage when a
+            question needs it. Protocol and draft results (64 items per task) are below.
           </p>
           <dl className="paper-protocol" aria-label="Paper metadata and evaluation protocol">
             <div>
@@ -491,7 +490,7 @@ export default function ContextFoldingPaperPage() {
 
         <footer className="paper-footer">
           <nav className="paper-footer-links paper-nav-actions" aria-label="Footer navigation">
-            <StudioButton href="/papers" label="Back to Papers" direction="back" />
+            <StudioButton href="/papers" label="Back to Papers" direction="back" iconOnly />
             <StudioButton href="/" label={site.name} />
           </nav>
           <EmailCopy email={site.email} variant="click-reveal" />

@@ -118,8 +118,11 @@ export type ConfirmatoryTable = {
   rows: readonly ConfirmatoryRow[];
 };
 
+export const CONFIRMATORY_PLAIN_INTRO =
+  'These four tabs compare Context Folding with other ways of saving memory, using 64 test items per task. The 4K runs are complete and the 16K runs are still finishing, with pending cells marked TBD. The notes, their bookkeeping, and the re-read index all count toward the same memory cap.';
+
 export const CONFIRMATORY_PROTOCOL_SUMMARY =
-  'Draft N=64 results (64 items/task), hardware matched within cells. Each configured per-session cap covers KV, scales, metadata, statistics, and replay log (covering L tokens costs 3L + 16 log bytes, O(L); a fixed-size ring bounds bytes by dropping older coverage; process overhead, snapshots, scratch, and peak VRAM remain separate). Layer 0 stays BF16 (TurboQuant Layer-0 vs later-layers 6.4x logit MAE audit) with later leaders in Q4. M4C is the equal average of Needle EM, Overflow EM, aggregation F1, and QA containment; PPL (lower is better) is measured without replay.';
+  'Protocol: 64 items/task, hardware matched within cells. Each per-session cap covers KV, scales, metadata, statistics, and replay log; covering L tokens costs 3L + 16 log bytes, O(L), and a fixed-size ring drops older coverage. Process overhead, snapshots, scratch, and peak VRAM are separate. Layer 0 BF16, later leaders Q4. M4C = equal average of Needle EM, Overflow EM, aggregation F1, and QA containment. PPL (lower is better) is measured without replay.';
 
 export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
   {
@@ -424,7 +427,7 @@ export const PRODUCTION_CASE_STUDY = {
   priorBuildRef: 'dd0a1f7',
   scopeBadge: 'Internal Smoke Test (ea91082) · Matched 15-Minute Pure-CF Table 4 Refresh Pending',
   summary:
-    'Internal smoke test of pure Context Folding on 4x DGX Spark (TP=4) serving ERNIE-5.5 (build ea91082). General MLA/mHC engine speedups are excluded from pure-CF comparisons; a matched 15-minute pure-CF Table 4 refresh is pending, and the earlier build (dd0a1f7) trailed stock end-to-end throughput across Table 4 cells.',
+    'This is a hardware check: the folding code on its own, running a large real model (ERNIE-5.5) across four machines. The plate keeps three things apart: how the system was set up, early pass/fail probes, and speed benchmarks that are still pending.',
   configuredArchitecture: [
     {
       id: 'cluster_topology',
