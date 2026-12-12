@@ -35,13 +35,13 @@ const ROUTES = [
   },
   {
     path: '/papers/context-folding',
-    title: 'Context Folding: Smaller KV Caches Without Retraining | JJH DIGITAL',
+    title: 'Folding KV Caches Without Retraining | JJH DIGITAL',
     description:
       'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Draft results at 4K and 16K tokens.',
     canonical: 'https://jjhdigital.com/papers/context-folding',
     ogType: 'article',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,
-    ogAlt: 'Context Folding: Smaller KV Caches Without Retraining | JJH DIGITAL',
+    ogAlt: 'Folding KV Caches Without Retraining | JJH DIGITAL',
   },
 ] as const;
 
@@ -221,7 +221,7 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
       const person = graph.find((n) => n['@type'] === 'Person');
       const breadcrumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
       expect(article).toMatchObject({
-        headline: 'Context Folding: Smaller KV Caches Without Retraining',
+        headline: 'Folding KV Caches Without Retraining',
         author: { '@id': 'https://jjhdigital.com/#founder' },
         publisher: { '@id': 'https://jjhdigital.com/#organization' },
       });
