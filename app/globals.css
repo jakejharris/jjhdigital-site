@@ -3888,6 +3888,9 @@ button.homepage-email-button {
   .ernie-plate {
     padding: 16px;
   }
+  .ernie-plate .paper-table {
+    min-width: 540px;
+  }
   .ernie-zone-grid,
   .ernie-zone-grid-2 {
     grid-template-columns: 1fr;
