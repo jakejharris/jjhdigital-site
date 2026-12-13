@@ -1479,7 +1479,6 @@ button.homepage-email-button {
   text-wrap: pretty;
 }
 
-.paper-serving strong,
 .paper-lead span {
   white-space: nowrap;
 }
@@ -1491,8 +1490,7 @@ button.homepage-email-button {
   gap: 24px 64px;
 }
 
-.paper-intro p:first-child,
-.paper-serving strong {
+.paper-intro p:first-child {
   color: var(--homepage-ink);
   font-weight: 500;
 }
@@ -1506,7 +1504,7 @@ button.homepage-email-button {
 .paper-highlights {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0 24px;
-  margin-block: var(--space-section) 24px;
+  margin-block: var(--space-section) 0;
   font-size: 13px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
@@ -1544,12 +1542,6 @@ button.homepage-email-button {
   grid-row: 3;
   margin: 8px 0 0;
   color: var(--homepage-body);
-}
-
-.paper-serving {
-  margin: 0;
-  max-width: 64ch;
-  font-size: 15px;
 }
 
 .paper-lead {
@@ -3923,8 +3915,7 @@ button.homepage-email-button {
     min-width: max-content;
     max-width: max-content;
   }
-  .paper-intro,
-  .paper-serving {
+  .paper-intro {
     gap: 8px;
   }
 

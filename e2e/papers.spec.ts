@@ -1946,9 +1946,11 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(opening.locator('.paper-intro-single')).toHaveCount(1);
     await expect(opening).toContainText('real-token exemplars, calibrated integer counts');
     await expect(opening).toContainText('bounded verbatim replay');
-    await expect(opening).toContainText('query-blind memory-quality Pareto frontier');
-    await expect(opening).toContainText('Six hash-frozen tests (H1-H6)');
-    await expect(opening).not.toContainText(/peak VRAM|v2_calib|Python|M4C · H5|RULER-6 · H6/);
+    await expect(opening).toContainText('pushed the memory-quality frontier');
+    await expect(opening).toContainText('live four-Spark serving tests');
+    await expect(opening).not.toContainText(
+      /peak VRAM|v2_calib|Python|M4C · H5|RULER-6 · H6|before the question arrives/,
+    );
     const highlights = opening.locator('.paper-highlights > div');
     await expect(highlights).toHaveText([
       /KV Compression.*8x.*Qwen2\.5-3B at 16K.*12\.5%/,
@@ -1956,8 +1958,7 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       /Needle Recall.*0\.969.*62\/64.*1\/8.*Full KV.*0\.922 \(59\/64\)/,
       /Decode Speedup.*\+20-39%.*C=4 on four DGX Sparks.*\+39\.0% at 15K.*\+19\.9% at 32K.*\+22\.7% at 64K/,
     ]);
-    await expect(opening.locator('.paper-serving')).toContainText('40,960 to 262,144 tokens');
-    await expect(opening.locator('.paper-serving')).not.toContainText('20-39%');
+    await expect(opening.locator('.paper-serving')).toHaveCount(0);
     // All rows arrive in the initial HTML. Native disclosure controls work without hydration.
     await expect(page.locator('details[open]')).toHaveCount(0);
     await expect(page.locator('.paper-table')).toHaveCount(12);

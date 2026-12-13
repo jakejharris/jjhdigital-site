@@ -238,8 +238,9 @@ export default function ContextFoldingPaperPage() {
             <p className="paper-intro-single">
               Context Folding compresses KV caches without retraining by combining real-token
               exemplars, calibrated integer counts and bounded verbatim replay under one strict
-              per-session byte cap. Six hash-frozen tests (H1-H6) measure what survives on the
-              query-blind memory-quality Pareto frontier before the question arrives.
+              per-session byte cap. Across our locked benchmarks and live four-Spark serving tests,
+              it pushed the memory-quality frontier with strong gains in both accuracy and decode
+              speed.
             </p>
             <dl className="paper-highlights" aria-label="Key results">
               <div>
@@ -275,10 +276,6 @@ export default function ContextFoldingPaperPage() {
                 </dd>
               </div>
             </dl>
-            <p className="paper-serving">
-              On four DGX Sparks, ERNIE-5.5’s cap rose <strong>6.4x</strong> at S=16, from 40,960
-              to 262,144 tokens.
-            </p>
           </div>
         </header>
 
