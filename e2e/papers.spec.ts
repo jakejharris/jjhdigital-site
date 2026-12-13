@@ -345,7 +345,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(protocolCols).toBe(2);
     await expect(page.getByTestId('paper-link-slot')).toContainText('Paper PDF (forthcoming)');
     await expect(page.getByTestId('paper-link-slot')).toContainText('Zenodo DOI (forthcoming)');
-    await expect(page.getByTestId('paper-link-slot')).toContainText('arXiv cs.CL / cs.LG (forthcoming)');
+    await expect(page.getByTestId('paper-link-slot')).toContainText('arXiv cs.LG (forthcoming)');
     await expect(page.getByTestId('paper-link-slot')).toContainText('Code & Eval (forthcoming)');
     await expect(
       page.locator(
