@@ -81,6 +81,13 @@ type ThemeTokens = {
 // Architectural drafting-ink swatches calibrated for high contrast on light
 // drafting papers (Ivory, Moss, Sand) and dark papers (Blueprint, Carbon).
 const LIGHT_METHOD_COLORS: Record<string, string> = {
+  cf_phase: '#0f766e',
+  cf_witness: '#2b4c7e',
+  cf_witness_val: '#4338ca',
+  cf_count_fixed: '#1e6262',
+  cf_count_realloc_noreplay: '#365874',
+  h2o_q4_replay: '#b45309',
+  h2o_q4_noreplay: '#8e4b19',
   quest_query_aware: '#2b4c7e',
   sparse_only: '#1e6262',
   hybrid_delta: '#8e4b19',
@@ -92,6 +99,13 @@ const LIGHT_METHOD_COLORS: Record<string, string> = {
 };
 
 const DARK_METHOD_COLORS: Record<string, string> = {
+  cf_phase: '#5eead4',
+  cf_witness: '#9ec2ff',
+  cf_witness_val: '#a5b4fc',
+  cf_count_fixed: '#7ed9cb',
+  cf_count_realloc_noreplay: '#8ec7ea',
+  h2o_q4_replay: '#f3b267',
+  h2o_q4_noreplay: '#eb9d8a',
   quest_query_aware: '#9ec2ff',
   sparse_only: '#7ed9cb',
   hybrid_delta: '#f3aa84',
@@ -159,12 +173,16 @@ function readThemeTokens(): ThemeTokens {
 }
 
 export function resolvePointColor(point: ParetoPoint, theme: ThemeTokens): string {
-  if (point.hero || point.group === 'ours') return theme.accentHex;
+  if (point.hero) return theme.accentHex;
   if (point.group === 'oracle') return theme.inkHex;
   if (theme.isDark) {
-    return DARK_METHOD_COLORS[point.id] ?? FALLBACK_DARK_GROUP[point.group] ?? theme.bodyHex;
+    if (DARK_METHOD_COLORS[point.id]) return DARK_METHOD_COLORS[point.id];
+    if (point.group === 'ours') return theme.accentHex;
+    return FALLBACK_DARK_GROUP[point.group] ?? theme.bodyHex;
   }
-  return LIGHT_METHOD_COLORS[point.id] ?? FALLBACK_LIGHT_GROUP[point.group] ?? theme.bodyHex;
+  if (LIGHT_METHOD_COLORS[point.id]) return LIGHT_METHOD_COLORS[point.id];
+  if (point.group === 'ours') return theme.accentHex;
+  return FALLBACK_LIGHT_GROUP[point.group] ?? theme.bodyHex;
 }
 
 function generateTicks(min: number, max: number, step: number): number[] {
@@ -971,13 +989,46 @@ export function mountPareto3DEngine(
     }
 
     // 1. Stepped Voxel Monolith Pillars + Cubic Voxel Heads
+    // Resolve matched-cap floor collisions deterministically along X so pillars
+    // sharing the exact same byte cap (e.g. 8.00x) stay individually clickable
+    // without z-fighting while preserving exact data values in all readouts.
+    const floorPositions = new Map<string, { wx: number; wz: number }>();
+    const placed: { id: string; wx: number; wz: number }[] = [];
+    const minSep = 0.56;
+    const xMargin = STAGE_W / 2 - 0.35;
+    const placementOrder = [...points].sort((a, b) => {
+      const rank = (pt: ParetoPoint) => (pt.hero ? 0 : pt.group === 'oracle' ? 1 : 2);
+      return rank(a) - rank(b) || b.agg - a.agg || b.retr - a.retr || a.id.localeCompare(b.id);
+    });
+    for (const pt of placementOrder) {
+      const baseX = mapX(pt.comp);
+      const baseZ = mapZ(pt.retr);
+      let wx = baseX;
+      const wz = baseZ;
+      const collides = (cx: number, cz: number) =>
+        placed.some((other) => Math.hypot(cx - other.wx, cz - other.wz) < minSep);
+      if (collides(wx, wz)) {
+        const candidates = [-0.46, 0.46, -0.92, 0.92, -1.38, 1.38, -1.84, 1.84];
+        for (const dx of candidates) {
+          const candX = clamp(baseX + dx, -xMargin, xMargin);
+          if (!collides(candX, wz)) {
+            wx = candX;
+            break;
+          }
+        }
+      }
+      placed.push({ id: pt.id, wx, wz });
+      floorPositions.set(pt.id, { wx, wz });
+    }
+
     let heroPointPos: THREE.Vector3 | null = null;
     const voxelUnit = 0.28;
 
     for (let idx = 0; idx < points.length; idx++) {
       const p = points[idx];
-      const wx = mapX(p.comp);
-      const wz = mapZ(p.retr);
+      const pos = floorPositions.get(p.id);
+      const wx = pos ? pos.wx : mapX(p.comp);
+      const wz = pos ? pos.wz : mapZ(p.retr);
       const wy = Math.max(0.16, mapY(p.agg));
       const isHero = Boolean(p.hero);
       const isOracle = p.group === 'oracle';
@@ -2346,6 +2397,27 @@ export function mountPareto3DEngine(
               ? lw * 0.42 + 16
               : 32;
         oy = isMobile ? -lh - 22 : -lh * 0.5 - 12;
+      } else if (e.point.id === 'cf_phase') {
+        ox = state.activePreset === 'top' ? lw * 0.62 + 24 : lw * 0.72 + 34;
+        oy = state.activePreset === 'front' ? -lh * 1.1 - 18 : -lh * 0.45 - 8;
+      } else if (e.point.id === 'cf_witness') {
+        ox = state.activePreset === 'side' ? -lw * 0.75 - 28 : lw * 0.78 + 44;
+        oy = state.activePreset === 'top' ? -lh * 1.4 - 22 : -lh * 1.35 - 24;
+      } else if (e.point.id === 'cf_witness_val') {
+        ox = state.activePreset === 'front' ? -lw * 0.72 - 26 : lw * 0.78 + 42;
+        oy = state.activePreset === 'top' ? lh * 0.65 + 14 : lh * 0.55 + 12;
+      } else if (e.point.id === 'cf_count_fixed') {
+        ox = state.activePreset === 'side' ? lw * 0.78 + 38 : -lw * 0.72 - 28;
+        oy = state.activePreset === 'front' ? lh * 0.8 + 18 : -lh * 0.55 - 10;
+      } else if (e.point.id === 'cf_count_realloc_noreplay') {
+        ox = state.activePreset === 'front' ? lw * 0.72 + 30 : -lw * 0.76 - 30;
+        oy = state.activePreset === 'top' ? lh * 0.85 + 18 : state.activePreset === 'front' ? lh * 0.65 + 14 : lh * 0.35 + 8;
+      } else if (e.point.id === 'h2o_q4_replay') {
+        ox = state.activePreset === 'front' ? lw * 0.82 + 44 : lw * 0.75 + 36;
+        oy = lh * 1.15 + 22;
+      } else if (e.point.id === 'h2o_q4_noreplay') {
+        ox = state.activePreset === 'front' ? -lw * 0.68 - 24 : -lw * 0.62 - 22;
+        oy = lh * 0.75 + 14;
       } else if (e.point.id === 'cf2_c2b_unified' || e.point.id === 'cf2_c2c_calibrated') {
         ox = lw * 0.68 + 26;
         oy = -lh * 0.85 - 12;

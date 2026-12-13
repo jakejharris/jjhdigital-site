@@ -60,10 +60,13 @@ export const metadata: Metadata = {
 };
 
 const datasetEntries = Object.entries(contextFoldingParetoData.datasets);
-const primaryCfv2Entries = datasetEntries.filter(([, ds]) =>
+const archiveDatasetEntries = datasetEntries.filter(
+  ([, ds]) => ds.status !== 'confirmatory_locked',
+);
+const primaryCfv2Entries = archiveDatasetEntries.filter(([, ds]) =>
   ds.points.some((p) => p.id.startsWith('cf2_')),
 );
-const archivedCfv1Entries = datasetEntries.filter(
+const archivedCfv1Entries = archiveDatasetEntries.filter(
   ([, ds]) => !ds.points.some((p) => p.id.startsWith('cf2_')),
 );
 
@@ -202,11 +205,16 @@ const structuredData = {
       '@id': `${pageUrl}#dataset-${key}`,
       name: ds.label,
       description:
-        'v05 development benchmark comparing Context Folding against capped and uncompressed O(L) KV baselines under strict byte matching and query-blind doc_then_query evaluation.',
+        ds.status === 'confirmatory_locked'
+          ? 'Confirmatory prespecified (hash-frozen) N=64 benchmark comparing Context Folding against matched-cap and Full KV baselines under per-session byte accounting and query-blind doc_then_query evaluation.'
+          : 'v05 development benchmark comparing Context Folding against capped and uncompressed O(L) KV baselines under strict byte matching and query-blind doc_then_query evaluation.',
       url: pageUrl,
       identifier: ds.splitDigest,
       creator: { '@id': SITE_IDS.organization },
-      measurementTechnique: `v05 development, strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
+      measurementTechnique:
+        ds.status === 'confirmatory_locked'
+          ? `confirmatory confirm_v08, per_session_byte_cap=True, query-blind doc_then_query, L=${ds.length ?? 16384}, N=${ds.sampleCount ?? 64}`
+          : `v05 development, strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
     })),
     breadcrumbList(pageUrl, [
       { name: site.name, item: site.url },
@@ -496,7 +504,7 @@ export default function ContextFoldingPaperPage() {
           <PaperDisclosure
             id="cfv1-scaling-archive"
             testId="cfv1-disclosure"
-            eyebrow="V05 PRE-REGISTRATION DEVELOPMENT · CFV1 ARCHIVE"
+            eyebrow="V05 DEVELOPMENT ARCHIVE · CFV1"
             title={`v05 development CFv1 scaling (${archivedCfv1Entries.length} runs)`}
             meta="Qwen2.5-7B (4K / 8K / 16K) · SmolLM2-1.7B-Instruct (4K / 8K) · Archived prior to CFv2"
             openLabel={`Show ${archivedCfv1Entries.length} tables`}

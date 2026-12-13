@@ -35,13 +35,16 @@ const PAPER_PREVIEWS = [
 ] as const;
 
 const SHORT_DATASET_LABELS: Record<string, string> = {
-  qwen2_5_3b: 'Qwen2.5-3B · 4K (CFv2)',
-  qwen2_5_3b_16k: 'Qwen2.5-3B · 16K (CFv2)',
-  qwen2_5_7b: 'Qwen2.5-7B · 4K (CFv1)',
-  qwen2_5_7b_8k: 'Qwen2.5-7B · 8K (CFv1)',
-  qwen2_5_7b_16k: 'Qwen2.5-7B · 16K (CFv1)',
-  smollm2_1_7b: 'SmolLM2-1.7B · 4K (CFv1)',
-  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K (CFv1)',
+  qwen2_5_3b_16k_confirm: 'Qwen2.5-3B · 16K (N=64)',
+  qwen2_5_3b_4k_confirm: 'Qwen2.5-3B · 4K (N=64)',
+  smollm2_1_7b_4k_confirm: 'SmolLM2-1.7B · 4K (N=64)',
+  qwen2_5_3b: 'Qwen2.5-3B · 4K (v05)',
+  qwen2_5_3b_16k: 'Qwen2.5-3B · 16K (v05)',
+  qwen2_5_7b: 'Qwen2.5-7B · 4K (v05)',
+  qwen2_5_7b_8k: 'Qwen2.5-7B · 8K (v05)',
+  qwen2_5_7b_16k: 'Qwen2.5-7B · 16K (v05)',
+  smollm2_1_7b: 'SmolLM2-1.7B · 4K (v05)',
+  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K (v05)',
 };
 
 const LABEL_MODE_CYCLE: Record<LabelMode, LabelMode> = {
@@ -268,7 +271,19 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       const row = document.querySelector<HTMLTableRowElement>(
         `.paper-table[data-dataset="${datasetKey}"] tr[data-method-id="${pointId}"]`,
       );
-      if (!row) return;
+      if (!row) {
+        const ledger = document.querySelector<HTMLElement>('[data-testid="confirmatory-ledger"]');
+        if (ledger) {
+          const reduced =
+            typeof window !== 'undefined' &&
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          ledger.scrollIntoView({
+            behavior: reduced ? 'auto' : 'smooth',
+            block: 'start',
+          });
+        }
+        return;
+      }
 
       if (highlightedRowRef.current) {
         highlightedRowRef.current.classList.remove('is-row-highlighted');
@@ -358,9 +373,11 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
               Benchmark · Model &amp; Context
             </span>
             <span className="specimen-bar-sub">
-              {activeDataset.sampleCount
-                ? `v05 development · N=${activeDataset.sampleCount}`
-                : 'v05 development'}
+              {activeDataset.status === 'confirmatory_locked'
+                ? `Confirmatory locked · N=${activeDataset.sampleCount ?? 64} · confirm_v08`
+                : activeDataset.sampleCount
+                  ? `v05 development · N=${activeDataset.sampleCount}`
+                  : 'v05 development'}
             </span>
           </div>
           <div
@@ -377,15 +394,16 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
               datasetKeys.map((key) => {
                 const ds = data.datasets[key];
                 const isActive = key === datasetKey;
-                const isCfv2 = ds.points.some((p) => p.id.startsWith('cf2_'));
-                const tierClass = isCfv2 ? 'is-cfv2' : 'is-cfv1';
+                const isConfirm = ds.status === 'confirmatory_locked';
+                const isCfv2 = isConfirm || ds.points.some((p) => p.id.startsWith('cf2_'));
+                const tierClass = isConfirm ? 'is-cfv2 is-confirm' : isCfv2 ? 'is-cfv2' : 'is-cfv1';
                 return (
                   <button
                     key={key}
                     type="button"
                     role="tab"
                     data-dataset={key}
-                    data-series={isCfv2 ? 'cfv2' : 'cfv1'}
+                    data-series={isConfirm ? 'confirm' : isCfv2 ? 'cfv2' : 'cfv1'}
                     aria-selected={isActive}
                     title={ds.label}
                     className={`specimen-btn ${tierClass}${isActive ? ' is-active' : ''}`}
@@ -759,8 +777,9 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       )}
 
       <p className="specimen-caption">
-        Earlier sealed 3D Pareto explorer across seven model-context grids (ready for confirmatory
-        3D points once final runs lock). Drag to orbit, pinch or scroll to zoom. Hover a pillar to
+        Locked confirmatory N=64 (confirm_v08) and archived v05 development 3D Pareto grids.
+        Matched-cap pillars fan slightly along X for legibility while all readouts reflect exact
+        values. Drag to orbit, pinch or scroll to zoom. Hover a pillar to
         reveal its label, click a pillar to pin it, or click any floating label for full details.
         Hover or tap the frontier ridge to read its tradeoffs.
       </p>

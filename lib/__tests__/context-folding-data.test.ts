@@ -133,8 +133,11 @@ describe('context folding sealed blind_test dataset', () => {
     });
   });
 
-  it('computes the exact 3D non-dominated Pareto frontier across all seven sealed datasets', () => {
+  it('computes the exact 3D non-dominated Pareto frontier across all three confirmatory and seven archived datasets', () => {
     const expectedFrontiers: Record<string, string[]> = {
+      qwen2_5_3b_16k_confirm: ['full_kv', 'cf_phase', 'cf_witness'],
+      qwen2_5_3b_4k_confirm: ['full_kv', 'h2o_q4_replay', 'cf_count_realloc'],
+      smollm2_1_7b_4k_confirm: ['full_kv', 'h2o_q4_replay', 'cf_count_realloc'],
       qwen2_5_3b: ['full_kv', 'cf2_c2c_calibrated', 'hybrid_novel'],
       qwen2_5_3b_16k: ['full_kv', 'cf2_c2b_unified', 'sparse_only'],
       qwen2_5_7b: ['full_kv', 'hybrid_novel'],
@@ -145,7 +148,8 @@ describe('context folding sealed blind_test dataset', () => {
     };
     expect(Object.keys(contextFoldingParetoData.datasets)).toEqual(Object.keys(expectedFrontiers));
     for (const [key, ds] of Object.entries(contextFoldingParetoData.datasets)) {
-      expect(ds.status).toBe('sealed_complete');
+      const expectedStatus = key.endsWith('_confirm') ? 'confirmatory_locked' : 'sealed_complete';
+      expect(ds.status).toBe(expectedStatus);
       const frontier = computeParetoFrontier(ds.points);
       expect(frontier.map((p) => p.id), `Frontier mismatch for ${key}`).toEqual(
         expectedFrontiers[key],
@@ -178,8 +182,8 @@ describe('context folding sealed blind_test dataset', () => {
       expect(segments, `Segments for ${key}`).toHaveLength(methods.length - 1);
       expect(countLabel).toBe(`${methods.length} non-dominated methods`);
       for (const segment of segments) {
-        // The ridge always runs toward higher compression, so every segment gives something up.
-        expect(segment.dComp).toBeGreaterThan(0);
+        // The ridge runs toward equal or higher compression; every step trades off at least one axis.
+        expect(segment.dComp).toBeGreaterThanOrEqual(0);
         expect(Math.min(segment.dRetr, segment.dAgg)).toBeLessThan(0);
       }
     }
@@ -238,7 +242,28 @@ describe('context folding sealed blind_test dataset', () => {
       }
     }
 
-    // Dataset-specific model links for Full KV
+    // Dataset-specific model links for Full KV (confirmatory + archived)
+    expect(getMethodGuide('full_kv', 'qwen2_5_3b_16k_confirm')?.references).toEqual([
+      {
+        label: MODEL_LINKS.qwen2_5_3b.label,
+        href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
+        kind: 'model',
+      },
+    ]);
+    expect(getMethodGuide('full_kv', 'qwen2_5_3b_4k_confirm')?.references).toEqual([
+      {
+        label: MODEL_LINKS.qwen2_5_3b.label,
+        href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
+        kind: 'model',
+      },
+    ]);
+    expect(getMethodGuide('full_kv', 'smollm2_1_7b_4k_confirm')?.references).toEqual([
+      {
+        label: MODEL_LINKS.smollm2_1_7b.label,
+        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct',
+        kind: 'model',
+      },
+    ]);
     expect(getMethodGuide('full_kv', 'smollm2_1_7b')?.references).toEqual([
       {
         label: MODEL_LINKS.smollm2_1_7b.label,

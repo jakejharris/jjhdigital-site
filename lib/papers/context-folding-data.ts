@@ -89,6 +89,76 @@ export const MODEL_LINKS = {
 } as const;
 
 export const METHOD_GUIDES: Record<string, MethodGuide> = {
+  cf_count_realloc: {
+    explainer:
+      'Promoted Context Folding default (KEEP_COUNT_REALLOC gate): stores real-token RHT-Q4 leaders with conserved integer counts n_i and a single document-calibrated count scalar per KV head, reallocating 44 B/slot phase metadata into ~7% more standard-layer slots plus transactional raw-ID replay under one per-session byte cap.',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
+  },
+  cf_phase: {
+    explainer:
+      'Four-band rotary phase extension of Context Folding: adds 44 B/slot spectral-RoPE phase metadata and quenched Fenton-Wilkinson + Bessel readout calibration. Reaches 72.8% M4C at 16K (+4.06 pp vs CF-Count-Realloc, p_raw=0.0576) but is rejected by the prespecified gate at 2.02x summed wall_sec latency.',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
+  },
+  cf_witness: {
+    explainer:
+      'Zero-byte Layer-0 survivor certificate built on CF-Count-Realloc: guards against reciprocal Layer-0 deletion errors during folding without adding per-slot bytes. Reaches 70.4% M4C and 84.6% aggregation at 16K (8x cap).',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
+  },
+  cf_witness_val: {
+    explainer:
+      'Layer-0 1-bit sign-packed value residual bank (18 B/head, funded by trimming Layer-0 slots inside the same cap) built on CF-Witness. Leads the 16K RULER-6 suite at 0.531 (83.1% of Full KV, +4.09 pp vs H2O-Q4+Replay, p=0.020) while scoring 69.1% on 16K Core M4C.',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
+  },
+  cf_count_fixed: {
+    explainer:
+      'Fixed-layout ablation keeping the 44 B/slot buffer allocation of CF-Phase while using count-only readout (70.0% M4C at 16K). Isolates the readout simplification from slot reallocation.',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
+  },
+  cf_count_realloc_noreplay: {
+    explainer:
+      'Confirmatory no-replay ablation of CF-Count-Realloc (H5): disables the raw-ID replay log and rebudgets its bytes into extra folded slots. Beats H2O-Q4 (no replay) by +17.86 pp M4C at 16K (0.547 vs 0.368, p_holm=0.00006), isolating representation quality.',
+    references: PAPER_PDF_URL
+      ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
+      : [],
+    forthcomingNote: PAPER_PDF_URL ? undefined : 'Paper PDF · forthcoming',
+  },
+  h2o_q4_replay: {
+    explainer:
+      'Matched-budget confirmatory comparator pairing 4-bit RHT-Q4 storage and age-normalized H2O eviction with the exact same transactional raw-ID replay allowance as Context Folding under the same per-session cap.',
+    references: [
+      {
+        label: 'H2O (Zhang et al., 2023)',
+        href: 'https://arxiv.org/abs/2306.14048',
+        kind: 'paper',
+      },
+    ],
+  },
+  h2o_q4_noreplay: {
+    explainer:
+      'Matched-budget no-replay comparator pairing 4-bit RHT-Q4 storage with age-normalized H2O eviction (H5 comparator at 16K, 8x cap): scores 36.8% M4C without replay, 17.86 pp behind no-replay CF-Count-Realloc.',
+    references: [
+      {
+        label: 'H2O (Zhang et al., 2023)',
+        href: 'https://arxiv.org/abs/2306.14048',
+        kind: 'paper',
+      },
+    ],
+  },
   hybrid_novel: {
     explainer:
       'v05 development (CFv1): pairs surprisal-guided atomic span preservation (Pillar 1) with a folded recurrent state (Pillar 2) under a configured per-session KV cap.',
@@ -260,6 +330,9 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
 };
 
 const DATASET_MODEL_MAP: Record<string, keyof typeof MODEL_LINKS> = {
+  qwen2_5_3b_16k_confirm: 'qwen2_5_3b',
+  qwen2_5_3b_4k_confirm: 'qwen2_5_3b',
+  smollm2_1_7b_4k_confirm: 'smollm2_1_7b',
   qwen2_5_3b: 'qwen2_5_3b',
   qwen2_5_3b_16k: 'qwen2_5_3b',
   qwen2_5_7b: 'qwen2_5_7b',
@@ -334,7 +407,7 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     facts: [
       'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.989) tie on M4C; CF reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (7.77 vs 7.99, unrounded delta).',
       'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, post-wave rank-0 MemAvailable 21.39 GiB at 15K C=16 (vs 19.95 GiB dd0a1f7, 16.77 GiB Stock BF16 after an extra C=8 wave), +12-15% TTFT at 15K-32K, and at 64K C=4 both arms returned 1/4 visible hits with unequal completions (512 vs 460 tok over 69.69 vs 66.41 s, precluding an E2E ranking) while Dec-Win rises +22.7%.',
-      'The interactive 3D Pareto explorer and archived tables below preserve v05 development sweeps.',
+      'The interactive 3D Pareto explorer leads with the three locked confirmatory N=64 Core suites and preserves the seven v05 development sweeps in its archive tabs and tables below.',
     ],
   },
 ];
@@ -348,6 +421,14 @@ export const GROUP_LABELS: Record<ParetoGroup, string> = {
 };
 
 export const SHORT_POINT_NAMES: Record<string, string> = {
+  cf_count_realloc: 'CF-Count-Realloc',
+  cf_phase: 'CF-Phase',
+  cf_witness: 'CF-Witness',
+  cf_witness_val: 'CF-Witness+Val',
+  cf_count_fixed: 'CF-Count (44 B)',
+  cf_count_realloc_noreplay: 'CF (no replay)',
+  h2o_q4_replay: 'H2O-Q4 + Replay',
+  h2o_q4_noreplay: 'H2O-Q4 (no replay)',
   hybrid_novel: 'CFv1',
   cf2_c2c_calibrated: 'CFv2 Calibrated',
   cf2_c2b_unified: 'CFv2 Unified',

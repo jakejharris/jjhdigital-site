@@ -226,16 +226,16 @@ function expectFrontierCopy(text: string) {
   expect(text).toContain('3D Pareto Frontier');
   expect(text).toContain('3 non-dominated methods');
   expect(text).toContain('No rival matches or exceeds all axes and improves at least one.');
-  // Frontier methods ordered by compression, with their sealed values.
-  const order = ['Full KV (Oracle) 1.00x', 'CFv2 Calibrated 7.19x', 'CFv1 7.38x'].map((row) =>
+  // Confirmatory 16K N=64 frontier methods ordered by compression, with locked values.
+  const order = ['Full KV (Oracle) 1.00x', 'CF-Phase 8.00x', 'CF-Witness 8.00x'].map((row) =>
     text.lastIndexOf(row),
   );
   expect(order.every((idx) => idx >= 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
-  expect(text).toContain('7.19x · 89.6% R · 82.8% A');
-  // The hovered segment's tradeoff: one of the two sealed 4K segments.
+  expect(text).toContain('8.00x · 75.8% R · 81.7% A');
+  // The hovered segment's tradeoff: one of the two locked confirmatory 16K segments.
   expect(text).toMatch(
-    /Full KV \(Oracle\) to CFv2 Calibrated Compression \+6\.19x Retrieval -10\.4 pts Aggregation \+5\.3 pts|CFv2 Calibrated to CFv1 Compression \+0\.19x Retrieval -47\.9 pts Aggregation -16\.4 pts/,
+    /Full KV \(Oracle\) to CF-Phase Compression \+7\.00x Retrieval -13\.3 pts Aggregation -7\.0 pts|CF-Phase to CF-Witness Compression 0\.00x Retrieval -4\.7 pts Aggregation \+2\.9 pts/,
   );
   expect(text).not.toMatch(/[\u2012-\u2015]/);
   expect(text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
@@ -391,21 +391,20 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       zBottomToTop: true,
     });
 
-    // Verify default pinned inspector displays sealed CFv2 Qwen2.5-3B 4K hero + Fenton-Wilkinson explainer.
+    // Verify default pinned inspector displays locked v09 confirmatory Qwen2.5-3B 16K N=64 hero.
     const inspector = page.getByTestId('pareto3d-inspector');
-    await expect(inspector).toContainText('CFv2 Calibrated');
+    await expect(inspector).toContainText('CF-Count-Realloc (default)');
     await expect(page.locator('body')).not.toContainText(/\(Ours\)/i);
-    await expect(page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]')).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await expect(page.getByTestId('metric-comp')).toContainText('7.19x');
-    await expect(page.getByTestId('metric-retr')).toContainText('89.6%');
-    await expect(page.getByTestId('metric-agg')).toContainText('82.8%');
-    await expect(page.getByTestId('metric-mem')).toContainText('20.1 MiB');
-    await expect(page.getByTestId('metric-macro')).toContainText('78.0%');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 11.81');
-    await expect(page.getByTestId('method-explainer')).toContainText('Fenton-Wilkinson');
+    await expect(
+      page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k_confirm"]'),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('metric-comp')).toContainText('8.00x');
+    await expect(page.getByTestId('metric-retr')).toContainText('71.9%');
+    await expect(page.getByTestId('metric-agg')).toContainText('79.5%');
+    await expect(page.getByTestId('metric-mem')).toContainText('72.0 MiB');
+    await expect(page.getByTestId('metric-macro')).toContainText('68.7%');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 7.97');
+    await expect(page.getByTestId('method-explainer')).toContainText('KEEP_COUNT_REALLOC');
     await expect(page.getByTestId('method-references')).toContainText('Paper PDF · forthcoming');
     await expect(page.locator('body')).not.toContainText(/Context Folding 2\.0/i);
 
@@ -415,30 +414,30 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(labelsBtn).toContainText('Hover');
     const restVisible = await visibleLabelIds(page);
-    expect(restVisible.sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    expect(restVisible.sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
-    // Cycle to Labels: All so all 16 method labels render with zero overlaps across all 4 camera views.
+    // Cycle to Labels: All so all 9 confirmatory 16K method labels render with zero overlaps across all 4 camera views.
     await labelsBtn.click();
     await expect(labelsBtn).toHaveAttribute('data-label-mode', 'all');
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(labelsBtn).toContainText('All');
     await page.waitForTimeout(260);
-    expect((await visibleLabelIds(page)).length).toBe(16);
+    expect((await visibleLabelIds(page)).length).toBe(9);
     await assertNoOverlayClipping(page);
 
-    // Clicking a floating 3D label (Quest) pins that method, opens the detail popover, and updates the inspector.
-    const questLabel = page.locator('.p3d-label[data-point-id="quest_query_aware"]');
-    await expect(questLabel).toBeVisible();
-    await questLabel.click();
+    // Clicking a floating 3D label (H2O-Q4 no replay) pins that method, opens the detail popover, and updates the inspector.
+    const h2oLabel = page.locator('.p3d-label[data-point-id="h2o_q4_noreplay"]');
+    await expect(h2oLabel).toBeVisible();
+    await h2oLabel.click();
     await page.waitForTimeout(260);
-    await expect(inspector).toContainText('Quest (106% Stored KV)');
-    await expect(page.getByTestId('method-explainer')).toContainText('min and max metadata');
-    const questRef = page.locator(
-      '[data-testid="method-references"] a[href="https://arxiv.org/abs/2406.10774"]',
+    await expect(inspector).toContainText('H2O-Q4 (no replay)');
+    await expect(page.getByTestId('method-explainer')).toContainText('H5 comparator');
+    const h2oRef = page.locator(
+      '[data-testid="method-references"] a[href="https://arxiv.org/abs/2306.14048"]',
     );
-    await expect(questRef).toBeVisible();
-    await expect(questRef).toHaveAttribute('target', '_blank');
-    await expect(questRef).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(h2oRef).toBeVisible();
+    await expect(h2oRef).toHaveAttribute('target', '_blank');
+    await expect(h2oRef).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'true');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'false');
@@ -726,18 +725,34 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(450);
-    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
     await assertNoOverlayClipping(page);
 
     // Select Full KV via inspector dropdown and verify model-specific Hugging Face link updates across datasets.
     await page.getByLabel('Inspect method').selectOption('full_kv');
     await page.waitForTimeout(260);
-    await expect(inspector).toContainText('Full KV (100% Oracle)');
+    await expect(inspector).toContainText('Full KV (100% BF16)');
     await expect(page.getByTestId('metric-comp')).toContainText('1.00x');
-    await expect(page.getByTestId('metric-mem')).toContainText('144.4 MiB');
+    await expect(page.getByTestId('metric-mem')).toContainText('576.0 MiB');
     await expect(
       page.locator(
         '[data-testid="method-references"] a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]',
+      ),
+    ).toBeVisible();
+
+    // Switch to confirmatory Qwen2.5-3B 4K N=64 and SmolLM2-1.7B 4K N=64 tabs cleanly.
+    const qwen4kConfirmTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b_4k_confirm"]');
+    await qwen4kConfirmTab.click();
+    await expect(qwen4kConfirmTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(450);
+    await expect(page.getByTestId('metric-mem')).toContainText('144.0 MiB');
+    const smol4kConfirmTab = page.locator('button[role="tab"][data-dataset="smollm2_1_7b_4k_confirm"]');
+    await smol4kConfirmTab.click();
+    await expect(smol4kConfirmTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(450);
+    await expect(
+      page.locator(
+        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct"]',
       ),
     ).toBeVisible();
 
@@ -954,11 +969,11 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       await page.waitForTimeout(850);
       await assertNoOverlayClipping(page);
 
-      // Select Atomic Spans Only (P1) on default sealed CF2 3B 4K and verify strict containment.
-      await page.getByLabel('Inspect method').selectOption('sparse_only');
+      // Select CF-Count-Realloc (no replay) on default confirmatory 16K N=64 and verify strict containment.
+      await page.getByLabel('Inspect method').selectOption('cf_count_realloc_noreplay');
       await page.waitForTimeout(260);
-      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
-      await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
+      await expect(page.getByTestId('pareto3d-inspector')).toContainText('CF-Count-Realloc (no replay)');
+      await expect(page.getByTestId('metric-agg')).toContainText('84.4%');
       await assertNoOverlayClipping(page);
 
       // Verify all mobile tab rails are bounded to viewport width and actually scroll horizontally,
@@ -1028,10 +1043,12 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         expect(snap).toEqual(stableBefore);
       }
 
-      // Switch to sealed CF2 3B 16K on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
+      // Switch to archived v05 CF2 3B 16K on mobile and verify zero clipping or horizontal overflow.
       await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').click();
       await page.getByTestId('pareto3d-frame').scrollIntoViewIfNeeded();
       await page.waitForTimeout(850);
+      await page.getByLabel('Inspect method').selectOption('sparse_only');
+      await page.waitForTimeout(260);
       await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
       await expect(page.getByTestId('metric-agg')).toContainText('22.8%');
       await page.getByLabel('Inspect method').selectOption('cf2_c2b_unified');
@@ -1071,8 +1088,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(snap.horizontalOverflow).toBe(false);
     await expect(frame.locator('.p3d-canvas-wrap')).toHaveClass(/p3d-hovering/);
     // The ridge is not a method: the inspector stays on the pinned hero.
-    await expect(page.getByTestId('pareto3d-inspector')).toContainText('CFv2 Calibrated');
-    await expect(page.getByTestId('metric-comp')).toContainText('7.19x');
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('CF-Count-Realloc (default)');
+    await expect(page.getByTestId('metric-comp')).toContainText('8.00x');
 
     // Leaving the ridge closes it again.
     await page.mouse.move(ridgePoint.x, (await frame.boundingBox())!.y + 6);
@@ -1080,7 +1097,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
 
     // Pillars keep hit-test priority: a method callout still hovers that method, not the ridge.
     await frame.locator('.p3d-label[data-point-id="full_kv"]').hover();
-    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Full KV (100% Oracle)');
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Full KV (100% BF16)');
     await expect(tip).toBeHidden();
 
     // A click pins the plate so it survives the pointer leaving; Escape dismisses it.
@@ -1218,10 +1235,10 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/papers/context-folding');
     await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
-    await page.getByLabel('Inspect method').selectOption('h2o_age_norm');
+    await page.getByLabel('Inspect method').selectOption('h2o_q4_noreplay');
     // Immediately settled without decode frames.
-    await expect(page.getByTestId('metric-comp')).toContainText('6.70x');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.84');
+    await expect(page.getByTestId('metric-comp')).toContainText('8.00x');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 7.92');
 
     // The frontier ridge is fully drawn at once, and its plate opens without a fade.
     const handle = page.locator('.p3d-frontier-handle');
@@ -1234,7 +1251,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(tip).toContainText('3D Pareto Frontier');
 
     // Floating labels and the inline detail popover also honor reduced motion (0s transitions).
-    const heroLabel = page.locator('.p3d-label[data-point-id="cf2_c2c_calibrated"]');
+    const heroLabel = page.locator('.p3d-label[data-point-id="cf_count_realloc"]');
     await expect(heroLabel).toHaveCSS('transition-duration', '0s');
     await heroLabel.click();
     const pop = page.getByTestId('method-detail-popover');
@@ -1261,25 +1278,25 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     // 1. Default Hover mode: ONLY Hero + Oracle visible at rest.
     const labelsBtn = page.getByTestId('toggle-labels');
     await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
-    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
     const fBox = (await frame.boundingBox())!;
     const emptyX = fBox.x + 16;
     const emptyY = fBox.y + 16;
 
-    // 2. Hover a non-anchor 3D pillar (quest_query_aware) -> reveals its floating label immediately.
-    const questPt = await pillarClientPoint(page, 'quest_query_aware');
-    expect(questPt.hitTag).toBe('CANVAS');
-    await page.mouse.move(questPt.x, questPt.y);
+    // 2. Hover a non-anchor 3D pillar (h2o_q4_noreplay) -> reveals its floating label immediately.
+    const targetPt = await pillarClientPoint(page, 'h2o_q4_noreplay');
+    expect(targetPt.hitTag).toBe('CANVAS');
+    await page.mouse.move(targetPt.x, targetPt.y);
     await page.waitForTimeout(220);
 
-    const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
+    const targetLabel = frame.locator('.p3d-label[data-point-id="h2o_q4_noreplay"]');
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
     expect((await visibleLabelIds(page)).sort()).toEqual([
-      'cf2_c2c_calibrated',
+      'cf_count_realloc',
       'full_kv',
-      'quest_query_aware',
+      'h2o_q4_noreplay',
     ]);
     await assertNoOverlayClipping(page);
 
@@ -1305,75 +1322,75 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(idleRafCount).toBe(0);
 
     // At t ~ 1.4s after hover-out (inside 3s hold), label is STILL fully visible.
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
 
     // 4. Move pointer onto the lingering floating label itself -> pauses/cancels the 3s decay timer!
-    const qLabelBox = (await questLabel.boundingBox())!;
-    await page.mouse.move(qLabelBox.x + qLabelBox.width / 2, qLabelBox.y + qLabelBox.height / 2);
+    const tLabelBox = (await targetLabel.boundingBox())!;
+    await page.mouse.move(tLabelBox.x + tLabelBox.width / 2, tLabelBox.y + tLabelBox.height / 2);
     await page.waitForTimeout(3400);
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
-    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('H2O-Q4 (no replay)');
 
     // 5. Move pointer off floating label -> holds >=3s, then fades cleanly back out after ~3.6s.
     await page.mouse.move(emptyX, emptyY);
     await page.waitForTimeout(1500);
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
 
     await page.waitForTimeout(2300);
-    await expect(questLabel).toHaveAttribute('data-shown', 'false');
-    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    await expect(targetLabel).toHaveAttribute('data-shown', 'false');
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
     // 6. Distinct Click UX (Node): clicking a non-anchor 3D pillar PINS its label (survives >3.5s)
     // and updates the inspector WITHOUT opening the detail popover.
-    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.move(targetPt.x, targetPt.y);
     await page.mouse.down();
     await page.mouse.up();
     await page.mouse.move(emptyX, emptyY);
     await page.waitForTimeout(220);
 
-    await expect(questLabel).toHaveClass(/is-pinned/);
-    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+    await expect(targetLabel).toHaveClass(/is-pinned/);
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('H2O-Q4 (no replay)');
     expect((await readMethodPopover(page)).open).toBe(false);
 
     // Stays pinned well past 3.5s!
     await page.waitForTimeout(3500);
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
-    await expect(questLabel).toHaveClass(/is-pinned/);
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
+    await expect(targetLabel).toHaveClass(/is-pinned/);
 
     // Clicking the same already-pinned non-anchor pillar again unpins it cleanly.
-    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.move(targetPt.x, targetPt.y);
     await page.mouse.down();
     await page.mouse.up();
-    await expect(questLabel).not.toHaveClass(/is-pinned/);
+    await expect(targetLabel).not.toHaveClass(/is-pinned/);
 
-    // Re-pin Quest pillar, then test Distinct Click UX (Floating Label): opens drafting-plate popover.
-    await page.mouse.move(questPt.x, questPt.y);
+    // Re-pin H2O-Q4 pillar, then test Distinct Click UX (Floating Label): opens drafting-plate popover.
+    await page.mouse.move(targetPt.x, targetPt.y);
     await page.mouse.down();
     await page.mouse.up();
     await page.waitForTimeout(180);
-    await expect(questLabel).toHaveClass(/is-pinned/);
+    await expect(targetLabel).toHaveClass(/is-pinned/);
 
-    await questLabel.click();
+    await targetLabel.click();
     await page.waitForTimeout(220);
 
     const popSnap = await readMethodPopover(page);
     expect(popSnap.open).toBe(true);
-    expect(popSnap.pointId).toBe('quest_query_aware');
+    expect(popSnap.pointId).toBe('h2o_q4_noreplay');
     expect(popSnap.insideFrame).toBe(true);
     expect(popSnap.horizontalOverflow).toBe(false);
-    expect(popSnap.text).toContain('Quest (106% Stored KV)');
-    expect(popSnap.text).toContain('O(L) Storage');
-    expect(popSnap.text).toContain('min and max metadata');
-    expect(popSnap.text).toContain('153.1 MiB');
+    expect(popSnap.text).toContain('H2O-Q4 (no replay)');
+    expect(popSnap.text).toContain('Baseline · Capped');
+    expect(popSnap.text).toContain('H5 comparator');
+    expect(popSnap.text).toContain('72.0 MiB');
     expect(popSnap.text).not.toMatch(/[\u2012-\u2015]/);
     expect(popSnap.text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
 
     const popLink = page.locator(
-      '[data-testid="method-detail-popover"] a[href="https://arxiv.org/abs/2406.10774"]',
+      '[data-testid="method-detail-popover"] a[href="https://arxiv.org/abs/2306.14048"]',
     );
     await expect(popLink).toBeVisible();
     await expect(popLink).toHaveAttribute('target', '_blank');
@@ -1409,11 +1426,15 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect((await readMethodPopover(page)).open).toBe(false);
     await expect(oracleLabel).toBeFocused();
 
-    // 8. Re-open Quest popover and test View in table scroll + highlight + keyboard focus on target row.
+    // 8. Switch to archived v05 4K dataset, open Quest popover, and verify View in table scroll + highlight + focus.
+    await page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]').click();
+    await page.waitForTimeout(850);
+    const questPt = await pillarClientPoint(page, 'quest_query_aware');
     await page.mouse.move(questPt.x, questPt.y);
     await page.mouse.down();
     await page.mouse.up();
     await page.waitForTimeout(160);
+    const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
     await questLabel.click();
     await page.waitForTimeout(180);
     expect((await readMethodPopover(page)).open).toBe(true);
@@ -1463,29 +1484,29 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         await page.waitForTimeout(900);
 
         // Default Hover mode shows ONLY Hero + Oracle at rest.
-        expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+        expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
         await assertNoOverlayClipping(page);
 
-        // Tap a non-anchor 3D pillar (quest_query_aware) -> reveals & pins label + updates inspector.
-        const questPt = await pillarClientPoint(page, 'quest_query_aware');
-        expect(questPt.hitTag).toBe('CANVAS');
-        await page.touchscreen.tap(questPt.x, questPt.y);
+        // Tap a non-anchor 3D pillar (h2o_q4_noreplay) -> reveals & pins label + updates inspector.
+        const targetPt = await pillarClientPoint(page, 'h2o_q4_noreplay');
+        expect(targetPt.hitTag).toBe('CANVAS');
+        await page.touchscreen.tap(targetPt.x, targetPt.y);
         await page.waitForTimeout(260);
 
-        const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
-        await expect(questLabel).toHaveAttribute('data-shown', 'true');
-        await expect(questLabel).toHaveClass(/is-pinned/);
-        await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+        const targetLabel = frame.locator('.p3d-label[data-point-id="h2o_q4_noreplay"]');
+        await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+        await expect(targetLabel).toHaveClass(/is-pinned/);
+        await expect(page.getByTestId('pareto3d-inspector')).toContainText('H2O-Q4 (no replay)');
         expect((await readMethodPopover(page)).open).toBe(false);
         await assertNoOverlayClipping(page);
 
         // Tap the visible floating label -> opens stage-clamped detail popover with >=44px action buttons.
-        await questLabel.tap();
+        await targetLabel.tap();
         await page.waitForTimeout(260);
 
         const popSnap = await readMethodPopover(page);
         expect(popSnap.open).toBe(true);
-        expect(popSnap.pointId).toBe('quest_query_aware');
+        expect(popSnap.pointId).toBe('h2o_q4_noreplay');
         expect(popSnap.insideFrame).toBe(true);
         expect(popSnap.horizontalOverflow).toBe(false);
 
@@ -1519,13 +1540,13 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         await page.touchscreen.tap(emptyStagePt.x, emptyStagePt.y);
         await page.waitForTimeout(220);
         expect((await readMethodPopover(page)).open).toBe(false);
-        await expect(questLabel).toHaveClass(/is-pinned/);
+        await expect(targetLabel).toHaveClass(/is-pinned/);
 
         // Second tap on empty stage unpins the non-anchor label (back to 2 anchors).
         await page.touchscreen.tap(emptyStagePt.x, emptyStagePt.y);
         await page.waitForTimeout(450);
-        await expect(questLabel).not.toHaveClass(/is-pinned/);
-        expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+        await expect(targetLabel).not.toHaveClass(/is-pinned/);
+        expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
         // Labels: All on mobile is visibly distinct from Hover by revealing non-dominated Pareto frontier nodes without clipping.
         const mobileLabelsBtn = page.getByTestId('toggle-labels');
@@ -1533,9 +1554,10 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         await expect(mobileLabelsBtn).toHaveAttribute('data-label-mode', 'all');
         await page.waitForTimeout(260);
         expect((await visibleLabelIds(page)).sort()).toEqual([
-          'cf2_c2c_calibrated',
+          'cf_count_realloc',
+          'cf_phase',
+          'cf_witness',
           'full_kv',
-          'hybrid_novel',
         ]);
         await assertNoOverlayClipping(page);
         expect(errors).toEqual([]);
