@@ -18,9 +18,12 @@ import {
   ARXIV_URL,
   CODE_REPO_URL,
   CONFIRMATORY_N64_TABLES,
+  CONFIRMATORY_PLAIN_INTRO,
   CONFIRMATORY_PROTOCOL_SUMMARY,
+  CONFIRMATORY_STATISTICS,
   CORE_VS_RULER_TRADEOFF,
   PAPER_AUTHOR,
+  PAPER_DEFINITION,
   PAPER_SUBTITLE,
   PAPER_TITLE,
   PRODUCTION_CASE_STUDY,
@@ -231,7 +234,7 @@ describe('context folding sealed blind_test dataset', () => {
         const guide = getMethodGuide(point.id, datasetKey);
         expect(guide, `Missing guide for ${point.id}`).not.toBeNull();
         expect(guide!.explainer.trim().length).toBeGreaterThan(40);
-        expect(guide!.explainer).not.toContain('—');
+        expect(guide!.explainer).not.toMatch(/[\u2013\u2014]/);
 
         for (const ref of guide!.references) {
           expect(ref.label.trim().length).toBeGreaterThan(0);
@@ -329,7 +332,7 @@ describe('context folding sealed blind_test dataset', () => {
     expect(METHOD_GUIDES.d2o_merge.references[0].href).toBe('https://arxiv.org/abs/2406.13035');
   });
 
-  it('ships four plain-English Concept Guide topics with zero em dashes', () => {
+  it('ships four plain-English Concept Guide topics without em or en dashes', () => {
     expect(CONCEPT_GUIDE_TOPICS).toHaveLength(4);
     expect(CONCEPT_GUIDE_TOPICS.map((t) => t.id)).toEqual([
       'all-buffer-byte-ledger',
@@ -340,10 +343,10 @@ describe('context folding sealed blind_test dataset', () => {
     for (const topic of CONCEPT_GUIDE_TOPICS) {
       expect(topic.title.trim().length).toBeGreaterThan(0);
       expect(topic.summary.trim().length).toBeGreaterThan(60);
-      expect(topic.summary).not.toContain('—');
+      expect(topic.summary).not.toMatch(/[\u2013\u2014]/);
       expect(topic.facts.length).toBeGreaterThanOrEqual(2);
       for (const fact of topic.facts) {
-        expect(fact).not.toContain('—');
+        expect(fact).not.toMatch(/[\u2013\u2014]/);
       }
     }
   });
@@ -502,54 +505,49 @@ describe('context folding sealed blind_test dataset', () => {
       freeRam: '21.11 GiB',
     });
     expect(wave64k?.highlight).toBeFalsy();
+  });
 
-    // Zero em dashes, zero unqualified O(1) claims, and zero private/internal host or shard codenames in public copy
-    const allCopy = [
-      PAPER_TITLE,
-      PAPER_SUBTITLE,
-      RELEASE_LINKS.RELEASE_STATUS,
-      CONFIRMATORY_PROTOCOL_SUMMARY,
-      CORE_VS_RULER_TRADEOFF.eyebrow,
-      CORE_VS_RULER_TRADEOFF.title,
-      CORE_VS_RULER_TRADEOFF.body,
-      PRODUCTION_CASE_STUDY.scopeBadge,
-      PRODUCTION_CASE_STUDY.summary,
-      PRODUCTION_CASE_STUDY.matchedWavesNote,
-      ...CONFIRMATORY_N64_TABLES.flatMap((t) => [
-        t.tabLabel,
-        t.title,
-        t.note,
-        ...t.rows.flatMap((r) => [r.method, r.regime, r.deltaNote, r.tbdLabel ?? '']),
-      ]),
-      ...PRODUCTION_CASE_STUDY.configuredArchitecture.flatMap((m) => [
-        m.label,
-        m.value ?? '',
-        m.detail,
-      ]),
-      ...PRODUCTION_CASE_STUDY.shortSuiteHighlights.flatMap((m) => [
-        m.label,
-        m.value ?? '',
-        m.detail,
-      ]),
-      ...PRODUCTION_CASE_STUDY.matchedWaves.flatMap((w) => [
-        w.wave,
-        w.decWinCf,
-        w.decWinCompare,
-        w.e2eCf,
-        w.e2eCompare,
-        w.sumCf,
-        w.sumCompare,
-        w.ttftP50,
-        w.needles,
-        w.needlesCompare,
-        w.freeRam,
-        w.freeRamCompare,
-      ]),
-    ];
-    for (const text of allCopy) {
-      expect(text).not.toMatch(/[\u2012-\u2015]/);
-      expect(text).not.toMatch(/O\(1\)/);
-      expect(text).not.toMatch(/spark1|Phase C|\/home\/jake|Paper v0\d/i);
+  it('distinguishes the two Holm results from exploratory Needle accuracy', () => {
+    const notes = CONFIRMATORY_N64_TABLES.flatMap((table) => table.rows.map((row) => row.deltaNote));
+    for (const [id, delta, holm] of [
+      ['H1', '+6.11 pp', '0.1102'],
+      ['H2', '+5.17 pp', '0.1102'],
+      ['H3', '+0.05 pp', '0.9892'],
+      ['H4', '+4.06 pp', '0.1153'],
+      ['H5', '+17.86 pp', '0.00006'],
+      ['H6', '+13.24 pp', '0.00006'],
+    ]) {
+      const note = notes.find((text) => text.startsWith(id + ' vs '));
+      expect(note).toContain(delta);
+      expect(note).toContain('p_holm=' + holm);
     }
+    const core = CONFIRMATORY_N64_TABLES.find((t) => t.id === 'qwen2_5_3b_16k_core')!;
+    for (const [id, hits] of [['cf_count_realloc', 62], ['full_kv', 59]] as const) {
+      const score = core.rows.find((row) => row.id === id)?.tasks?.sNiah;
+      expect(score).toBe(Number((hits / core.sampleCount).toFixed(3)));
+    }
+    expect(CONFIRMATORY_STATISTICS).toMatch(/Needle comparison.*exploratory/);
+  });
+
+  it('keeps engine observations and their limits together', () => {
+    expect(PRODUCTION_CASE_STUDY).toMatchObject({
+      buildRef: 'ea91082',
+      priorBuildRef: 'dd0a1f7',
+      decodeGains: '+39.0% at 15K, +19.9% at 32K and +22.7% at 64K.',
+    });
+    expect(PRODUCTION_CASE_STUDY.contractNote).toContain('v2_calib=0');
+    expect(PRODUCTION_CASE_STUDY.matchedWavesNote).toMatch(/4-6%.*64K C=4.*1\/4.*E2E unranked/);
+  });
+
+  it('keeps paper data free of long dashes, unsupported claims and internal names', () => {
+    const copy = JSON.stringify([
+      PAPER_TITLE, PAPER_SUBTITLE, PAPER_DEFINITION, RELEASE_LINKS.RELEASE_STATUS,
+      CONFIRMATORY_PLAIN_INTRO, CONFIRMATORY_PROTOCOL_SUMMARY, CONFIRMATORY_STATISTICS,
+      CONFIRMATORY_N64_TABLES, CORE_VS_RULER_TRADEOFF, PRODUCTION_CASE_STUDY,
+      CONCEPT_GUIDE_TOPICS, METHOD_GUIDES, contextFoldingParetoData,
+    ]);
+    expect(copy.match(/[\u2012-\u2015]/g)).toBeNull();
+    expect(copy).not.toMatch(/O\(1\)|\bH7\b|41f91a0|JJH-1/);
+    expect(copy).not.toMatch(/spark1|Phase C\b|\/home\/jake|Paper v0\d/i);
   });
 });

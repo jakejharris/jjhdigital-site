@@ -91,7 +91,7 @@ export const MODEL_LINKS = {
 export const METHOD_GUIDES: Record<string, MethodGuide> = {
   cf_count_realloc: {
     explainer:
-      'Promoted Context Folding default (KEEP_COUNT_REALLOC gate): stores real-token RHT-Q4 leaders with conserved integer counts n_i and a single document-calibrated count scalar per KV head, reallocating 44 B/slot phase metadata into ~7% more standard-layer slots plus transactional raw-ID replay under one per-session byte cap.',
+      'Each group keeps a real token and an integer count. One scalar per KV head calibrates the count before any question arrives. On Qwen2.5-3B this cuts metadata from 44 to 24 B/slot, making room for about 7% more standard-layer slots. H4 kept this model as the default (KEEP_COUNT_REALLOC).',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -99,7 +99,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf_phase: {
     explainer:
-      'Four-band rotary phase extension of Context Folding: adds 44 B/slot spectral-RoPE phase metadata and quenched Fenton-Wilkinson + Bessel readout calibration. Reaches 72.8% M4C at 16K (+4.06 pp vs CF-Count-Realloc, p_raw=0.0576) but is rejected by the prespecified gate at 2.02x summed wall_sec latency.',
+      'Four-band rotary phase extension of Context Folding: uses 44 B/slot of metadata on Qwen2.5-3B and quenched Fenton-Wilkinson + Bessel readout calibration. Reaches 72.8% M4C at 16K (+4.06 pp vs CF-Count-Realloc, p_raw=0.0576) but is rejected by the prespecified gate at 2.02x summed wall_sec latency.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -368,46 +368,43 @@ export type ConceptGuideTopic = {
 export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
   {
     id: 'all-buffer-byte-ledger',
-    title: 'Per-Session Byte Ledger',
+    title: 'Memory accounting',
     summary:
-      'Each configured per-session cap covers KV, scales, metadata, statistics, and replay log (15% at 4K, 12.5% = 8x at 16K). Covering L tokens costs 3L + 16 log bytes (O(L)), and a fixed-size ring bounds bytes by dropping older coverage; process overhead, snapshots, scratch, and peak VRAM remain separate.',
+      'One per-session byte cap covers KV, scales, metadata, statistics and the replay log. At 4K the cap is 15% of BF16 Full KV. At 16K it is 12.5%.',
     facts: [
+      'The four memory tiers overlap. We report retained state, active state plus an optional rollback snapshot, compaction scratch and simultaneous peak VRAM separately. Process overhead sits outside the session cap.',
+      'On Qwen2.5-3B at 4K, CF-Count-Realloc retained 21.581 MiB in the snapshot study. Active state plus rollback took 43.163 MiB. Peak VRAM at batch size one stayed close to Full KV because weights dominated.',
       'Layer 0 stays in BF16 and later leaders use Q4 after the TurboQuant Layer-0 vs later-layers 6.4x logit MAE sensitivity audit.',
-      'CF-Phase metadata costs 44 B/slot; value residuals in CF-Witness+Val cost 18 B/head.',
-      'Matched baselines (H2O-Q4+Replay, KeyDiff) are evaluated under the same configured per-session cap and hardware within each cell.',
     ],
   },
   {
     id: 'count-realloc-core-ruler',
-    title: 'Count-Only Reallocation & 16K Tradeoff',
+    title: 'Count calibration',
     summary:
-      'Real-token RHT-Q4 leaders store conserved integer counts n_i >= 1 (sum n_i = N) with default softmax bias log(1 + (n - 1) exp(beta)) using document-only beta frozen before questions. Across four validation documents, count-only readout achieved 88.8% of CF-Phase output-L2 reduction over log n, letting CF-Count-Realloc add ~7% more standard-layer slots.',
+      'Each group of n tokens gets an attention bias of log(1 + (n - 1) exp(beta)). We fit beta on the document and freeze it before any question. At n = 1 the bias is always zero.',
     facts: [
-      'Locked 4K N=64 Core (Qwen2.5-3B-Instruct, 15% cap): CF-Count-Realloc 0.788 M4C vs H2O-Q4+Replay 0.736 (+5.17 pp [+0.57, +9.73], p_raw=0.0360, p_holm=0.1102; Full KV 0.893).',
-      'Locked 16K tradeoff (12.5% cap): CF-Witness -> CF-Witness+Val shifts 16K Core M4C 0.704 -> 0.691 (S2: -1.32 pp) while lifting RULER-6 mean 0.508 -> 0.531 (S4: +4.09 pp vs H2O-Q4+Replay 0.490, 83.1% of Full KV 0.639).',
-      'M4C is the equal average of Needle EM, Overflow EM, aggregation F1, and exact QA containment; PPL (lower is better) is measured without replay.',
+      'On the same four-document trace, relative output L2 fell from 0.2840 with log(n) to 0.2360 with calibration and 0.2299 with CF-Phase. This gives the scalar 88.8% of the improvement even though mean log-mass error rose.',
+      'On Qwen2.5-3B at 16K, CF-Phase took 2.02x the summed wall time of CF-Count-Realloc across 256 matched pairs. It missed both the 2.0x time limit and the Holm threshold in H4.',
     ],
   },
   {
     id: 'transactional-replay',
-    title: 'Transactional Replay & Conservation',
+    title: 'Replay checks',
     summary:
-      'Covering L tokens in the raw token-ID replay log costs 3L + 16 bytes (O(L)); a fixed-size ring bounds bytes by dropping older coverage. During query-triggered replay, victims are folded first and re-encoded singletons debit eligible donors: counts balance exactly (sum n_i = N), while ancestry and attention mass are approximate.',
+      'Covering L tokens costs 3L + 16 bytes. A fixed-size ring bounds the log by dropping older coverage. When a query matches a span, the planner checks each head before updating live KV.',
     facts: [
-      'Pre-validated 1:1 replay swaps obey K <= M - P - U and K <= M - 1 before committing to live KV.',
-      'Count conservation enforces sum n_i = N after evictions, merges, and replay swaps; donor ancestry and attention mass remain approximate.',
-      'Without replay at 16K N=64 (H5, Holm-significant), CF-Count-Realloc scores 0.547 M4C vs H2O-Q4 (no replay) 0.368 (+17.86 pp [+12.10, +23.66], p_holm=0.00006).',
+      'For M occupied slots, P pins and U protected split sources, the number of slots K to replace must satisfy K <= M - P - U and K <= M - 1. At least one slot must survive.',
+      'After every swap, the integer counts sum to the original token count and each occupied slot represents at least one token. Donor ancestry and attention mass remain approximate.',
     ],
   },
   {
     id: 'confirmatory-production',
-    title: 'Locked N=64 & Pure-CF ERNIE-5.5',
+    title: 'Snapshots and serving',
     summary:
-      'All four confirmatory N=64 suites (18/18 shards, 64 items/task) are locked across Qwen2.5-3B-Instruct (4K Core, 16K Core, 16K RULER-6) and SmolLM2-1.7B-Instruct (4K Core), alongside matched pure-CF ERNIE-5.5 benchmarks (ea91082) on 4x DGX Spark TP=4.',
+      'The snapshot study reused two 4K documents on an RTX 3060 in the Python reference harness. The four-Spark ERNIE study measured a separate CUDA implementation with a host recovery archive.',
     facts: [
-      'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.9892) tie on M4C; CF reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (7.77 vs 7.99, unrounded delta).',
-      'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, post-wave rank-0 MemAvailable 21.39 GiB at 15K C=16 (vs 19.95 GiB dd0a1f7, 16.77 GiB Stock BF16 after an extra C=8 wave), +12-15% TTFT at 15K-32K, and at 64K C=4 both arms returned 1/4 visible hits with unequal completions (512 vs 460 tok over 69.69 vs 66.41 s, precluding an E2E ranking) while Dec-Win rises +22.7%.',
-      'The interactive 3D Pareto explorer leads with the three locked confirmatory N=64 Core suites and preserves the full baseline-field sweeps and scaling archive in its tabs and tables below.',
+      'At eight questions, amortized time to first token fell from 9.22 to 4.65 s for CF-Count-Realloc and from 13.37 to 5.44 s for CF-Phase. Full KV was faster at 1.60 s. For one question, snapshotting slowed CF-Count-Realloc.',
+      'On four DGX Sparks, CF-ERNIE-Unified passed 30/30 (100%) short-suite checks. S counts configured sessions and C counts active requests. Decode-window throughput measures generation across streams. End-to-end throughput includes prefill.',
     ],
   },
 ];

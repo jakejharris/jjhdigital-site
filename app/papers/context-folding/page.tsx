@@ -16,8 +16,8 @@ import {
 } from '@/lib/papers/context-folding-data';
 import {
   PAPER_AUTHOR,
+  PAPER_DEFINITION,
   PAPER_SHORT_TITLE,
-  PAPER_SUBTITLE,
   PAPER_TITLE,
   PRODUCTION_CASE_STUDY,
   RELEASE_ARTIFACT_SLOTS,
@@ -33,7 +33,7 @@ import {
 
 const pageTitle = `${PAPER_TITLE} | ${site.name}`;
 const pageDescription =
-  'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Locked confirmatory results (64 items per task) at 4K and 16K tokens.';
+  'Context Folding compresses the Qwen2.5-3B KV cache 8x at 16K without retraining. Explore six query-blind tests and four-Spark serving results for ERNIE-5.5.';
 const pageUrl = `${site.url}/papers/context-folding`;
 
 export const metadata: Metadata = {
@@ -241,14 +241,57 @@ export default function ContextFoldingPaperPage() {
 
         <header className="paper-header">
           <h1 className={`paper-title ${displayFont.className}`}>{PAPER_SHORT_TITLE}</h1>
-          <p className="paper-subtitle">{PAPER_SUBTITLE}</p>
-          <p className="paper-lead">
-            AI models keep working notes on everything they read. Context Folding shrinks those
-            notes up to 8x on existing models, with no retraining: it folds similar notes into one
-            real example with a count, and keeps a small index for re-reading a passage when a
-            question needs it. Protocol and locked confirmatory results (64 items per task) are
-            below.
-          </p>
+          <div className="paper-summary">
+            <div className="paper-columns paper-intro">
+              <p>{PAPER_DEFINITION}</p>
+              <p>
+                We set out to push the query-blind memory-quality Pareto frontier. Six hash-frozen
+                tests (H1-H6) measure what survives compression before the question arrives.
+              </p>
+            </div>
+            <dl className="paper-highlights" aria-label="Qwen2.5-3B at 16K">
+              <div>
+                <dt>Qwen2.5-3B · 16K</dt>
+                <dd>
+                  <span className={displayFont.className}>8x</span>
+                  KV compression with a 12.5% cap and no weight changes.
+                </dd>
+              </div>
+              <div>
+                <dt>M4C · H5</dt>
+                <dd>
+                  <span className={displayFont.className}>+17.86 pp</span>
+                  Over H2O-Q4 with no replay on either side.
+                  <div>p<sub>Holm</sub> = 0.00006</div>
+                </dd>
+              </div>
+              <div>
+                <dt>RULER-6 · H6</dt>
+                <dd>
+                  <span className={displayFont.className}>+13.24 pp</span>
+                  With replay against replay-free KeyDiff.
+                  <div>p<sub>Holm</sub> = 0.00006</div>
+                </dd>
+              </div>
+              <div>
+                <dt>Needle · Exploratory</dt>
+                <dd>
+                  <span className={displayFont.className}>0.969</span>
+                  62/64 with replay at 1/8 the memory. Full KV scored 0.922 (59/64).
+                </dd>
+              </div>
+            </dl>
+            <div className="paper-columns paper-serving">
+              <p>
+                On four DGX Sparks, ERNIE-5.5’s cap rose <strong>6.4x</strong> at S=16,
+                from 40,960 to 262,144 tokens.
+              </p>
+              <p>
+                At C=4, decode-window throughput rose <strong>20-39%</strong> over BF16, with{' '}
+                {PRODUCTION_CASE_STUDY.decodeGains}
+              </p>
+            </div>
+          </div>
           <dl className="paper-protocol" aria-label="Paper metadata and evaluation protocol">
             <div>
               <dt>Colophon</dt>
@@ -361,40 +404,38 @@ export default function ContextFoldingPaperPage() {
         >
           <div className="paper-section-head">
             <span className="paper-callout-eyebrow">
-              {PRODUCTION_CASE_STUDY.systemName} · {PRODUCTION_CASE_STUDY.hardware} ·{' '}
-              <a
-                href={PRODUCTION_CASE_STUDY.modelUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="paper-protocol-link"
-              >
-                <span>{PRODUCTION_CASE_STUDY.model}</span>
-                <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
-              </a>{' '}
-              · {PRODUCTION_CASE_STUDY.buildRef}
+              {PRODUCTION_CASE_STUDY.systemName} · {PRODUCTION_CASE_STUDY.hardware}
             </span>
             <h2
               id="production-case-heading"
               className={`paper-section-title ${displayFont.className}`}
             >
-              Pure-CF ERNIE-5.5 matched benchmark
+              6.4x the context cap across 16 sessions
             </h2>
-            <p className="paper-section-note">
-              This is a hardware check: the folding code on its own, running{' '}
-              <a
-                href={PRODUCTION_CASE_STUDY.modelUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="paper-protocol-link"
-              >
-                <span>{PRODUCTION_CASE_STUDY.model}</span>
-                <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
-              </a>{' '}
-              across four machines. The plate keeps three things apart: how the system was set up,
-              the short verbatim recall check, and matched throughput and recall benchmarks against
-              standard BF16.
-            </p>
-            <p className="paper-case-scope">{PRODUCTION_CASE_STUDY.scopeBadge}</p>
+            <div className="paper-columns paper-summary">
+              <p>
+                We built CF-ERNIE-Unified in our fork of KindlingAI’s gr8 CUDA inference engine
+                to serve{' '}
+                <a
+                  href={PRODUCTION_CASE_STUDY.modelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="paper-protocol-link"
+                >
+                  <span>{PRODUCTION_CASE_STUDY.model}</span>
+                  <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
+                </a>{' '}
+                on four DGX Sparks. We excluded unrelated serving optimizations to isolate
+                Context Folding. At S=16, we configured 262,144 tokens per session vs 40,960 for
+                stock BF16.
+              </p>
+              <p>
+                At 15K C=16, rank 0 had 21.39 GiB free vs 16.77 GiB for BF16. With four active
+                requests (C=4), decode-window throughput rose by{' '}
+                {PRODUCTION_CASE_STUDY.decodeGains} Folding passed 30/30 short-suite recall
+                checks and found 3/4 needles at 32K C=4 vs 2/4 for BF16.
+              </p>
+            </div>
           </div>
 
           <div className="ernie-plate-zones">
@@ -419,9 +460,7 @@ export default function ContextFoldingPaperPage() {
                   <span className="ernie-memory-seg ernie-memory-seg-archive" />
                 </div>
                 <p className="ernie-memory-caption">
-                  Configured S=16 / CAP=262K live ceiling paired with a 128K TP-striped recovery
-                  archive across 4 ranks (TP_SHARD_COMPACT=1; zero general MLA/mHC engine speedups
-                  mixed in). Process overhead, snapshots, scratch, and peak VRAM remain separate.
+                  Solid marks the live context cap. Hatching marks the shorter recovery window.
                 </p>
               </div>
             </div>
@@ -456,7 +495,11 @@ export default function ContextFoldingPaperPage() {
                   Matched 3-wave benchmark ({PRODUCTION_CASE_STUDY.buildRef} vs stock BF16)
                 </h3>
               </div>
-              <p className="ernie-zone-note">{PRODUCTION_CASE_STUDY.matchedWavesNote}</p>
+              <p className="ernie-zone-note">
+                At 15K C=16, all 16 needles returned and the sum of per-stream decode rates
+                rose 10.6%. The separate 15K C=4 run reached 74.68 vs 53.72 tok/s in the
+                decode window.
+              </p>
 
               <div className="paper-table-scroll">
                 <table className="paper-table" data-v09-table="ernie_table4_refresh">
@@ -514,11 +557,63 @@ export default function ContextFoldingPaperPage() {
                   </tbody>
                 </table>
               </div>
+              <div className="paper-columns paper-digest-full">
+                <p>{PRODUCTION_CASE_STUDY.matchedWavesNote}</p>
+                <p>{PRODUCTION_CASE_STUDY.contractNote}</p>
+              </div>
             </div>
           </div>
         </section>
 
         <MechanismDiagram headingClassName={displayFont.className} />
+
+        <section className="paper-results" aria-labelledby="findings-heading">
+          <h2 id="findings-heading" className={`paper-section-title ${displayFont.className}`}>
+            Four findings behind the compression
+          </h2>
+          <div className="paper-columns paper-summary">
+            <div>
+              <h3 className="mechanism-headline">One scalar per KV head</h3>
+              <p className="paper-section-note">
+                Keeping a real token avoids averaging RoPE phases. On a four-document trace,
+                one scalar recovered 88.8% of the four-band model’s reduction in output L2
+                error over log(n). The count model ran in roughly half the time and fit
+                about 7% more standard-layer KV slots under the same byte cap.
+              </p>
+            </div>
+            <div>
+              <h3 className="mechanism-headline">Preventing twin deletion for zero bytes</h3>
+              <p className="paper-section-note">
+                Two tokens can each look expendable because the other is so similar.
+                CF-Witness gives one member of each reciprocal pair priority. Across four
+                validation documents, Layer 0 twin deletions fell from 9,027 pairs to 0. Relative
+                output L2 error fell 26.35% with no extra retained bytes.
+              </p>
+            </div>
+            <div>
+              <h3 className="mechanism-headline">Verbatim replay with exact counts</h3>
+              <p className="paper-section-note">
+                A ring stores raw token IDs at 3 bytes per token inside the same cap. Before
+                reopening a passage, the planner checks that every restored token can take
+                one count from a surviving group. The transaction preserves total integer
+                multiplicity in every head.
+              </p>
+            </div>
+            <div>
+              <h3 className="mechanism-headline">Bit-exact snapshots in 18-26 ms</h3>
+              <p className="paper-section-note">
+                Restoring a folded prefix reproduced logits and tokens bit for bit in 32/32
+                checks. At eight questions per document, reuse sped up amortized time to first
+                token by 1.98x-2.46x over fresh compressed prefill.
+              </p>
+            </div>
+          </div>
+          <p className="paper-lead">
+            For serving engines that reuse long prefixes, these results suggest a path to{' '}
+            <span>6-8x</span> KV compression or more. Fold the document once, share the snapshot across
+            questions and reopen only the passages each reader needs.
+          </p>
+        </section>
 
         <ConceptGuide headingClassName={displayFont.className} />
 

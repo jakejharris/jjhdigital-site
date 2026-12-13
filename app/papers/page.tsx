@@ -4,13 +4,13 @@ import { bodyFont, displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
 import PapersMasthead from '@/components/PapersMasthead';
 import StudioButton from '@/components/StudioButton';
-import { PAPER_TITLE } from '@/lib/papers/context-folding-v09';
+import { PAPER_DEFINITION, PAPER_TITLE } from '@/lib/papers/context-folding-v09';
 import { site } from '@/lib/site';
 import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data';
 
 const pageTitle = `Papers | ${site.name}`;
 const pageDescription =
-  'Research papers from JJH DIGITAL. Context Folding shrinks the working notes AI models keep as they read, with no retraining. Locked confirmatory results (64 items per task).';
+  'Research from JJH DIGITAL on the query-blind memory-quality frontier. Context Folding achieves 8x KV compression on Qwen2.5-3B at 16K without retraining.';
 const pageUrl = `${site.url}/papers`;
 
 export const metadata: Metadata = {
@@ -98,12 +98,15 @@ export default function PapersIndexPage() {
                   {PAPER_TITLE}
                 </Link>
               </h2>
-              <p className="paper-list-summary">
-                Context Folding shrinks the working notes an AI model keeps on everything it reads,
-                on existing models with no retraining. Locked confirmatory 4K and 16K tests (64
-                items per task) compare its answers with other space-saving methods at the same
-                memory budget.
-              </p>
+              <div className="paper-summary paper-columns paper-intro">
+                <p>{PAPER_DEFINITION}</p>
+                <p>
+                  Six hash-frozen tests (H1-H6) probe the query-blind memory-quality Pareto
+                  frontier. At <strong>8x KV compression</strong> on Qwen2.5-3B at 16K, folding
+                  gained +17.86 pp on M4C over H2O-Q4 without replay. With replay, it gained
+                  +13.24 pp on RULER-6 over replay-free KeyDiff.
+                </p>
+              </div>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />
               </div>

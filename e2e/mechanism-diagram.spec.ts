@@ -18,7 +18,7 @@ test.describe('MechanismDiagram interactive animations', () => {
     await mech.scrollIntoViewIfNeeded();
     await expect(mech).toBeVisible();
     await expect(mech).toHaveAttribute('data-anim-state', 'running');
-    await expect(mech).not.toContainText('—');
+    await expect(mech).not.toContainText(/[\u2013\u2014]/);
     await expect(mech).not.toContainText(/Frank-Wolfe/i);
 
     // Verify v09 stage tab labels
@@ -81,7 +81,7 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(stage2Svg.locator('[tabindex], button, a, [role="button"]')).toHaveCount(0);
     await expect(stage2Svg).toHaveAttribute('data-phase-mode', 'cf2');
     await expect(mech).toContainText('quenched Fenton-Wilkinson');
-    await expect(mech).toContainText('+17.9 pp vs H2O-Q4');
+    await expect(mech).toContainText('+17.86 pp vs H2O-Q4');
 
     const vecLine = stage2Svg.locator('[data-testid="rope-vector-1"] line');
     const x2Before = Number(await vecLine.getAttribute('x2'));

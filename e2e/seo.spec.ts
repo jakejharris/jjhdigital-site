@@ -27,7 +27,7 @@ const ROUTES = [
     path: '/papers',
     title: 'Papers | JJH DIGITAL',
     description:
-      'Research papers from JJH DIGITAL. Context Folding shrinks the working notes AI models keep as they read, with no retraining. Locked confirmatory results (64 items per task).',
+      'Research from JJH DIGITAL on the query-blind memory-quality frontier. Context Folding achieves 8x KV compression on Qwen2.5-3B at 16K without retraining.',
     canonical: 'https://jjhdigital.com/papers',
     ogType: 'website',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/opengraph-image/,
@@ -37,7 +37,7 @@ const ROUTES = [
     path: '/papers/context-folding',
     title: 'Context Folding Compresses KV Caches | JJH DIGITAL',
     description:
-      'Context Folding shrinks the working notes an AI model keeps as it reads, on existing models with no retraining. Locked confirmatory results (64 items per task) at 4K and 16K tokens.',
+      'Context Folding compresses the Qwen2.5-3B KV cache 8x at 16K without retraining. Explore six query-blind tests and four-Spark serving results for ERNIE-5.5.',
     canonical: 'https://jjhdigital.com/papers/context-folding',
     ogType: 'article',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,
@@ -151,7 +151,7 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
 
     const description = await page.locator('meta[name="description"]').getAttribute('content');
     expect(description).toBe(route.description);
-    expect(description).not.toContain('—');
+    expect(description).not.toMatch(/[\u2013\u2014]/);
 
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', route.title);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', route.description);
@@ -174,7 +174,7 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
     const twitterAlt = await page.locator('meta[name="twitter:image:alt"]').getAttribute('content');
     expect(ogAlt).toBe(route.ogAlt);
     expect(twitterAlt).toBe(route.ogAlt);
-    expect(ogAlt).not.toContain('—');
+    expect(ogAlt).not.toMatch(/[\u2013\u2014]/);
 
     seenOgImageUrls.add(ogImage!);
     seenAlts.add(ogAlt!);
@@ -222,6 +222,7 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
       const breadcrumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
       expect(article).toMatchObject({
         headline: 'Context Folding Compresses KV Caches',
+        description: route.description,
         author: { '@id': 'https://jjhdigital.com/#founder' },
         publisher: { '@id': 'https://jjhdigital.com/#organization' },
       });

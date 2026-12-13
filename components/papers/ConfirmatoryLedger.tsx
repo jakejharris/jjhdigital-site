@@ -5,6 +5,7 @@ import {
   CONFIRMATORY_N64_TABLES,
   CONFIRMATORY_PLAIN_INTRO,
   CONFIRMATORY_PROTOCOL_SUMMARY,
+  CONFIRMATORY_STATISTICS,
   CORE_VS_RULER_TRADEOFF,
   formatConfirmatoryScore,
   type ConfirmatoryTable,
@@ -80,7 +81,7 @@ export default function ConfirmatoryLedger({
             headingClassName ? `paper-section-title ${headingClassName}` : 'paper-section-title'
           }
         >
-          Confirmatory N=64 specimen ledger
+          How much survives at a fixed byte cap?
         </h2>
         <p className="paper-section-note">{CONFIRMATORY_PLAIN_INTRO}</p>
       </div>
@@ -262,9 +263,10 @@ export default function ConfirmatoryLedger({
         <p className="paper-callout-body">{CORE_VS_RULER_TRADEOFF.body}</p>
       </aside>
 
-      <p className="paper-digest-full" data-testid="confirmatory-protocol-footnote">
-        {CONFIRMATORY_PROTOCOL_SUMMARY}
-      </p>
+      <div className="paper-columns paper-digest-full" data-testid="confirmatory-protocol-footnote">
+        <p>{CONFIRMATORY_PROTOCOL_SUMMARY}</p>
+        <p>{CONFIRMATORY_STATISTICS}</p>
+      </div>
 
       {/* Without JavaScript, reveal all four N=64 specimen tables sequentially so every table stays readable and crawlable. */}
       <noscript>

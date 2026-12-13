@@ -28,9 +28,9 @@ const STAGES: readonly StageMeta[] = [
     id: 'mass-store',
     index: '01',
     label: 'RHT-Q4 Leader Store',
-    headline: 'Pack 4-bit real-token leaders with conserved counts inside one per-session cap',
+    headline: 'Keep one real token and count the rest',
     caption:
-      'Layer 0 stays in BF16 (TurboQuant Layer-0 vs later-layers 6.4x logit MAE audit) with later leaders in 4-bit RHT-Q4. Each configured per-session cap covers KV, scales, metadata, stats, and log (process overhead, snapshots, scratch, and peak VRAM remain separate). Default bias log(1 + (n - 1) exp(beta)) uses document-only beta frozen before questions; +log(n_i) below is the beta=0 illustration.',
+      'Each group keeps the key and value of one token, preserving its rotary position. The integer count n includes the exemplar. At beta=0, the attention bias is simply log(n), as shown below.',
     metrics: [
       { label: 'Configured Cap (4K / 16K)', value: '15% / 12.5% (8x) cap' },
       { label: 'Layer 0 / Later Leaders', value: 'BF16 / RHT-Q4 (6.4x audit)' },
@@ -41,11 +41,11 @@ const STAGES: readonly StageMeta[] = [
     id: 'phase-readout',
     index: '02',
     label: 'Count-Only Reallocation',
-    headline: 'Drop 44 B/slot phase metadata for ~7% more standard-layer slots, or fit 2-param CF-Phase',
+    headline: 'How much is a repetition worth?',
     caption:
-      'Across four validation documents, count-only readout achieved 88.8% of CF-Phase output-L2 reduction over log n, letting CF-Count-Realloc reallocate 44 B/slot phase metadata into ~7% more standard-layer slots. CF-Phase fits two document-only parameters frozen before questions via quenched Fenton-Wilkinson + 4-band Bessel calibration. Vector amplitude (0.84) and band bars below are illustrative.',
+      'CF-Count-Realloc fits one scalar per KV head. CF-Phase fits two parameters using quenched Fenton-Wilkinson and four-band Bessel calibration. Compare its phase handling with averaging rotated keys. The amplitude (0.84) and band profiles are illustrative.',
     metrics: [
-      { label: '16K No-Replay (H5, N=64)', value: '+17.9 pp vs H2O-Q4 (Holm p=0.00006)' },
+      { label: '16K No-Replay (H5, N=64)', value: '+17.86 pp vs H2O-Q4 (Holm p=0.00006)' },
       { label: '4-Doc Val Output-L2', value: '88.8% of CF-Phase vs log n' },
       { label: 'Query Leakage', value: 'Zero (doc-only beta frozen)' },
     ],
@@ -54,9 +54,9 @@ const STAGES: readonly StageMeta[] = [
     id: 'atoms-replay',
     index: '03',
     label: 'Transactional Replay',
-    headline: 'Fold victims first, re-encode verbatim spans, and debit eligible donors',
+    headline: 'Reopen a passage without counting it twice',
     caption:
-      'Covering L tokens in the replay log costs 3L + 16 bytes (O(L)); a fixed-size ring bounds bytes by dropping older coverage inside the per-session cap. Re-encoded singletons fold victims first and debit eligible donors under K <= M - P - U and K <= M - 1: counts balance exactly, while ancestry and attention mass are approximate.',
+      'The planner checks for space before changing the cache. It folds displaced entries into survivors, then debits one count per restored token. Here, seven becomes five plus two singletons. Total multiplicity stays exact while donor ancestry and attention mass remain approximate.',
     metrics: [
       { label: 'Log Cost (L Tokens)', value: '3L + 16 B, O(L) (fixed ring)' },
       { label: 'Swap Invariants', value: 'K <= M - P - U, K <= M - 1' },
@@ -344,8 +344,9 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
           How Context Folding works
         </h2>
         <p className="paper-section-note">
-          Three weight-frozen mechanisms inside a configured per-session cap (KV, scales, metadata,
-          stats, and log; process overhead, snapshots, scratch, and peak VRAM separate).
+          Which name appears most often in a collection of letters? Who signed the first one?
+          The model has to prepare for both questions. A count preserves repetition across
+          letters. A short replay can recover the signature word for word.
         </p>
       </div>
 
@@ -1369,7 +1370,7 @@ function PhaseReadoutSvg({ mode, elapsedMs, settled, animState }: PhaseReadoutSv
       <text x="392" y="296" className="msvg-mono-muted">
         {isCf2
           ? 'CF-Phase fits 2 doc-only params frozen before questions'
-          : 'Count-only drops 44 B/slot metadata for ~7% more slots'}
+          : 'Count-only cuts metadata from 44 to 24 B/slot on Qwen'}
       </text>
     </svg>
   );
@@ -1504,7 +1505,7 @@ function AtomsReplaySvg({
       data-anim-state={animState}
       data-replay-active={replayActive ? 'true' : 'false'}
       data-cluster-mass={String(clusterN)}
-      aria-label="Animated diagram showing bounded token-ID tape scanning and replaying rare query-triggered spans into pinned n=1 slots while conserving total mass"
+      aria-label="Animated diagram showing bounded token-ID replay into pinned n=1 slots while conserving total multiplicity"
     >
       <DraftingGrid />
 

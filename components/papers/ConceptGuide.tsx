@@ -76,22 +76,8 @@ export default function ConceptGuide({
             headingClassName ? `paper-section-title ${headingClassName}` : 'paper-section-title'
           }
         >
-          Guide
+          Methods and measurements
         </h2>
-        <p className="paper-section-note">
-          Short plain-English notes on the per-session byte ledger, count-only reallocation,
-          transactional replay, and locked N=64 plus pure-CF{' '}
-          <a
-            href={PRODUCTION_CASE_STUDY.modelUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="paper-protocol-link"
-          >
-            <span>{PRODUCTION_CASE_STUDY.model}</span>
-            <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
-          </a>{' '}
-          benchmarks.
-        </p>
       </div>
 
       <div className="concept-guide-tablist" role="tablist" aria-label="Concept guide">

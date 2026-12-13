@@ -85,7 +85,7 @@ async function assertNoOverlayClipping(page: Page) {
       }
     }
 
-    const horizontalOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+    const horizontalOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
     return {
       ok: clipped.length === 0 && collisions.length === 0 && visibleCount > 0 && !horizontalOverflow,
       visibleCount,
@@ -126,7 +126,7 @@ async function readFrontierTip(page: Page): Promise<FrontierTipSnapshot> {
         r.right < f.right &&
         r.top > f.top &&
         r.bottom < f.bottom,
-      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
 }
@@ -156,7 +156,7 @@ async function readMethodPopover(page: Page): Promise<MethodPopoverSnapshot> {
         r.right < f.right &&
         r.top > f.top &&
         r.bottom < f.bottom,
-      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
 }
@@ -266,15 +266,18 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.locator('.paper-list-title')).toContainText(
       'Context Folding Compresses KV Caches',
     );
-    await expect(page.locator('.paper-list-summary')).toContainText(
-      'Context Folding shrinks the working notes an AI model keeps on everything it reads',
-    );
+    const summary = page.locator('.paper-index .paper-summary');
+    await expect(summary).toContainText('without retraining');
+    await expect(summary).toContainText('query-blind memory-quality Pareto frontier');
+    await expect(summary).toContainText('8x KV compression');
+    await expect(summary).toContainText('+17.86 pp');
+    await expect(summary).toContainText('+13.24 pp');
     await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
       'href',
       '/papers/context-folding',
     );
     await expect(page.locator('body')).not.toContainText(/Open specimen/i);
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
 
     // Footer click-to-reveal Email button copies site.email and expands without navigating to mailto:
     const emailBtn = page.locator('.paper-footer button.homepage-email-button');
@@ -359,7 +362,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(
       page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct"]'),
     ).toBeVisible();
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
 
     const canvas = page.locator('[data-testid="pareto3d-frame"] canvas');
     await expect(canvas).toBeVisible({ timeout: 10_000 });
@@ -914,6 +917,16 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const prodStudy = page.getByTestId('production-case-study');
     await expect(prodStudy).toBeVisible();
     await expect(prodStudy.locator('.paper-tbd-badge')).toHaveCount(0);
+    const servingIntro = prodStudy.locator('.paper-section-head');
+    await expect(servingIntro).toContainText('6.4x');
+    await expect(servingIntro).toContainText('CF-ERNIE-Unified in our fork of KindlingAI’s gr8');
+    await expect(servingIntro).toContainText('21.39 GiB free vs 16.77 GiB');
+    await expect(servingIntro).toContainText('+39.0% at 15K, +19.9% at 32K and +22.7% at 64K');
+    await expect(servingIntro).toContainText('3/4 needles at 32K C=4 vs 2/4');
+    const notes = prodStudy.locator('.paper-table-scroll + .paper-digest-full');
+    await expect(notes).toContainText('v2_calib=0');
+    await expect(notes).toContainText('4-6%');
+    await expect(notes).toContainText('E2E unranked');
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('ea91082');
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('S=16 · CAP=262K');
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('128K tokens');
@@ -994,6 +1007,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
   });
 
   for (const vp of [
+    { name: '320x568', width: 320, height: 568 },
     { name: '402x874', width: 402, height: 874 },
     { name: '390x844', width: 390, height: 844 },
   ]) {
@@ -1011,6 +1025,12 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
       await page.waitForTimeout(850);
       await assertNoOverlayClipping(page);
+
+      // The sheet clips decorative bleeds. Check the actual text columns as well.
+      const spills = await page.locator('.paper-highlights > div, .paper-columns > *').evaluateAll(
+        (nodes) => nodes.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+      );
+      expect(spills).toEqual([]);
 
       // Select CF-Count-Realloc (no replay) on default confirmatory 16K N=64 and verify strict containment.
       await page.getByLabel('Inspect method').selectOption('cf_count_realloc_noreplay');
@@ -1192,7 +1212,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(snap.text).toContain('Full KV (Oracle) to CFv1 Compression +6.37x');
     expect(snap.insideFrame).toBe(true);
 
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
     expect(errors).toEqual([]);
   });
 
@@ -1691,7 +1711,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
     const mobileMetrics = await page.evaluate(() => {
-      const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+      const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
       const backBtn = document.querySelector('.paper-footer a.studio-btn[href="/papers"]') as HTMLElement;
       const homeBtn = document.querySelector('.paper-footer a.studio-btn[href="/"]') as HTMLElement;
       const emailBtn = document.querySelector('.paper-footer button.homepage-email-button') as HTMLElement;
@@ -1716,7 +1736,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(mobileMetrics.emailH).toBeGreaterThanOrEqual(44);
     expect(mobileMetrics.discH).toBeGreaterThanOrEqual(44);
 
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
     expect(errors).toEqual([]);
   });
 });
@@ -1741,6 +1761,31 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       'content',
       'https://jjhdigital.com/papers/context-folding',
     );
+
+    const opening = page.locator('.paper-header');
+    await expect(opening).toContainText('real-token exemplars, calibrated integer counts');
+    await expect(opening).toContainText('bounded verbatim replay');
+    await expect(opening).toContainText('query-blind memory-quality Pareto frontier');
+    await expect(opening).toContainText('Six hash-frozen tests (H1-H6)');
+    await expect(opening).not.toContainText(/peak VRAM|v2_calib|Python/);
+    const highlights = opening.locator('.paper-highlights > div');
+    await expect(highlights).toHaveText([
+      /Qwen2.5-3B · 16K.*8x.*12\.5%/,
+      /M4C · H5.*\+17\.86 pp.*H2O-Q4.*no replay.*pHolm = 0\.00006/,
+      /RULER-6 · H6.*\+13\.24 pp.*replay-free KeyDiff.*pHolm = 0\.00006/,
+      /Needle · Exploratory.*0\.969.*62\/64.*1\/8.*Full KV.*0\.922 \(59\/64\)/,
+    ]);
+    await expect(opening.locator('.paper-serving')).toContainText('40,960 to 262,144 tokens');
+    const findings = page.locator('section[aria-labelledby="findings-heading"]');
+    await expect(findings).toContainText('88.8%');
+    await expect(findings).toContainText('9,027 pairs to 0');
+    await expect(findings).toContainText('26.35%');
+    await expect(findings).toContainText('total integer multiplicity');
+    await expect(findings).toContainText('18-26 ms');
+    await expect(findings).toContainText('32/32');
+    await expect(findings).toContainText('1.98x-2.46x');
+    await expect(findings).toContainText('a path to 6-8x KV compression or more');
+    await expect(page.locator('.paper-sheet-inner')).not.toContainText(/[\u2013\u2014]|\bH7\b|41f91a0|JJH-1/);
 
     // Author, publisher, and ORCID surface cleanly in the paper header without JS.
     await expect(page.getByTestId('paper-author-slot')).toContainText(
@@ -1838,13 +1883,13 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('body')).not.toContainText(
       'Research notes and evaluations published by JJH DIGITAL.',
     );
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
 
     const modelsRes = await page.goto('/models');
     expect(modelsRes?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
     await expect(page.locator('h1')).toHaveText('Models');
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
   });
 });
 
@@ -1916,7 +1961,7 @@ test.describe('Dynamic editorial typography mastheads on /papers and /models', (
       const curBox = (await masthead.boundingBox())!;
       expect(Math.abs(curBox.height - mobileStart.height)).toBeLessThanOrEqual(0.5);
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
       expect(overflow).toBe(false);
     }
@@ -1941,7 +1986,7 @@ test.describe('Dynamic editorial typography mastheads on /papers and /models', (
     await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
     await expect(masthead.locator('.editorial-masthead-caption')).toHaveCount(0);
     await expect(masthead).not.toContainText(/FP16|Greedy Decode/i);
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
 
     const trigger = masthead.locator('.editorial-masthead-trigger');
     const initialBox = (await masthead.boundingBox())!;
@@ -1994,7 +2039,7 @@ test.describe('Dynamic editorial typography mastheads on /papers and /models', (
       const curBox = (await masthead.boundingBox())!;
       expect(Math.abs(curBox.height - mobileStart.height)).toBeLessThanOrEqual(0.5);
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
       expect(overflow).toBe(false);
     }
