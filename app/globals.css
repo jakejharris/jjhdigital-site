@@ -733,6 +733,7 @@
   min-width: 0;
   -webkit-user-select: none;
   user-select: none;
+  touch-action: manipulation;
 }
 
 .homepage-email-button {
@@ -1534,6 +1535,7 @@ button.homepage-email-button {
   font-weight: 400;
   line-height: 1.08;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 .paper-list-title:first-child {
@@ -3752,6 +3754,10 @@ button.homepage-email-button {
   min-height: 44px;
 }
 
+:where(.paper-footer .email-copy-wrap) {
+  margin-left: auto;
+}
+
 :where(.paper-footer .email-copy-control) {
   display: flex;
   flex-direction: column;
@@ -3924,12 +3930,6 @@ button.homepage-email-button {
   .concept-guide-summary {
     font-size: 15px;
     line-height: 1.5;
-  }
-  :where(.paper-footer .email-copy-control) {
-    align-items: flex-start;
-  }
-  :where(.paper-footer .email-feedback) {
-    text-align: left;
   }
   .p3d-frame {
     height: clamp(356px, 96vw, 404px);

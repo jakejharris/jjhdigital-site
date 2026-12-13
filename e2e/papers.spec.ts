@@ -289,6 +289,29 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('jake@jjhdigital.com');
     await expect(page).toHaveURL(/\/papers$/);
 
+    // Mobile 390x844 regression: balanced title wrapping and 0px horizontal shift on Email double-click / fallback.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+        configurable: true,
+      });
+    });
+    await page.waitForTimeout(100);
+    const titleTextWrap = await page
+      .locator('.paper-list-title')
+      .evaluate((el) => getComputedStyle(el).textWrap);
+    expect(titleTextWrap).toBe('balance');
+    const beforeRight = Math.round((await emailBtn.boundingBox())!.x + (await emailBtn.boundingBox())!.width);
+    await emailBtn.click();
+    await page.waitForTimeout(420);
+    const afterFallbackRight = Math.round((await emailBtn.boundingBox())!.x + (await emailBtn.boundingBox())!.width);
+    await emailBtn.click();
+    await page.waitForTimeout(200);
+    const afterDoubleRight = Math.round((await emailBtn.boundingBox())!.x + (await emailBtn.boundingBox())!.width);
+    expect(afterFallbackRight).toBe(beforeRight);
+    expect(afterDoubleRight).toBe(beforeRight);
+
     expect(errors).toEqual([]);
   });
 
