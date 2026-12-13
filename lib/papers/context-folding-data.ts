@@ -405,7 +405,7 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     summary:
       'All four confirmatory N=64 suites (18/18 shards, 64 items/task) are locked across Qwen2.5-3B-Instruct (4K Core, 16K Core, 16K RULER-6) and SmolLM2-1.7B-Instruct (4K Core), alongside matched pure-CF ERNIE-5.5 benchmarks (ea91082) on 4x DGX Spark TP=4.',
     facts: [
-      'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.989) tie on M4C; CF reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (7.77 vs 7.99, unrounded delta).',
+      'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.9892) tie on M4C; CF reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (7.77 vs 7.99, unrounded delta).',
       'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, post-wave rank-0 MemAvailable 21.39 GiB at 15K C=16 (vs 19.95 GiB dd0a1f7, 16.77 GiB Stock BF16 after an extra C=8 wave), +12-15% TTFT at 15K-32K, and at 64K C=4 both arms returned 1/4 visible hits with unequal completions (512 vs 460 tok over 69.69 vs 66.41 s, precluding an E2E ranking) while Dec-Win rises +22.7%.',
       'The interactive 3D Pareto explorer leads with the three locked confirmatory N=64 Core suites and preserves the full baseline-field sweeps and scaling archive in its tabs and tables below.',
     ],

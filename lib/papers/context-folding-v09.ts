@@ -66,8 +66,8 @@ export const RELEASE_ARTIFACT_SLOTS: readonly ReleaseArtifactSlot[] = [
   },
   {
     key: 'arxiv',
-    label: 'arXiv (cs.CL / cs.LG)',
-    forthcomingLabel: 'arXiv cs.CL / cs.LG (forthcoming)',
+    label: 'arXiv (cs.LG)',
+    forthcomingLabel: 'arXiv cs.LG (forthcoming)',
     description: 'Preprint record on arXiv',
     url: ARXIV_URL,
   },
@@ -359,7 +359,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
     lockStatus: 'Locked · 18/18 shards · N=64/task',
     metricHeader: 'M4C',
     showPplColumn: true,
-    note: 'SmolLM2-1.7B-Instruct (Full MHA) · 64 items/task · 15% per-session cap · H3 is an honest tie between CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572; +0.05 pp [-5.08, +5.14], p_holm=0.989); CF-Count-Realloc reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (from unrounded means).',
+    note: 'SmolLM2-1.7B-Instruct (Full MHA) · 64 items/task · 15% per-session cap · H3 is an honest tie between CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572; +0.05 pp [-5.08, +5.14], p_holm=0.9892); CF-Count-Realloc reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (from unrounded means).',
     rows: [
       {
         id: 'full_kv',
@@ -379,7 +379,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         ppl: 7.77,
         tasks: { sNiah: 0.969, mkNiah: 0.406, fweAgg: 0.336, qa: 0.578 },
         deltaNote:
-          'H3 honest tie vs H2O-Q4+Replay: +0.05 pp [-5.08, +5.14], p_holm=0.989; ~96.8% of Full KV (0.591); wins 3/4 tasks + -0.23 lower PPL (7.77 vs 7.99, unrounded delta)',
+          'H3 honest tie vs H2O-Q4+Replay: +0.05 pp [-5.08, +5.14], p_holm=0.9892; ~96.8% of Full KV (0.591); wins 3/4 tasks + -0.23 lower PPL (7.77 vs 7.99, unrounded delta)',
       },
       {
         id: 'h2o_q4_replay',
@@ -389,7 +389,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
         ppl: 7.99,
         tasks: { sNiah: 0.906, mkNiah: 0.516, fweAgg: 0.303, qa: 0.562 },
         deltaNote:
-          'Honest tie with CF-Count-Realloc (0.572 vs 0.572, H3 p_holm=0.989); leads Overflow (0.516 vs 0.406) with +0.22 higher PPL',
+          'Honest tie with CF-Count-Realloc (0.572 vs 0.572, H3 p_holm=0.9892); leads Overflow (0.516 vs 0.406) with +0.22 higher PPL',
       },
     ],
   },
@@ -448,13 +448,13 @@ export const PRODUCTION_CASE_STUDY = {
       id: 'configured_cap',
       label: 'Configured Concurrency & Cap',
       value: 'S=16 · CAP=262K',
-      detail: 'Configured slot ceiling and aggregate KV capacity (process overhead, snapshots, scratch, and peak VRAM tracked separately)',
+      detail: 'Configured slot ceiling and per-session KV capacity: 262,144 vs. 40,960 tokens (6.4x vs. Stock BF16 at S=16; process overhead, snapshots, scratch, and peak VRAM tracked separately)',
     },
     {
       id: 'recovery_archive',
       label: 'Striped Recovery Archive',
       value: '128K tokens',
-      detail: 'TP-striped 128K recovery archive configured across 4 ranks',
+      detail: 'TP-striped 128K host archive inside a 2 GiB/Spark guard (recovery stops at 128K even at 262K configured context; MTP=5, REUSE=1, live digest verification)',
     },
   ] as readonly ProductionMetricItem[],
   shortSuiteHighlights: [
@@ -518,7 +518,6 @@ export const PRODUCTION_CASE_STUDY = {
       needlesCompare: '= BF16 1/4 parity',
       freeRam: '21.11 GiB',
       freeRamCompare: 'per rank after wave',
-      highlight: true,
     },
   ] as readonly ErnieMatchedWaveRow[],
 } as const;

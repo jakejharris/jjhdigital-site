@@ -492,15 +492,16 @@ describe('context folding sealed blind_test dataset', () => {
       needles: '3/4',
       freeRam: '21.24 GiB',
     });
-    expect(PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_64k_c4')).toMatchObject({
+    const wave64k = PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_64k_c4');
+    expect(wave64k).toMatchObject({
       decWinCf: '38.44',
       e2eCf: '7.35',
       sumCf: '92.77',
       ttftP50: '63.06s',
       needles: '1/4',
       freeRam: '21.11 GiB',
-      highlight: true,
     });
+    expect(wave64k?.highlight).toBeFalsy();
 
     // Zero em dashes, zero unqualified O(1) claims, and zero private/internal host or shard codenames in public copy
     const allCopy = [
