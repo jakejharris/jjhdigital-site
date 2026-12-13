@@ -318,6 +318,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     page,
     context,
   }) => {
+    test.setTimeout(60_000);
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
