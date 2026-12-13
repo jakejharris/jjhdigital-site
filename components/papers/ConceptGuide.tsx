@@ -5,6 +5,7 @@ import {
   CONCEPT_GUIDE_TOPICS,
   type ConceptGuideTopic,
 } from '@/lib/papers/context-folding-data';
+import { PRODUCTION_CASE_STUDY } from '@/lib/papers/context-folding-v09';
 import DecodeText from './DecodeText';
 
 type ConceptGuideProps = {
@@ -79,7 +80,17 @@ export default function ConceptGuide({
         </h2>
         <p className="paper-section-note">
           Short plain-English notes on the per-session byte ledger, count-only reallocation,
-          transactional replay, and locked N=64 plus pure-CF ERNIE-5.5 benchmarks.
+          transactional replay, and locked N=64 plus pure-CF{' '}
+          <a
+            href={PRODUCTION_CASE_STUDY.modelUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="paper-protocol-link"
+          >
+            <span>{PRODUCTION_CASE_STUDY.model}</span>
+            <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
+          </a>{' '}
+          benchmarks.
         </p>
       </div>
 
@@ -133,6 +144,19 @@ export default function ConceptGuide({
                   <li key={fact}>{fact}</li>
                 ))}
               </ul>
+              {topic.id === 'confirmatory-production' && (
+                <p className="concept-guide-ref">
+                  <a
+                    href={PRODUCTION_CASE_STUDY.modelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="paper-protocol-link"
+                  >
+                    <span>{PRODUCTION_CASE_STUDY.model} weights on Hugging Face</span>
+                    <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
+                  </a>
+                </p>
+              )}
             </div>
           );
         })}

@@ -34,6 +34,13 @@ const PAPER_PREVIEWS = [
   { index: 3, name: homepagePalettes[3].name }, // Moss
 ] as const;
 
+const OPTIONAL_CF_VARIANT_IDS: readonly string[] = [
+  'cf_phase',
+  'cf_witness',
+  'cf_witness_val',
+  'cf_count_fixed',
+];
+
 const SHORT_DATASET_LABELS: Record<string, string> = {
   qwen2_5_3b_16k_confirm: 'Qwen2.5-3B · 16K (N=64)',
   qwen2_5_3b_4k_confirm: 'Qwen2.5-3B · 4K (N=64)',
@@ -85,11 +92,30 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const [preset, setPreset] = useState<CameraPreset>('hero');
   const [labelMode, setLabelMode] = useState<LabelMode>('hover');
   const [autoOrbit, setAutoOrbit] = useState(false);
+  const [enabledVariants, setEnabledVariants] = useState<string[]>([]);
+  const [variantsMenuOpen, setVariantsMenuOpen] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState<ParetoPoint | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<ParetoPoint | null>(null);
   const [popoverPoint, setPopoverPoint] = useState<ParetoPoint | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [activePalette, setActivePalette] = useState<number>(0);
+
+  const optionalVariants = useMemo(
+    () => activeDataset.points.filter((pt) => OPTIONAL_CF_VARIANT_IDS.includes(pt.id)),
+    [activeDataset.points],
+  );
+  const hiddenPointIds = useMemo(
+    () => OPTIONAL_CF_VARIANT_IDS.filter((id) => !enabledVariants.includes(id)),
+    [enabledVariants],
+  );
+  const visiblePoints = useMemo(
+    () => activeDataset.points.filter((pt) => !hiddenPointIds.includes(pt.id)),
+    [activeDataset.points, hiddenPointIds],
+  );
+  const enabledVariantsInDatasetCount = useMemo(
+    () => optionalVariants.filter((pt) => enabledVariants.includes(pt.id)).length,
+    [optionalVariants, enabledVariants],
+  );
 
   // Deterministic decode sweep counters per control / metric readout
   const [presetTick, setPresetTick] = useState(0);
@@ -99,6 +125,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const [resetTick, setResetTick] = useState(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const variantsWrapRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const popoverCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const engineRef = useRef<Pareto3DEngineHandle | null>(null);
@@ -147,6 +174,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         labelMode: 'hover',
         autoOrbit: false,
         initialSelectedId: null,
+        initialHiddenPointIds: OPTIONAL_CF_VARIANT_IDS,
         onSelect: (pt) => {
           setSelectedPoint(pt);
         },
@@ -208,6 +236,52 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     setOrbitTick((t) => t + 1);
   }, []);
 
+  // Close CF Variants menu on outside click or Escape.
+  useEffect(() => {
+    if (!variantsMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (variantsWrapRef.current && !variantsWrapRef.current.contains(e.target as Node)) {
+        setVariantsMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setVariantsMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [variantsMenuOpen]);
+
+  const applyEnabledVariants = useCallback((nextEnabled: string[]) => {
+    setEnabledVariants(nextEnabled);
+    const nextHidden = OPTIONAL_CF_VARIANT_IDS.filter((id) => !nextEnabled.includes(id));
+    engineRef.current?.setHiddenPointIds(nextHidden);
+  }, []);
+
+  const handleToggleVariant = useCallback(
+    (pointId: string) => {
+      const next = enabledVariants.includes(pointId)
+        ? enabledVariants.filter((id) => id !== pointId)
+        : [...enabledVariants, pointId];
+      applyEnabledVariants(next);
+    },
+    [enabledVariants, applyEnabledVariants],
+  );
+
+  const handleToggleAllVariants = useCallback(() => {
+    const idsInDataset = optionalVariants.map((pt) => pt.id);
+    const allOn = idsInDataset.every((id) => enabledVariants.includes(id));
+    if (allOn) {
+      applyEnabledVariants(enabledVariants.filter((id) => !idsInDataset.includes(id)));
+    } else {
+      const merged = Array.from(new Set([...enabledVariants, ...idsInDataset]));
+      applyEnabledVariants(merged);
+    }
+  }, [optionalVariants, enabledVariants, applyEnabledVariants]);
+
   const handleReset = useCallback(() => {
     if (rowScrollTimerRef.current !== null) {
       clearTimeout(rowScrollTimerRef.current);
@@ -219,6 +293,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     setHoveredPoint(null);
     setSelectedPoint(null);
     setPopoverPoint(null);
+    setVariantsMenuOpen(false);
     setPresetTick((t) => t + 1);
     setLabelsTick((t) => t + 1);
     setResetTick((t) => t + 1);
@@ -598,6 +673,75 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         </div>
 
         <div className="specimen-control-group" role="group" aria-label="Figure options">
+          {optionalVariants.length > 0 && (
+            <div className="specimen-variants-wrap" ref={variantsWrapRef}>
+              <button
+                type="button"
+                data-testid="toggle-cf-variants"
+                aria-haspopup="menu"
+                aria-expanded={variantsMenuOpen}
+                className={
+                  enabledVariantsInDatasetCount > 0 || variantsMenuOpen
+                    ? 'specimen-btn is-active'
+                    : 'specimen-btn'
+                }
+                onClick={() => setVariantsMenuOpen((open) => !open)}
+              >
+                {enabledVariantsInDatasetCount === 0
+                  ? 'CF Variants: Main'
+                  : `CF Variants: +${enabledVariantsInDatasetCount}`}
+              </button>
+              {variantsMenuOpen && (
+                <div
+                  className="specimen-variants-menu"
+                  role="menu"
+                  data-testid="cf-variants-menu"
+                  aria-label="Toggle Context Folding variants"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="cf-variants-toggle-all"
+                    className="specimen-variants-master"
+                    onClick={handleToggleAllVariants}
+                  >
+                    {enabledVariantsInDatasetCount === optionalVariants.length
+                      ? 'Show main CF only'
+                      : `Show all ${optionalVariants.length} CF variants`}
+                  </button>
+                  <div className="specimen-variants-list">
+                    {optionalVariants.map((pt) => {
+                      const checked = enabledVariants.includes(pt.id);
+                      return (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={checked}
+                          data-variant-id={pt.id}
+                          className={
+                            checked
+                              ? 'specimen-variant-item is-checked'
+                              : 'specimen-variant-item'
+                          }
+                          onClick={() => handleToggleVariant(pt.id)}
+                        >
+                          <span className="specimen-variant-check" aria-hidden="true">
+                            {checked ? '✓' : ''}
+                          </span>
+                          <span className="specimen-variant-name">{shortPointName(pt)}</span>
+                          <span className="specimen-variant-meta">
+                            {pt.retr.toFixed(1)}% R · {pt.agg.toFixed(1)}% A
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             data-testid="toggle-labels"
@@ -669,7 +813,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
                 onChange={(e) => handleSelectMethod(e.target.value)}
                 className="specimen-select"
               >
-                {activeDataset.points.map((pt) => (
+                {visiblePoints.map((pt) => (
                   <option key={pt.id} value={pt.id}>
                     {shortPointName(pt)} ({pt.comp.toFixed(2)}x)
                   </option>

@@ -226,16 +226,15 @@ function expectFrontierCopy(text: string) {
   expect(text).toContain('3D Pareto Frontier');
   expect(text).toContain('3 non-dominated methods');
   expect(text).toContain('No rival matches or exceeds all axes and improves at least one.');
-  // Confirmatory 16K N=64 frontier methods ordered by compression, with locked values.
-  const order = ['Full KV (Oracle) 1.00x', 'CF-Phase 8.00x', 'CF-Witness 8.00x'].map((row) =>
-    text.lastIndexOf(row),
+  // Default main-only confirmatory 16K N=64 frontier: Full KV -> CF-Count-Realloc -> CF (no replay).
+  const order = ['Full KV (Oracle) 1.00x', 'CF-Count-Realloc 8.00x', 'CF (no replay) 8.00x'].map(
+    (row) => text.lastIndexOf(row),
   );
   expect(order.every((idx) => idx >= 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
-  expect(text).toContain('8.00x · 75.8% R · 81.7% A');
-  // The hovered segment's tradeoff: one of the two locked confirmatory 16K segments.
+  expect(text).toContain('8.00x · 71.9% R · 79.5% A');
   expect(text).toMatch(
-    /Full KV \(Oracle\) to CF-Phase Compression \+7\.00x Retrieval -13\.3 pts Aggregation -7\.0 pts|CF-Phase to CF-Witness Compression 0\.00x Retrieval -4\.7 pts Aggregation \+2\.9 pts/,
+    /Full KV \(Oracle\) to CF-Count-Realloc Compression \+7\.00x Retrieval -17\.2 pts Aggregation -9\.2 pts|CF-Count-Realloc to CF \(no replay\) Compression 0\.00x Retrieval -28\.9 pts Aggregation \+4\.9 pts/,
   );
   expect(text).not.toMatch(/[\u2012-\u2015]/);
   expect(text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
@@ -439,14 +438,31 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const restVisible = await visibleLabelIds(page);
     expect(restVisible.sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
-    // Cycle to Labels: All so all 9 confirmatory 16K method labels render with zero overlaps across all 4 camera views.
+    // Cycle to Labels: All: default main-only confirmatory 16K shows 5 clean methods (Full KV + 2 main CF + 2 H2O-Q4).
     await labelsBtn.click();
     await expect(labelsBtn).toHaveAttribute('data-label-mode', 'all');
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(labelsBtn).toContainText('All');
     await page.waitForTimeout(260);
+    expect((await visibleLabelIds(page)).length).toBe(5);
+    await assertNoOverlayClipping(page);
+
+    // Open CF Variants menu, toggle all 4 extensions on -> all 9 methods render cleanly, then toggle back to Main only.
+    const variantsBtn = page.getByTestId('toggle-cf-variants');
+    await expect(variantsBtn).toContainText('CF Variants: Main');
+    await variantsBtn.click();
+    await expect(page.getByTestId('cf-variants-menu')).toBeVisible();
+    await page.getByTestId('cf-variants-toggle-all').click();
+    await expect(variantsBtn).toContainText('CF Variants: +4');
+    await page.waitForTimeout(350);
     expect((await visibleLabelIds(page)).length).toBe(9);
     await assertNoOverlayClipping(page);
+    await page.getByTestId('cf-variants-toggle-all').click();
+    await expect(variantsBtn).toContainText('CF Variants: Main');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('cf-variants-menu')).toBeHidden();
+    await page.waitForTimeout(300);
+    expect((await visibleLabelIds(page)).length).toBe(5);
 
     // Clicking a floating 3D label (H2O-Q4 no replay) pins that method, opens the detail popover, and updates the inspector.
     const h2oLabel = page.locator('.p3d-label[data-point-id="h2o_q4_noreplay"]');
@@ -905,6 +921,9 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('187.00');
     await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('57.51');
     await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('7.35');
+    await expect(
+      prodStudy.locator('a[href="https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview"]').first(),
+    ).toBeVisible();
     await expect(
       prodStudy.locator('.paper-table[data-v09-table="ernie_table4_refresh"] tbody tr'),
     ).toHaveCount(3);
@@ -1578,8 +1597,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         await page.waitForTimeout(260);
         expect((await visibleLabelIds(page)).sort()).toEqual([
           'cf_count_realloc',
-          'cf_phase',
-          'cf_witness',
+          'cf_count_realloc_noreplay',
           'full_kv',
         ]);
         await assertNoOverlayClipping(page);

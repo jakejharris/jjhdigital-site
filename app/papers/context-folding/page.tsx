@@ -326,7 +326,15 @@ export default function ContextFoldingPaperPage() {
                   <span>{MODEL_LINKS.qwen2_5_7b.name}</span>
                   <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
                 </a>
-                <span className="paper-protocol-muted">ERNIE-5.5 (TP=4 pure-CF)</span>
+                <a
+                  href={PRODUCTION_CASE_STUDY.modelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="paper-protocol-link"
+                >
+                  <span>{PRODUCTION_CASE_STUDY.model}</span>
+                  <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
+                </a>
               </dd>
             </div>
             <div>
@@ -354,7 +362,16 @@ export default function ContextFoldingPaperPage() {
           <div className="paper-section-head">
             <span className="paper-callout-eyebrow">
               {PRODUCTION_CASE_STUDY.systemName} · {PRODUCTION_CASE_STUDY.hardware} ·{' '}
-              {PRODUCTION_CASE_STUDY.model} · {PRODUCTION_CASE_STUDY.buildRef}
+              <a
+                href={PRODUCTION_CASE_STUDY.modelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="paper-protocol-link"
+              >
+                <span>{PRODUCTION_CASE_STUDY.model}</span>
+                <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
+              </a>{' '}
+              · {PRODUCTION_CASE_STUDY.buildRef}
             </span>
             <h2
               id="production-case-heading"
@@ -362,7 +379,21 @@ export default function ContextFoldingPaperPage() {
             >
               Pure-CF ERNIE-5.5 matched benchmark
             </h2>
-            <p className="paper-section-note">{PRODUCTION_CASE_STUDY.summary}</p>
+            <p className="paper-section-note">
+              This is a hardware check: the folding code on its own, running{' '}
+              <a
+                href={PRODUCTION_CASE_STUDY.modelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="paper-protocol-link"
+              >
+                <span>{PRODUCTION_CASE_STUDY.model}</span>
+                <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
+              </a>{' '}
+              across four machines. The plate keeps three things apart: how the system was set up,
+              the short verbatim recall check, and matched throughput and recall benchmarks against
+              standard BF16.
+            </p>
             <p className="paper-case-scope">{PRODUCTION_CASE_STUDY.scopeBadge}</p>
           </div>
 

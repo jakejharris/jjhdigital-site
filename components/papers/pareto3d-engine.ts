@@ -27,6 +27,7 @@ export type Pareto3DEngineOptions = {
   labelMode?: LabelMode;
   autoOrbit?: boolean;
   initialSelectedId?: string | null;
+  initialHiddenPointIds?: readonly string[];
   onSelect?: (point: ParetoPoint | null, datasetKey: string) => void;
   onHover?: (point: ParetoPoint | null, datasetKey: string) => void;
   onPopoverChange?: (point: ParetoPoint | null, datasetKey: string) => void;
@@ -49,6 +50,7 @@ export type Pareto3DEngineState = {
 export type Pareto3DEngineHandle = {
   setCameraPreset: (preset: CameraPreset, animate?: boolean) => void;
   setDataset: (datasetKey: string) => void;
+  setHiddenPointIds: (ids: readonly string[]) => void;
   setLabelMode: (mode: LabelMode) => void;
   setAutoOrbit: (enabled: boolean) => void;
   selectPoint: (pointId: string | null) => void;
@@ -323,6 +325,7 @@ export function mountPareto3DEngine(
   let orbitResumeTimer: ReturnType<typeof setTimeout> | null = null;
 
   let theme = readThemeTokens();
+  let hiddenPointIds = new Set<string>(options.initialHiddenPointIds ?? []);
 
   // --- DOM shell inside the stage container ---
   const root = document.createElement('div');
@@ -981,7 +984,11 @@ export function mountPareto3DEngine(
     }
 
     const ds = data.datasets[datasetKey];
-    const points = ds.points || [];
+    const allPoints = ds.points || [];
+    const points =
+      hiddenPointIds.size > 0
+        ? allPoints.filter((p) => !hiddenPointIds.has(p.id))
+        : allPoints;
 
     // Preserve an explicitly pinned method only if it exists in the new dataset; otherwise stay unpinned at rest.
     if (state.pinnedId && !points.some((p) => p.id === state.pinnedId)) {
@@ -1628,8 +1635,22 @@ export function mountPareto3DEngine(
     if (!data.datasets[key] || key === state.datasetKey) return;
     buildDatasetScene(key);
     const ds = data.datasets[key];
-    const pt = state.pinnedId ? ds.points.find((p) => p.id === state.pinnedId) ?? null : null;
+    const pt =
+      state.pinnedId && !hiddenPointIds.has(state.pinnedId)
+        ? ds.points.find((p) => p.id === state.pinnedId) ?? null
+        : null;
     options.onSelect?.(pt, key);
+  }
+
+  function setHiddenPointIds(ids: readonly string[]) {
+    hiddenPointIds = new Set(ids);
+    buildDatasetScene(state.datasetKey);
+    const ds = data.datasets[state.datasetKey];
+    const pt =
+      state.pinnedId && !hiddenPointIds.has(state.pinnedId)
+        ? ds.points.find((p) => p.id === state.pinnedId) ?? null
+        : null;
+    options.onSelect?.(pt, state.datasetKey);
   }
 
   function getPointColor(pointId: string): string | null {
@@ -2989,6 +3010,7 @@ export function mountPareto3DEngine(
   return {
     setCameraPreset,
     setDataset,
+    setHiddenPointIds,
     setLabelMode,
     setAutoOrbit,
     selectPoint,
