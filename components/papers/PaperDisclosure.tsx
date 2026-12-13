@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type ToggleEvent } from 'react';
 import DecodeText from './DecodeText';
 import styles from './PaperDisclosure.module.css';
 
@@ -20,14 +20,22 @@ export default function PaperDisclosure({
   children,
 }: PaperDisclosureProps) {
   const [toggleTick, setToggleTick] = useState(0);
+  const prevOpenRef = useRef(defaultOpen);
+
+  const handleToggle = (event: ToggleEvent<HTMLDetailsElement>) => {
+    const nextOpen = event.currentTarget.open;
+    if (nextOpen === prevOpenRef.current) return;
+    prevOpenRef.current = nextOpen;
+    setToggleTick((tick) => tick + 1);
+  };
 
   return (
     <details
       className={styles.section}
       data-paper-disclosure={id}
       data-testid={testId}
-      open={defaultOpen}
-      onToggle={() => setToggleTick((tick) => tick + 1)}
+      open={defaultOpen ? true : undefined}
+      onToggle={handleToggle}
     >
       <summary className={styles.trigger} data-testid={`${testId}-toggle`}>
         <DecodeText className={styles.title} text={title} trigger={toggleTick} />

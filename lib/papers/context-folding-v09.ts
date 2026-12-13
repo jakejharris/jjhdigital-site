@@ -434,8 +434,6 @@ export type ErnieMatchedWaveRow = {
   ttftP50: string;
   needles: string;
   needlesCompare: string;
-  freeRam: string;
-  freeRamCompare: string;
   highlight?: boolean;
 };
 
@@ -475,17 +473,11 @@ export const PRODUCTION_CASE_STUDY = {
       value: '30/30 (100%)',
       detail: 'All 25 needle checks passed, including the 15K runs at C=1, 4 and 16. A single 16K response also returned all five requested fields.',
     },
-    {
-      id: 'ram_headroom',
-      label: 'Post-wave rank-0 free RAM',
-      value: '21.11 to 21.39 GiB',
-      detail: 'Rank 0 reported 21.24 GiB at 32K and 21.11 GiB at 64K (C=4). At 15K C=16, the earlier 32K archive build (dd0a1f7) had 19.95 GiB free.',
-    },
   ] as readonly ProductionMetricItem[],
   matchedWavesNote:
     'At 15K-32K, end-to-end throughput including prefill trailed BF16 by 4-6% and median time to first token rose 12-15%. At 15K C=16, decode-window throughput fell 3.3%. At 64K C=4, both arms found 1/4 needles. One wave per arm with unequal completions (512 vs 460 tokens in 69.69 vs 66.41 s) leaves E2E unranked.',
   contractNote:
-    'Online calibration was off (v2_calib=0). The engine matches raw token IDs at 32-bit absolute positions and restores compressed MLA and FP8 indexer rows from pinned host memory. The reference harness re-encodes tokens. Free RAM is post-wave rank-0 MemAvailable. BF16 ran an extra C=8 wave before 15K C=16.',
+    'Online calibration was off (v2_calib=0). The engine matches raw token IDs at 32-bit absolute positions and restores compressed MLA and FP8 indexer rows from pinned host memory. The reference harness re-encodes tokens. BF16 ran an extra C=8 wave before 15K C=16.',
   matchedWaves: [
     {
       id: 'wave_15k_c16',
@@ -499,8 +491,6 @@ export const PRODUCTION_CASE_STUDY = {
       ttftP50: '64.70s',
       needles: '16/16',
       needlesCompare: '100% verbatim',
-      freeRam: '21.39 GiB',
-      freeRamCompare: 'rank-0 MemAvail (BF16 16.77 GiB)',
     },
     {
       id: 'wave_32k_c4',
@@ -514,8 +504,6 @@ export const PRODUCTION_CASE_STUDY = {
       ttftP50: '31.70s',
       needles: '3/4',
       needlesCompare: 'BF16 2/4',
-      freeRam: '21.24 GiB',
-      freeRamCompare: 'rank 0 after wave',
     },
     {
       id: 'wave_64k_c4',
@@ -529,8 +517,6 @@ export const PRODUCTION_CASE_STUDY = {
       ttftP50: '63.06s',
       needles: '1/4',
       needlesCompare: 'BF16 1/4',
-      freeRam: '21.11 GiB',
-      freeRamCompare: 'rank 0 after wave',
     },
   ] as readonly ErnieMatchedWaveRow[],
 } as const;

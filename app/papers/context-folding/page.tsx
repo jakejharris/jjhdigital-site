@@ -16,7 +16,6 @@ import {
 } from '@/lib/papers/context-folding-data';
 import {
   PAPER_AUTHOR,
-  PAPER_DEFINITION,
   PAPER_SHORT_TITLE,
   PAPER_TITLE,
   PRODUCTION_CASE_STUDY,
@@ -236,55 +235,50 @@ export default function ContextFoldingPaperPage() {
         <header className="paper-header">
           <h1 className={`paper-title ${displayFont.className}`}>{PAPER_SHORT_TITLE}</h1>
           <div className="paper-summary">
-            <div className="paper-columns paper-intro">
-              <p>{PAPER_DEFINITION}</p>
-              <p>
-                We set out to push the query-blind memory-quality Pareto frontier. Six hash-frozen
-                tests (H1-H6) measure what survives compression before the question arrives.
-              </p>
-            </div>
-            <dl className="paper-highlights" aria-label="Qwen2.5-3B at 16K">
+            <p className="paper-intro-single">
+              Context Folding compresses KV caches without retraining by combining real-token
+              exemplars, calibrated integer counts and bounded verbatim replay under one strict
+              per-session byte cap. Six hash-frozen tests (H1-H6) measure what survives on the
+              query-blind memory-quality Pareto frontier before the question arrives.
+            </p>
+            <dl className="paper-highlights" aria-label="Key results">
               <div>
-                <dt>Qwen2.5-3B · 16K</dt>
-                <dd>
-                  <span className={displayFont.className}>8x</span>
-                  KV compression with a 12.5% cap and no weight changes.
+                <dt className="paper-highlight-label">KV Compression</dt>
+                <dd className={`paper-highlight-value ${displayFont.className}`}>8x</dd>
+                <dd className="paper-highlight-detail">
+                  Qwen2.5-3B at 16K with a 12.5% cap and no weight changes.
                 </dd>
               </div>
               <div>
-                <dt>M4C · H5</dt>
-                <dd>
-                  <span className={displayFont.className}>+17.86 pp</span>
-                  Over H2O-Q4 with no replay on either side.
-                  <div>p<sub>Holm</sub> = 0.00006</div>
+                <dt className="paper-highlight-label">No-Replay Gain</dt>
+                <dd className={`paper-highlight-value ${displayFont.className}`}>+17.86 pp</dd>
+                <dd className="paper-highlight-detail">
+                  Over H2O-Q4 on 16K M4C with no replay on either side.
+                  <div>
+                    p<sub>Holm</sub> = 0.00006
+                  </div>
                 </dd>
               </div>
               <div>
-                <dt>RULER-6 · H6</dt>
-                <dd>
-                  <span className={displayFont.className}>+13.24 pp</span>
-                  With replay against replay-free KeyDiff.
-                  <div>p<sub>Holm</sub> = 0.00006</div>
-                </dd>
-              </div>
-              <div>
-                <dt>Needle · Exploratory</dt>
-                <dd>
-                  <span className={displayFont.className}>0.969</span>
+                <dt className="paper-highlight-label">Needle Recall</dt>
+                <dd className={`paper-highlight-value ${displayFont.className}`}>0.969</dd>
+                <dd className="paper-highlight-detail">
                   62/64 with replay at 1/8 the memory. Full KV scored 0.922 (59/64).
                 </dd>
               </div>
+              <div>
+                <dt className="paper-highlight-label">Decode Speedup</dt>
+                <dd className={`paper-highlight-value ${displayFont.className}`}>+20-39%</dd>
+                <dd className="paper-highlight-detail">
+                  At C=4 on four DGX Sparks vs BF16: +39.0% at 15K, +19.9% at 32K and +22.7% at
+                  64K.
+                </dd>
+              </div>
             </dl>
-            <div className="paper-columns paper-serving">
-              <p>
-                On four DGX Sparks, ERNIE-5.5’s cap rose <strong>6.4x</strong> at S=16,
-                from 40,960 to 262,144 tokens.
-              </p>
-              <p>
-                At C=4, decode-window throughput rose <strong>20-39%</strong> over BF16, with{' '}
-                {PRODUCTION_CASE_STUDY.decodeGains}
-              </p>
-            </div>
+            <p className="paper-serving">
+              On four DGX Sparks, ERNIE-5.5’s cap rose <strong>6.4x</strong> at S=16, from 40,960
+              to 262,144 tokens.
+            </p>
           </div>
         </header>
 
@@ -324,8 +318,7 @@ export default function ContextFoldingPaperPage() {
                 stock BF16.
               </p>
               <p>
-                At 15K C=16, rank 0 had 21.39 GiB free vs 16.77 GiB for BF16. With four active
-                requests (C=4), decode-window throughput rose by{' '}
+                With four active requests (C=4), decode-window throughput rose by{' '}
                 {PRODUCTION_CASE_STUDY.decodeGains} Folding passed 30/30 short-suite recall
                 checks and found 3/4 needles at 32K C=4 vs 2/4 for BF16.
               </p>
@@ -350,7 +343,7 @@ export default function ContextFoldingPaperPage() {
                   <th scope="col" className="num">
                     TTFT p50
                   </th>
-                  <th scope="col">Needles & Free RAM</th>
+                  <th scope="col">Needles</th>
                 </tr>
               </thead>
               <tbody>
@@ -377,12 +370,7 @@ export default function ContextFoldingPaperPage() {
                     </td>
                     <td className="num">{row.ttftP50}</td>
                     <td className="table-comparison-cell">
-                      <div>
-                        <strong>{row.needles}</strong> ({row.needlesCompare})
-                      </div>
-                      <div>
-                        {row.freeRam} ({row.freeRamCompare})
-                      </div>
+                      <strong>{row.needles}</strong> ({row.needlesCompare})
                     </td>
                   </tr>
                 ))}
@@ -429,12 +417,9 @@ export default function ContextFoldingPaperPage() {
 
             <div className="ernie-zone" data-testid="ernie-zone-probes">
               <h3 className="ernie-zone-title">
-                Short suite & memory headroom ({PRODUCTION_CASE_STUDY.buildRef})
+                Short suite recall ({PRODUCTION_CASE_STUDY.buildRef})
               </h3>
-              <dl
-                className="ernie-zone-grid ernie-zone-grid-2"
-                aria-label="Locked short suite recall and memory headroom"
-              >
+              <dl className="ernie-zone-single" aria-label="Locked short suite recall">
                 {PRODUCTION_CASE_STUDY.shortSuiteHighlights.map((metric) => (
                   <div key={metric.id} className="paper-case-metric">
                     <dt>{metric.label}</dt>

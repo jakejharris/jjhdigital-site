@@ -19,6 +19,7 @@
   line-height: 1.4;
   list-style: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .trigger::-webkit-details-marker {
@@ -36,19 +37,14 @@
 }
 
 .title {
+  flex: 1;
   min-width: 0;
+  text-align: left;
 }
 
 .title :global(.decode-measure),
 .title :global(.decode-live) {
   white-space: normal;
-  text-wrap: balance;
-}
-
-.title :global(.decode-live) {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
 }
 
 .chevron {

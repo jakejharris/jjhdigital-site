@@ -1497,31 +1497,58 @@ button.homepage-email-button {
   font-weight: 500;
 }
 
+.paper-intro-single {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--homepage-body);
+}
+
 .paper-highlights {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 24px;
+  gap: 0 24px;
   margin-block: var(--space-section) 24px;
   font-size: 13px;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
-.paper-highlights dt {
-  align-self: end;
-  color: var(--homepage-ink);
-  font-weight: 600;
+.paper-highlights > div {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-content: start;
+  min-width: 0;
 }
 
-.paper-highlights dd > span {
-  display: block;
-  margin-block: 8px;
-  font-size: clamp(32px, 4.4vw, 52px);
+.paper-highlight-value {
+  grid-row: 1;
+  margin: 0;
+  font-size: clamp(32px, 3.8vw, 48px);
   font-weight: 500;
   letter-spacing: -0.03em;
-  line-height: 1.1;
+  line-height: 1.04;
+  white-space: nowrap;
   color: var(--homepage-accent);
 }
 
+.paper-highlight-label {
+  grid-row: 2;
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--homepage-ink);
+}
+
+.paper-highlight-detail {
+  grid-row: 3;
+  margin: 8px 0 0;
+  color: var(--homepage-body);
+}
+
 .paper-serving {
+  margin: 0;
+  max-width: 64ch;
   font-size: 15px;
 }
 
@@ -1673,6 +1700,8 @@ button.homepage-email-button {
   display: inline-grid;
   align-items: baseline;
   font-variant-numeric: tabular-nums;
+  font-kerning: none;
+  font-variant-ligatures: none;
 }
 
 .decode-measure {
@@ -1690,8 +1719,28 @@ button.homepage-email-button {
   -webkit-user-select: none;
 }
 
-.decode-slot[data-decoding='true'] .decode-live {
+.decode-word {
+  white-space: nowrap;
+}
+
+.decode-cell {
+  position: relative;
+  display: inline-block;
+}
+
+.decode-cell-measure {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.decode-cell-glyph {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre;
   color: var(--homepage-accent);
+  pointer-events: none;
 }
 
 /* ==========================================================================
@@ -3701,6 +3750,11 @@ button.homepage-email-button {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.ernie-zone-single {
+  margin: 16px 0 0;
+  max-width: 60ch;
+}
+
 .ernie-memory-strip {
   margin-top: 24px;
 }
@@ -3842,14 +3896,12 @@ button.homepage-email-button {
 
   .paper-highlights {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
     margin-top: 24px;
   }
 
-  .paper-highlights > div {
-    display: grid;
-    grid-row: span 2;
-    grid-template-rows: subgrid;
-    row-gap: 0;
+  .paper-highlights > div:nth-child(n + 3) {
+    margin-top: 24px;
   }
 
   .specimen-metrics {
@@ -3874,6 +3926,14 @@ button.homepage-email-button {
   .paper-intro,
   .paper-serving {
     gap: 8px;
+  }
+
+  .paper-highlight-value {
+    font-size: clamp(24px, 7.2vw, 34px);
+  }
+
+  .paper-highlight-label {
+    font-size: 13.5px;
   }
 
   .paper-summary,

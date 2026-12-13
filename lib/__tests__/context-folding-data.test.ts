@@ -476,7 +476,7 @@ describe('context folding sealed blind_test dataset', () => {
     expect(formatConfirmatoryScore(null)).toBe('TBD');
 
     expect(PRODUCTION_CASE_STUDY.configuredArchitecture).toHaveLength(3);
-    expect(PRODUCTION_CASE_STUDY.shortSuiteHighlights).toHaveLength(2);
+    expect(PRODUCTION_CASE_STUDY.shortSuiteHighlights).toHaveLength(1);
     expect(PRODUCTION_CASE_STUDY.shortSuiteHighlights[0].value).toBe('30/30 (100%)');
     expect(PRODUCTION_CASE_STUDY.matchedWaves).toHaveLength(3);
     expect(PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_15k_c16')).toMatchObject({
@@ -485,7 +485,6 @@ describe('context folding sealed blind_test dataset', () => {
       sumCf: '187.00',
       ttftP50: '64.70s',
       needles: '16/16',
-      freeRam: '21.39 GiB',
     });
     expect(PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_32k_c4')).toMatchObject({
       decWinCf: '57.51',
@@ -493,7 +492,6 @@ describe('context folding sealed blind_test dataset', () => {
       sumCf: '119.42',
       ttftP50: '31.70s',
       needles: '3/4',
-      freeRam: '21.24 GiB',
     });
     const wave64k = PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_64k_c4');
     expect(wave64k).toMatchObject({
@@ -502,7 +500,6 @@ describe('context folding sealed blind_test dataset', () => {
       sumCf: '92.77',
       ttftP50: '63.06s',
       needles: '1/4',
-      freeRam: '21.11 GiB',
     });
     expect(wave64k?.highlight).toBeFalsy();
   });
@@ -547,6 +544,7 @@ describe('context folding sealed blind_test dataset', () => {
       decodeGains: '+39.0% at 15K, +19.9% at 32K and +22.7% at 64K.',
     });
     expect(PRODUCTION_CASE_STUDY.contractNote).toContain('v2_calib=0');
+    expect(PRODUCTION_CASE_STUDY.contractNote).not.toMatch(/Free RAM|MemAvailable/i);
     expect(PRODUCTION_CASE_STUDY.matchedWavesNote).toMatch(/4-6%.*64K C=4.*1\/4.*E2E unranked/);
   });
 

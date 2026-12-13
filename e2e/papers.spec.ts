@@ -925,10 +925,13 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const servingIntro = prodStudy.locator('.paper-section-head');
     await expect(servingIntro).toContainText('6.4x');
     await expect(servingIntro).toContainText('CF-ERNIE-Unified in our fork of KindlingAI’s gr8');
-    await expect(servingIntro).toContainText('21.39 GiB free vs 16.77 GiB');
     await expect(servingIntro).toContainText('+39.0% at 15K, +19.9% at 32K and +22.7% at 64K');
     await expect(servingIntro).toContainText('3/4 needles at 32K C=4 vs 2/4');
+    await expect(prodStudy).not.toContainText(/Free RAM|MemAvailable|21\.39 GiB|21\.11 to 21\.39 GiB/i);
     await expect(prodStudy.getByTestId('ernie-zone-table4')).toBeVisible();
+    await expect(
+      prodStudy.locator('.paper-table[data-v09-table="ernie_table4_refresh"] thead th').last(),
+    ).toHaveText('Needles');
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toBeHidden();
     const notes = prodStudy.locator('.paper-digest-full');
     await expect(notes).toBeHidden();
@@ -942,8 +945,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('ea91082');
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('S=16 · CAP=262K');
     await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('128K tokens');
+    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('Short suite recall');
     await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('30/30 (100%)');
-    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('21.11 to 21.39 GiB');
     await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('187.00');
     await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('57.51');
     await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('7.35');
@@ -1683,6 +1686,136 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     });
   }
 
+  for (const vp of [
+    { name: 'desktop-1440', width: 1440, height: 900 },
+    { name: 'phone-390', width: 390, height: 844 },
+  ]) {
+    test(`disclosure decode sweeps without clipping, height jumps, or close color flash at ${vp.name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/papers/context-folding');
+
+      const toggle = page.getByTestId('confirmatory-disclosure-toggle');
+      await toggle.scrollIntoViewIfNeeded();
+      await page.mouse.move(10, 10);
+
+      const sampleSweep = async (expectedOpen: boolean) => {
+        const resultPromise = page.evaluate(
+          ({ expected }) =>
+            new Promise<{
+              frames: number;
+              sawDecoding: boolean;
+              sawHeadCell: boolean;
+              clippedFrames: number;
+              wrongOpenFrames: number;
+              closeAccentFrames: number;
+              minSumH: number;
+              maxSumH: number;
+              uniqueWordTopLayouts: number;
+              finalDecoding: boolean;
+            }>((resolve) => {
+              const details = document.querySelector('[data-testid="confirmatory-disclosure"]') as HTMLDetailsElement;
+              const summary = details.querySelector('summary') as HTMLElement;
+              const slot = summary.querySelector('.decode-slot') as HTMLElement;
+              const live = summary.querySelector('.decode-live') as HTMLElement;
+              const closedColor = getComputedStyle(document.documentElement)
+                .getPropertyValue('--homepage-ink')
+                .trim();
+
+              let frames = 0;
+              let sawOpenTransition = false;
+              let sawDecoding = false;
+              let sawHeadCell = false;
+              let clippedFrames = 0;
+              let wrongOpenFrames = 0;
+              let closeAccentFrames = 0;
+              let minSumH = Infinity;
+              let maxSumH = 0;
+              const wordTopSets = new Set<string>();
+              const start = performance.now();
+
+              const tick = () => {
+                frames += 1;
+                if (details.open === expected) sawOpenTransition = true;
+                else if (sawOpenTransition) wrongOpenFrames += 1;
+
+                const isDec = slot.getAttribute('data-decoding') === 'true';
+                if (isDec) sawDecoding = true;
+                if (live.querySelector('.decode-cell[data-state="head"]')) sawHeadCell = true;
+                const words = Array.from(live.querySelectorAll('.decode-word'));
+                if (words.length > 0) {
+                  wordTopSets.add(words.map((w) => Math.round(w.getBoundingClientRect().top)).join(','));
+                }
+
+                const sh = summary.getBoundingClientRect().height;
+                if (sh < minSumH) minSumH = sh;
+                if (sh > maxSumH) maxSumH = sh;
+
+                if (
+                  live.scrollHeight > live.clientHeight + 1 ||
+                  live.scrollWidth > live.clientWidth + 1
+                ) {
+                  clippedFrames += 1;
+                }
+
+                if (!expected && sawOpenTransition && isDec) {
+                  const liveColor = getComputedStyle(live).color;
+                  const sumColor = getComputedStyle(summary).color;
+                  // Container color must stay settled ink on close, not flash back to accent.
+                  if (liveColor !== sumColor && closedColor) {
+                    closeAccentFrames += 1;
+                  }
+                }
+
+                if (performance.now() - start < 720) {
+                  requestAnimationFrame(tick);
+                } else {
+                  resolve({
+                    frames,
+                    sawDecoding,
+                    sawHeadCell,
+                    clippedFrames,
+                    wrongOpenFrames,
+                    closeAccentFrames,
+                    minSumH,
+                    maxSumH,
+                    uniqueWordTopLayouts: wordTopSets.size,
+                    finalDecoding: slot.getAttribute('data-decoding') === 'true',
+                  });
+                }
+              };
+              requestAnimationFrame(tick);
+            }),
+          { expected: expectedOpen },
+        );
+
+        await toggle.click();
+        await page.mouse.move(10, 10);
+        return resultPromise;
+      };
+
+      const openSnap = await sampleSweep(true);
+      expect(openSnap.sawDecoding).toBe(true);
+      expect(openSnap.sawHeadCell).toBe(true);
+      expect(openSnap.clippedFrames).toBe(0);
+      expect(openSnap.wrongOpenFrames).toBe(0);
+      expect(openSnap.uniqueWordTopLayouts).toBe(1);
+      expect(openSnap.maxSumH - openSnap.minSumH).toBeLessThanOrEqual(0.5);
+      expect(openSnap.finalDecoding).toBe(false);
+
+      const closeSnap = await sampleSweep(false);
+      expect(closeSnap.sawDecoding).toBe(true);
+      expect(closeSnap.sawHeadCell).toBe(true);
+      expect(closeSnap.clippedFrames).toBe(0);
+      expect(closeSnap.wrongOpenFrames).toBe(0);
+      expect(closeSnap.closeAccentFrames).toBe(0);
+      expect(closeSnap.uniqueWordTopLayouts).toBe(1);
+      expect(closeSnap.maxSumH - closeSnap.minSumH).toBeLessThanOrEqual(0.5);
+      expect(closeSnap.finalDecoding).toBe(false);
+    });
+  }
+
   test('opens the baseline and scaling tables independently and keeps the footer accessible', async ({
     page,
   }) => {
@@ -1810,19 +1943,21 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     );
 
     const opening = page.locator('.paper-header');
+    await expect(opening.locator('.paper-intro-single')).toHaveCount(1);
     await expect(opening).toContainText('real-token exemplars, calibrated integer counts');
     await expect(opening).toContainText('bounded verbatim replay');
     await expect(opening).toContainText('query-blind memory-quality Pareto frontier');
     await expect(opening).toContainText('Six hash-frozen tests (H1-H6)');
-    await expect(opening).not.toContainText(/peak VRAM|v2_calib|Python/);
+    await expect(opening).not.toContainText(/peak VRAM|v2_calib|Python|M4C · H5|RULER-6 · H6/);
     const highlights = opening.locator('.paper-highlights > div');
     await expect(highlights).toHaveText([
-      /Qwen2.5-3B · 16K.*8x.*12\.5%/,
-      /M4C · H5.*\+17\.86 pp.*H2O-Q4.*no replay.*pHolm = 0\.00006/,
-      /RULER-6 · H6.*\+13\.24 pp.*replay-free KeyDiff.*pHolm = 0\.00006/,
-      /Needle · Exploratory.*0\.969.*62\/64.*1\/8.*Full KV.*0\.922 \(59\/64\)/,
+      /KV Compression.*8x.*Qwen2\.5-3B at 16K.*12\.5%/,
+      /No-Replay Gain.*\+17\.86 pp.*H2O-Q4 on 16K M4C.*no replay.*pHolm = 0\.00006/,
+      /Needle Recall.*0\.969.*62\/64.*1\/8.*Full KV.*0\.922 \(59\/64\)/,
+      /Decode Speedup.*\+20-39%.*C=4 on four DGX Sparks.*\+39\.0% at 15K.*\+19\.9% at 32K.*\+22\.7% at 64K/,
     ]);
     await expect(opening.locator('.paper-serving')).toContainText('40,960 to 262,144 tokens');
+    await expect(opening.locator('.paper-serving')).not.toContainText('20-39%');
     // All rows arrive in the initial HTML. Native disclosure controls work without hydration.
     await expect(page.locator('details[open]')).toHaveCount(0);
     await expect(page.locator('.paper-table')).toHaveCount(12);
