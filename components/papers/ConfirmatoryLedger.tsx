@@ -164,6 +164,7 @@ export default function ConfirmatoryLedger({
                 <table
                   className="paper-table paper-table-sticky"
                   data-v09-table={table.id}
+                  data-dataset={table.datasetKey}
                   data-provisional={table.provisional ? 'true' : 'false'}
                 >
                   <thead>
@@ -192,6 +193,7 @@ export default function ConfirmatoryLedger({
                         <tr
                           key={row.id}
                           data-v09-row={row.id}
+                          data-method-id={row.pointId ?? row.id}
                           className={
                             isWinner ? 'is-hero-row' : row.oracle ? 'is-oracle-row' : undefined
                           }

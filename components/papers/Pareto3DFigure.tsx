@@ -11,7 +11,6 @@ import {
 } from '@/lib/papers/context-folding-data';
 import { homepagePalettes } from '@/lib/homepage-design/choices';
 import DecodeText from './DecodeText';
-import { PAPER_DISCLOSURE_OPEN_EVENT } from './PaperDisclosure';
 import {
   mountPareto3DEngine,
   type CameraPreset,
@@ -130,7 +129,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const popoverCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const engineRef = useRef<Pareto3DEngineHandle | null>(null);
   const rowHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rowScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlightedRowRef = useRef<HTMLTableRowElement | null>(null);
 
   const displayedPoint = hoveredPoint ?? selectedPoint ?? defaultPoint;
@@ -146,10 +144,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
 
   useEffect(() => {
     return () => {
-      if (rowScrollTimerRef.current !== null) {
-        clearTimeout(rowScrollTimerRef.current);
-        rowScrollTimerRef.current = null;
-      }
       if (rowHighlightTimerRef.current !== null) {
         clearTimeout(rowHighlightTimerRef.current);
         rowHighlightTimerRef.current = null;
@@ -283,10 +277,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   }, [optionalVariants, enabledVariants, applyEnabledVariants]);
 
   const handleReset = useCallback(() => {
-    if (rowScrollTimerRef.current !== null) {
-      clearTimeout(rowScrollTimerRef.current);
-      rowScrollTimerRef.current = null;
-    }
     setPreset('hero');
     setLabelMode('hover');
     setAutoOrbit(false);
@@ -303,10 +293,6 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const handleDatasetSwitch = useCallback(
     (nextKey: string) => {
       if (nextKey === datasetKey || !data.datasets[nextKey]) return;
-      if (rowScrollTimerRef.current !== null) {
-        clearTimeout(rowScrollTimerRef.current);
-        rowScrollTimerRef.current = null;
-      }
       setDatasetKey(nextKey);
       setDatasetTick((t) => t + 1);
       const nextDs = data.datasets[nextKey];
@@ -346,69 +332,37 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       const row = document.querySelector<HTMLTableRowElement>(
         `.paper-table[data-dataset="${datasetKey}"] tr[data-method-id="${pointId}"]`,
       );
-      if (!row) {
-        const ledger = document.querySelector<HTMLElement>('[data-testid="confirmatory-results"]');
-        if (ledger) {
-          const reduced =
-            typeof window !== 'undefined' &&
-            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-          ledger.scrollIntoView({
-            behavior: reduced ? 'auto' : 'smooth',
-            block: 'start',
-          });
-        }
-        return;
-      }
+      if (!row) return;
 
-      if (highlightedRowRef.current) {
-        highlightedRowRef.current.classList.remove('is-row-highlighted');
-      }
-      if (rowScrollTimerRef.current !== null) {
-        clearTimeout(rowScrollTimerRef.current);
-        rowScrollTimerRef.current = null;
-      }
-      if (rowHighlightTimerRef.current !== null) {
-        clearTimeout(rowHighlightTimerRef.current);
-        rowHighlightTimerRef.current = null;
-      }
+      const disclosure = row.closest('details');
+      if (disclosure) disclosure.open = true;
 
-      const reduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      // A confirmatory row may also be in an inactive ledger tab.
+      const panel = row.closest<HTMLElement>('[role="tabpanel"]');
+      const tabId = panel?.getAttribute('aria-labelledby');
+      if (panel?.hidden && tabId) document.getElementById(tabId)?.click();
 
-      const disclosure = row.closest<HTMLElement>('[data-paper-disclosure]');
-      const needsExpand = Boolean(disclosure && disclosure.dataset.open !== 'true');
-      if (needsExpand && disclosure) {
-        disclosure.dispatchEvent(new CustomEvent(PAPER_DISCLOSURE_OPEN_EVENT, { bubbles: false }));
-      }
-
-      const scrollToRow = () => {
-        row.scrollIntoView({
-          behavior: reduced ? 'auto' : 'smooth',
-          block: 'center',
-        });
-        row.tabIndex = -1;
-        row.focus({ preventScroll: true });
-      };
-
-      void row.offsetWidth;
-      row.classList.add('is-row-highlighted');
+      highlightedRowRef.current?.classList.remove('is-row-highlighted');
+      if (rowHighlightTimerRef.current !== null) clearTimeout(rowHighlightTimerRef.current);
       highlightedRowRef.current = row;
 
-      if (needsExpand) {
-        rowScrollTimerRef.current = setTimeout(() => {
-          rowScrollTimerRef.current = null;
-          scrollToRow();
-        }, reduced ? 20 : 300);
-      } else {
-        scrollToRow();
-      }
-
-      rowHighlightTimerRef.current = setTimeout(() => {
-        row.classList.remove('is-row-highlighted');
-        if (highlightedRowRef.current === row) highlightedRowRef.current = null;
-        rowHighlightTimerRef.current = null;
-      }, needsExpand ? 2600 : 2200);
+      // Wait for the tab selection to render before measuring or focusing the row.
+      requestAnimationFrame(() => {
+        if (highlightedRowRef.current !== row) return;
+        row.classList.add('is-row-highlighted');
+        row.tabIndex = -1;
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+          block: 'center',
+          inline: 'start',
+        });
+        rowHighlightTimerRef.current = setTimeout(() => {
+          row.classList.remove('is-row-highlighted');
+          highlightedRowRef.current = null;
+          rowHighlightTimerRef.current = null;
+        }, 2200);
+      });
     },
     [datasetKey],
   );

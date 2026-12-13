@@ -91,6 +91,7 @@ export type ConfirmatoryTaskBreakdown = {
 
 export type ConfirmatoryRow = {
   id: string;
+  pointId?: string;
   method: string;
   regime: string;
   primaryMetric: number | null;
@@ -106,6 +107,7 @@ export type ConfirmatoryRow = {
 
 export type ConfirmatoryTable = {
   id: string;
+  datasetKey?: string;
   tabLabel: string;
   title: string;
   model: string;
@@ -132,6 +134,7 @@ export const CONFIRMATORY_STATISTICS =
 export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
   {
     id: 'qwen2_5_3b_4k',
+    datasetKey: 'qwen2_5_3b_4k_confirm',
     tabLabel: 'Qwen2.5-3B · 4K Core',
     title: 'Qwen2.5-3B-Instruct · 4K Core (15% Cap)',
     model: 'Qwen2.5-3B-Instruct (GQA 8:1)',
@@ -188,6 +191,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
   },
   {
     id: 'qwen2_5_3b_16k_core',
+    datasetKey: 'qwen2_5_3b_16k_confirm',
     tabLabel: 'Qwen2.5-3B · 16K Core (8x)',
     title: 'Qwen2.5-3B-Instruct · 16K Core (12.5% = 8x Cap)',
     model: 'Qwen2.5-3B-Instruct (GQA 8:1)',
@@ -232,6 +236,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
       },
       {
         id: 'cf_count_fixed44',
+        pointId: 'cf_count_fixed',
         method: 'CF-Count (fixed 44 B control)',
         regime: 'Context Folding + Replay',
         primaryMetric: 0.7,
@@ -271,6 +276,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
       },
       {
         id: 'cf_count_realloc_nr',
+        pointId: 'cf_count_realloc_noreplay',
         method: 'CF-Count-Realloc (no replay)',
         regime: 'Context Folding · No Replay',
         primaryMetric: 0.547,
@@ -281,6 +287,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
       },
       {
         id: 'h2o_q4_nr',
+        pointId: 'h2o_q4_noreplay',
         method: 'H2O-Q4 (no replay)',
         regime: 'Strict-Byte Control',
         primaryMetric: 0.368,
@@ -354,6 +361,7 @@ export const CONFIRMATORY_N64_TABLES: readonly ConfirmatoryTable[] = [
   },
   {
     id: 'smollm2_1_7b_4k',
+    datasetKey: 'smollm2_1_7b_4k_confirm',
     tabLabel: 'SmolLM2-1.7B · 4K Core',
     title: 'SmolLM2-1.7B-Instruct · 4K Core (15% Cap)',
     model: 'SmolLM2-1.7B-Instruct (Full MHA)',

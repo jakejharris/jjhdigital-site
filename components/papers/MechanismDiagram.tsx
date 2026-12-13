@@ -343,11 +343,6 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
         >
           How Context Folding works
         </h2>
-        <p className="paper-section-note">
-          Which name appears most often in a collection of letters? Who signed the first one?
-          The model has to prepare for both questions. A count preserves repetition across
-          letters. A short replay can recover the signature word for word.
-        </p>
       </div>
 
       <div className="mechanism-tablist" role="tablist" aria-label="Context Folding mechanism stages">

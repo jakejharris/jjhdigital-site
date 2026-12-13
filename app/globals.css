@@ -1536,9 +1536,6 @@ button.homepage-email-button {
   display: grid;
   grid-template-columns: 1fr;
   gap: 24px;
-  margin: var(--space-section) 0 0;
-  padding-top: 24px;
-  border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 18%, transparent);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -3354,14 +3351,6 @@ button.homepage-email-button {
   padding-bottom: 0;
 }
 
-.paper-backmatter > .paper-results:first-child {
-  margin-top: 0;
-}
-
-.paper-backmatter .paper-footer {
-  margin-top: var(--space-chapter);
-}
-
 .paper-results {
   margin-top: var(--space-section);
 }
@@ -3464,15 +3453,11 @@ button.homepage-email-button {
   100% { background-color: transparent; }
 }
 
-/* Bring the selected row to paper, reversing the tint inside the open archive. */
+/* Bring the selected row to paper against the tinted folio. */
 .paper-table tr.is-row-highlighted {
   --row-highlight: var(--sheet-paper);
   background-color: var(--row-highlight);
   animation: paper-row-highlight 2.2s ease-out forwards;
-}
-
-.paper-results-archived tr.is-row-highlighted {
-  --row-highlight: var(--paper-surface);
 }
 
 .paper-table tr.is-row-highlighted td:first-child {
@@ -3677,35 +3662,15 @@ button.homepage-email-button {
   margin-top: var(--space-chapter);
 }
 
-.ernie-plate-zones {
-  margin-top: var(--space-section);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-section);
+.ernie-plate caption {
+  text-align: left;
+  padding-bottom: 8px;
 }
 
 .ernie-zone {
+  margin-top: 24px;
   padding-top: 24px;
   border-top: 1px solid color-mix(in srgb, var(--homepage-ink) 18%, transparent);
-}
-
-.ernie-zone-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.ernie-zone-index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--homepage-ink);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--homepage-ink);
-  flex: 0 0 auto;
 }
 
 .ernie-zone-title {

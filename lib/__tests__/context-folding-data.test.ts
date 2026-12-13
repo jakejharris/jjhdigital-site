@@ -507,6 +507,17 @@ describe('context folding sealed blind_test dataset', () => {
     expect(wave64k?.highlight).toBeFalsy();
   });
 
+  it('maps every confirmatory chart point to exactly one Core table row', () => {
+    for (const [key, dataset] of Object.entries(contextFoldingParetoData.datasets)) {
+      if (dataset.status !== 'confirmatory_locked') continue;
+      const matches = CONFIRMATORY_N64_TABLES.filter((table) => table.datasetKey === key);
+      expect(matches, key).toHaveLength(1);
+      expect(matches[0].rows.map((row) => row.pointId ?? row.id).sort()).toEqual(
+        dataset.points.map((point) => point.id).sort(),
+      );
+    }
+  });
+
   it('distinguishes the two Holm results from exploratory Needle accuracy', () => {
     const notes = CONFIRMATORY_N64_TABLES.flatMap((table) => table.rows.map((row) => row.deltaNote));
     for (const [id, delta, holm] of [
