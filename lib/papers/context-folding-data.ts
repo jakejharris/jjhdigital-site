@@ -161,7 +161,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   hybrid_novel: {
     explainer:
-      'v05 development (CFv1): pairs surprisal-guided atomic span preservation (Pillar 1) with a folded recurrent state (Pillar 2) under a configured per-session KV cap.',
+      'Earlier scaling-archive baseline (CFv1): pairs surprisal-guided atomic span preservation (Pillar 1) with a folded recurrent state (Pillar 2) under a configured per-session KV cap.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -169,7 +169,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf2_c2c_calibrated: {
     explainer:
-      'v05 development: 4-bit Hadamard KV mass store paired with document-only quenched Fenton-Wilkinson + 4-band Bessel readout. Reached 78.0% 4K macro (7.19x, 11.81 PPL) and 62.4% 16K macro (12.65 PPL; differs from CFv2 Unified 64.9% and trails H2O-Q4 12.44 PPL) with zero learned parameters.',
+      'Development-split calibrated variant: 4-bit Hadamard KV mass store paired with document-only quenched Fenton-Wilkinson + 4-band Bessel readout. Reached 78.0% 4K macro (7.19x, 11.81 PPL) and 62.4% 16K macro (12.65 PPL; differs from CFv2 Unified 64.9% and trails H2O-Q4 12.44 PPL) with zero learned parameters.',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -177,7 +177,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   cf2_c2b_unified: {
     explainer:
-      'v05 development: zero-parameter RHT-Q4 mass store with spectral-RoPE Ward merging and pinned atoms-win replay. Recorded 64.9% 16K macro (8.19x, 79.2% retrieval, 76.1% aggregation, 12.71 PPL), differing from CFv2 Calibrated (62.4% macro, 12.65 PPL).',
+      'Development-split unified variant: zero-parameter RHT-Q4 mass store with spectral-RoPE Ward merging and pinned atoms-win replay. Recorded 64.9% 16K macro (8.19x, 79.2% retrieval, 76.1% aggregation, 12.71 PPL), differing from CFv2 Calibrated (62.4% macro, 12.65 PPL).',
     references: PAPER_PDF_URL
       ? [{ label: 'Context Folding paper (PDF)', href: PAPER_PDF_URL, kind: 'paper' }]
       : [],
@@ -185,7 +185,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   kvmerger_cosine: {
     explainer:
-      'v05 development baseline: merges adjacent keys by cosine similarity with Gaussian weights. Under query-blind byte matching, post-RoPE phase cancellation drops it to 21.2% macro at 4K and 18.3% at 16K.',
+      'Development-split baseline: merges adjacent keys by cosine similarity with Gaussian weights. Under query-blind byte matching, post-RoPE phase cancellation drops it to 21.2% macro at 4K and 18.3% at 16K.',
     references: [
       {
         label: 'KVMerger paper (arXiv:2407.08454)',
@@ -196,7 +196,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   h2o_q4: {
     explainer:
-      'v05 development control pairing 4-bit RHT-Q4 storage with age-normalized H2O eviction (zero folding, zero replay): 44.1% 4K macro (11.68 PPL) and 40.4% 16K macro (rounded from task means; 0.403 in v08) with 12.44 16K PPL.',
+      'Development-split control pairing 4-bit RHT-Q4 storage with age-normalized H2O eviction (zero folding, zero replay): 44.1% 4K macro (11.68 PPL) and 40.4% 16K macro (0.403 from unrounded task means) with 12.44 16K PPL.',
     references: [
       {
         label: 'H2O paper (arXiv:2306.14048)',
@@ -207,7 +207,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   kivi_2bit: {
     explainer:
-      'v05 development baseline: strict-byte reimplementation of KIVI 2-bit asymmetric quantization (per-channel keys, per-token values, group size 128), reaching 22.9% macro at 4K (19.28 PPL) and 19.9% at 16K (25.04 PPL).',
+      'Development-split baseline: strict-byte reimplementation of KIVI 2-bit asymmetric quantization (per-channel keys, per-token values, group size 128), reaching 22.9% macro at 4K (19.28 PPL) and 19.9% at 16K (25.04 PPL).',
     references: [
       {
         label: 'KIVI paper (arXiv:2402.02750)',
@@ -218,7 +218,7 @@ export const METHOD_GUIDES: Record<string, MethodGuide> = {
   },
   d2o_merge: {
     explainer:
-      'v05 development baseline: strict-byte reimplementation of Dynamic Discriminative Operations (D2O), merging evicted KV entries via exponential-cosine weights (21.9% macro at 4K, 21.2% at 16K).',
+      'Development-split baseline: strict-byte reimplementation of Dynamic Discriminative Operations (D2O), merging evicted KV entries via exponential-cosine weights (21.9% macro at 4K, 21.2% at 16K).',
     references: [
       {
         label: 'D2O paper (arXiv:2406.13035)',
@@ -407,7 +407,7 @@ export const CONCEPT_GUIDE_TOPICS: readonly ConceptGuideTopic[] = [
     facts: [
       'SmolLM2-1.7B-Instruct 4K Core (H3 honest tie): CF-Count-Realloc (0.572) and H2O-Q4+Replay (0.572, +0.05 pp, p_holm=0.989) tie on M4C; CF reaches ~96.8% of Full KV (0.591), wins 3/4 tasks, and lowers PPL by -0.23 (7.77 vs 7.99, unrounded delta).',
       'Pure-CF ERNIE-5.5 (ea91082, zero general MLA/mHC speedups): 30/30 (100%) short-suite recall, post-wave rank-0 MemAvailable 21.39 GiB at 15K C=16 (vs 19.95 GiB dd0a1f7, 16.77 GiB Stock BF16 after an extra C=8 wave), +12-15% TTFT at 15K-32K, and at 64K C=4 both arms returned 1/4 visible hits with unequal completions (512 vs 460 tok over 69.69 vs 66.41 s, precluding an E2E ranking) while Dec-Win rises +22.7%.',
-      'The interactive 3D Pareto explorer leads with the three locked confirmatory N=64 Core suites and preserves the seven v05 development sweeps in its archive tabs and tables below.',
+      'The interactive 3D Pareto explorer leads with the three locked confirmatory N=64 Core suites and preserves the full baseline-field sweeps and scaling archive in its tabs and tables below.',
     ],
   },
 ];

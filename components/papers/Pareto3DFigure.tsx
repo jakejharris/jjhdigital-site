@@ -42,16 +42,16 @@ const OPTIONAL_CF_VARIANT_IDS: readonly string[] = [
 ];
 
 const SHORT_DATASET_LABELS: Record<string, string> = {
-  qwen2_5_3b_16k_confirm: 'Qwen2.5-3B · 16K (N=64)',
-  qwen2_5_3b_4k_confirm: 'Qwen2.5-3B · 4K (N=64)',
-  smollm2_1_7b_4k_confirm: 'SmolLM2-1.7B · 4K (N=64)',
-  qwen2_5_3b: 'Qwen2.5-3B · 4K (v05)',
-  qwen2_5_3b_16k: 'Qwen2.5-3B · 16K (v05)',
-  qwen2_5_7b: 'Qwen2.5-7B · 4K (v05)',
-  qwen2_5_7b_8k: 'Qwen2.5-7B · 8K (v05)',
-  qwen2_5_7b_16k: 'Qwen2.5-7B · 16K (v05)',
-  smollm2_1_7b: 'SmolLM2-1.7B · 4K (v05)',
-  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K (v05)',
+  qwen2_5_3b_16k_confirm: 'Qwen2.5-3B · 16K',
+  qwen2_5_3b_4k_confirm: 'Qwen2.5-3B · 4K',
+  smollm2_1_7b_4k_confirm: 'SmolLM2-1.7B · 4K',
+  qwen2_5_3b: 'Qwen2.5-3B · 4K · All baselines',
+  qwen2_5_3b_16k: 'Qwen2.5-3B · 16K · All baselines',
+  qwen2_5_7b: 'Qwen2.5-7B · 4K',
+  qwen2_5_7b_8k: 'Qwen2.5-7B · 8K',
+  qwen2_5_7b_16k: 'Qwen2.5-7B · 16K',
+  smollm2_1_7b: 'SmolLM2-1.7B · 4K · Archive',
+  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K',
 };
 
 const LABEL_MODE_CYCLE: Record<LabelMode, LabelMode> = {
@@ -449,10 +449,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
             </span>
             <span className="specimen-bar-sub">
               {activeDataset.status === 'confirmatory_locked'
-                ? `Confirmatory locked · N=${activeDataset.sampleCount ?? 64} · confirm_v08`
-                : activeDataset.sampleCount
-                  ? `v05 development · N=${activeDataset.sampleCount}`
-                  : 'v05 development'}
+                ? `Confirmatory · ${activeDataset.sampleCount ?? 64} items/task`
+                : activeDataset.points.some((p) => p.id.startsWith('cf2_'))
+                  ? `Full baseline field · ${activeDataset.points.length} methods · ${activeDataset.sampleCount ?? 24} items/task`
+                  : `Scaling archive · ${activeDataset.sampleCount ?? 24} items/task`}
             </span>
           </div>
           <div
@@ -921,7 +921,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       )}
 
       <p className="specimen-caption">
-        Locked confirmatory N=64 (confirm_v08) and archived v05 development 3D Pareto grids.
+        Confirmatory (64 items/task) and full baseline-field 3D Pareto grids.
         Matched-cap pillars fan slightly along X for legibility while all readouts reflect exact
         values. Drag to orbit, pinch or scroll to zoom. Hover a pillar to
         reveal its label, click a pillar to pin it, or click any floating label for full details.

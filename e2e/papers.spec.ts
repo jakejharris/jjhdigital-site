@@ -1619,33 +1619,33 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.goto('/papers/context-folding');
     await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
 
-    // Primary v05 development CFv2 headings are immediately visible and unmistakably labeled.
+    // Full baseline-field development headings are immediately visible and unmistakably labeled.
     await expect(
-      page.getByRole('heading', { level: 2, name: 'v05 development: CFv2 4K' }),
+      page.getByRole('heading', { level: 2, name: 'Full baseline field: 4K' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { level: 2, name: 'v05 development: CFv2 16K' }),
+      page.getByRole('heading', { level: 2, name: 'Full baseline field: 16K' }),
     ).toBeVisible();
 
-    // CFv1 archive starts collapsed cleanly with aria-expanded="false".
+    // Scaling archive starts collapsed cleanly with aria-expanded="false".
     const disclosure = page.getByTestId('cfv1-disclosure');
     const toggle = page.getByTestId('cfv1-disclosure-toggle');
     await expect(disclosure).toHaveAttribute('data-open', 'false');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toContainText('v05 development CFv1 scaling (5 runs)');
+    await expect(toggle).toContainText('Model and length scaling archive (5 runs)');
     await expect(toggle).toContainText('Show 5 tables');
 
-    // Clicking toggles open revealing all 5 CFv1 tables with explicit v05 development headings.
+    // Clicking toggles open revealing all 5 scaling archive tables.
     await toggle.click();
     await expect(disclosure).toHaveAttribute('data-open', 'true');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(toggle).toContainText('Hide 5 tables');
     for (const heading of [
-      'v05 development CFv1: Qwen2.5-7B (4K)',
-      'v05 development CFv1: Qwen2.5-7B (8K)',
-      'v05 development CFv1: Qwen2.5-7B (16K)',
-      'v05 development CFv1: SmolLM2-1.7B-Instruct (4K)',
-      'v05 development CFv1: SmolLM2-1.7B-Instruct (8K)',
+      'Qwen2.5-7B · 4K (scaling archive)',
+      'Qwen2.5-7B · 8K (scaling archive)',
+      'Qwen2.5-7B · 16K (scaling archive)',
+      'SmolLM2-1.7B · 4K (scaling archive)',
+      'SmolLM2-1.7B · 8K (scaling archive)',
     ]) {
       await expect(disclosure.getByRole('heading', { level: 3, name: heading })).toBeVisible();
     }

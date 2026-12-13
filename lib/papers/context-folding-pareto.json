@@ -1,6 +1,6 @@
 {
   "title": "Context Folding Compresses KV Caches",
-  "subtitle": "Confirmatory N=64 and archived v05 3D Pareto Explorer (per-session byte ledger, query-blind doc_then_query)",
+  "subtitle": "Confirmatory N=64 and full baseline-field 3D Pareto Explorer (per-session byte ledger, query-blind doc_then_query)",
   "axes": {
     "x": {
       "label": "KV Compression Ratio (x)",
@@ -46,7 +46,7 @@
           "ppl": 7.97,
           "qaExactContainment": 51.6,
           "hero": true,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 68.7% M4C, 96.9% Needle EM, 46.9% Overflow EM, 79.5% fwe_agg, 51.6% exact QA containment, RULER-6 50.3%, 7.97 Long PPL at 8.00x (71.99 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 68.7% M4C, 96.9% Needle EM, 46.9% Overflow EM, 79.5% fwe_agg, 51.6% exact QA containment, RULER-6 50.3%, 7.97 Long PPL at 8.00x (71.99 MiB)."
         },
         {
           "id": "cf_phase",
@@ -61,7 +61,7 @@
           "ppl": 7.99,
           "qaExactContainment": 57.8,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 72.8% M4C, 92.2% Needle EM, 59.4% Overflow EM, 81.7% fwe_agg, 57.8% exact QA containment, 7.99 Long PPL at 8.00x (71.99 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 72.8% M4C, 92.2% Needle EM, 59.4% Overflow EM, 81.7% fwe_agg, 57.8% exact QA containment, 7.99 Long PPL at 8.00x (71.99 MiB)."
         },
         {
           "id": "cf_witness",
@@ -76,7 +76,7 @@
           "ppl": 7.97,
           "qaExactContainment": 54.7,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 70.4% M4C, 92.2% Needle EM, 50.0% Overflow EM, 84.6% fwe_agg, 54.7% exact QA containment, RULER-6 50.8%, 7.97 Long PPL at 8.00x (71.99 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 70.4% M4C, 92.2% Needle EM, 50.0% Overflow EM, 84.6% fwe_agg, 54.7% exact QA containment, RULER-6 50.8%, 7.97 Long PPL at 8.00x (71.99 MiB)."
         },
         {
           "id": "cf_witness_val",
@@ -91,7 +91,7 @@
           "ppl": 7.97,
           "qaExactContainment": 53.1,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 69.1% M4C, 92.2% Needle EM, 48.4% Overflow EM, 82.5% fwe_agg, 53.1% exact QA containment, RULER-6 53.1%, 7.97 Long PPL at 8.00x (71.99 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 69.1% M4C, 92.2% Needle EM, 48.4% Overflow EM, 82.5% fwe_agg, 53.1% exact QA containment, RULER-6 53.1%, 7.97 Long PPL at 8.00x (71.99 MiB)."
         },
         {
           "id": "cf_count_fixed",
@@ -106,7 +106,7 @@
           "ppl": 7.99,
           "qaExactContainment": 54.7,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 70.0% M4C, 95.3% Needle EM, 48.4% Overflow EM, 81.7% fwe_agg, 54.7% exact QA containment, 7.99 Long PPL at 8.00x (71.99 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 70.0% M4C, 95.3% Needle EM, 48.4% Overflow EM, 81.7% fwe_agg, 54.7% exact QA containment, 7.99 Long PPL at 8.00x (71.99 MiB)."
         },
         {
           "id": "cf_count_realloc_noreplay",
@@ -121,7 +121,7 @@
           "ppl": 7.97,
           "qaExactContainment": 48.4,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 54.7% M4C, 35.9% Needle EM, 50.0% Overflow EM, 84.4% fwe_agg, 48.4% exact QA containment, 7.97 Long PPL at 8.00x (71.99 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 54.7% M4C, 35.9% Needle EM, 50.0% Overflow EM, 84.4% fwe_agg, 48.4% exact QA containment, 7.97 Long PPL at 8.00x (71.99 MiB)."
         },
         {
           "id": "h2o_q4_replay",
@@ -136,7 +136,7 @@
           "ppl": 7.93,
           "qaExactContainment": 51.6,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 62.6% M4C, 85.9% Needle EM, 53.1% Overflow EM, 59.8% fwe_agg, 51.6% exact QA containment, RULER-6 49.0%, 7.93 Long PPL at 8.00x (72.00 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 62.6% M4C, 85.9% Needle EM, 53.1% Overflow EM, 59.8% fwe_agg, 51.6% exact QA containment, RULER-6 49.0%, 7.93 Long PPL at 8.00x (72.00 MiB)."
         },
         {
           "id": "h2o_q4_noreplay",
@@ -151,7 +151,7 @@
           "ppl": 7.92,
           "qaExactContainment": 32.8,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 36.8% M4C, 1.6% Needle EM, 48.4% Overflow EM, 64.5% fwe_agg, 32.8% exact QA containment, 7.92 Long PPL at 8.00x (72.00 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 36.8% M4C, 1.6% Needle EM, 48.4% Overflow EM, 64.5% fwe_agg, 32.8% exact QA containment, 7.92 Long PPL at 8.00x (72.00 MiB)."
         },
         {
           "id": "full_kv",
@@ -166,7 +166,7 @@
           "ppl": 7.86,
           "qaExactContainment": 70.3,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 12.5% / 8x per-session cap): 84.3% M4C, 92.2% Needle EM, 85.9% Overflow EM, 88.7% fwe_agg, 70.3% exact QA containment, RULER-6 63.9%, 7.86 Long PPL at 1.00x (576.00 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 12.5% / 8x per-session cap): 84.3% M4C, 92.2% Needle EM, 85.9% Overflow EM, 88.7% fwe_agg, 70.3% exact QA containment, RULER-6 63.9%, 7.86 Long PPL at 1.00x (576.00 MiB)."
         }
       ]
     },
@@ -191,7 +191,7 @@
           "ppl": 7.37,
           "qaExactContainment": 79.7,
           "hero": true,
-          "note": "Confirmatory N=64 (confirm_v08, 15% per-session cap): 78.8% M4C, 95.3% Needle EM, 62.5% Overflow EM, 77.7% fwe_agg, 79.7% exact QA containment, 7.37 Long PPL at 6.67x (21.58 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 15% per-session cap): 78.8% M4C, 95.3% Needle EM, 62.5% Overflow EM, 77.7% fwe_agg, 79.7% exact QA containment, 7.37 Long PPL at 6.67x (21.58 MiB)."
         },
         {
           "id": "cf_witness_val",
@@ -206,7 +206,7 @@
           "ppl": 7.38,
           "qaExactContainment": 75.0,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 15% per-session cap): 75.2% M4C, 93.8% Needle EM, 57.8% Overflow EM, 74.4% fwe_agg, 75.0% exact QA containment, 7.38 Long PPL at 6.67x (21.58 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 15% per-session cap): 75.2% M4C, 93.8% Needle EM, 57.8% Overflow EM, 74.4% fwe_agg, 75.0% exact QA containment, 7.38 Long PPL at 6.67x (21.58 MiB)."
         },
         {
           "id": "h2o_q4_replay",
@@ -221,7 +221,7 @@
           "ppl": 7.38,
           "qaExactContainment": 79.7,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 15% per-session cap): 73.6% M4C, 95.3% Needle EM, 67.2% Overflow EM, 52.3% fwe_agg, 79.7% exact QA containment, 7.38 Long PPL at 6.67x (21.59 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 15% per-session cap): 73.6% M4C, 95.3% Needle EM, 67.2% Overflow EM, 52.3% fwe_agg, 79.7% exact QA containment, 7.38 Long PPL at 6.67x (21.59 MiB)."
         },
         {
           "id": "full_kv",
@@ -236,7 +236,7 @@
           "ppl": 7.26,
           "qaExactContainment": 79.7,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 15% per-session cap): 89.3% M4C, 95.3% Needle EM, 95.3% Overflow EM, 87.1% fwe_agg, 79.7% exact QA containment, 7.26 Long PPL at 1.00x (144.00 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 15% per-session cap): 89.3% M4C, 95.3% Needle EM, 95.3% Overflow EM, 87.1% fwe_agg, 79.7% exact QA containment, 7.26 Long PPL at 1.00x (144.00 MiB)."
         }
       ]
     },
@@ -261,7 +261,7 @@
           "ppl": 7.77,
           "qaExactContainment": 57.8,
           "hero": true,
-          "note": "Confirmatory N=64 (confirm_v08, 15% per-session cap): 57.2% M4C, 96.9% Needle EM, 40.6% Overflow EM, 33.6% fwe_agg, 57.8% exact QA containment, 7.77 Long PPL at 6.67x (115.20 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 15% per-session cap): 57.2% M4C, 96.9% Needle EM, 40.6% Overflow EM, 33.6% fwe_agg, 57.8% exact QA containment, 7.77 Long PPL at 6.67x (115.20 MiB)."
         },
         {
           "id": "h2o_q4_replay",
@@ -276,7 +276,7 @@
           "ppl": 7.99,
           "qaExactContainment": 56.2,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 15% per-session cap): 57.2% M4C, 90.6% Needle EM, 51.6% Overflow EM, 30.3% fwe_agg, 56.2% exact QA containment, 7.99 Long PPL at 6.67x (115.20 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 15% per-session cap): 57.2% M4C, 90.6% Needle EM, 51.6% Overflow EM, 30.3% fwe_agg, 56.2% exact QA containment, 7.99 Long PPL at 6.67x (115.20 MiB)."
         },
         {
           "id": "full_kv",
@@ -291,12 +291,12 @@
           "ppl": 7.65,
           "qaExactContainment": 57.8,
           "hero": false,
-          "note": "Confirmatory N=64 (confirm_v08, 15% per-session cap): 59.1% M4C, 100.0% Needle EM, 35.9% Overflow EM, 42.7% fwe_agg, 57.8% exact QA containment, 7.65 Long PPL at 1.00x (768.00 MiB)."
+          "note": "Confirmatory N=64 (confirmatory split, 15% per-session cap): 59.1% M4C, 100.0% Needle EM, 35.9% Overflow EM, 42.7% fwe_agg, 57.8% exact QA containment, 7.65 Long PPL at 1.00x (768.00 MiB)."
         }
       ]
     },
     "qwen2_5_3b": {
-      "label": "Qwen2.5-3B (GQA 8:1, v05 development, N=24, L=4096, CFv2 + CFv1 Baselines)",
+      "label": "Qwen2.5-3B (GQA 8:1, development sweep, N=24, L=4096, CFv2 + CFv1 Baselines)",
       "status": "sealed_complete",
       "length": 4096,
       "sampleCount": 24,
@@ -316,7 +316,7 @@
           "ppl": 11.81,
           "qaExactContainment": 50,
           "hero": true,
-          "note": "v05 development: document-only quenched Fenton-Wilkinson + 4-band Bessel calibration (0 learned params): 78.0% macro, 100.0% S-NIAH, 79.2% MK-NIAH overflow, 82.8% fwe_agg, 50.0% QA containment, 11.81 PPL at 7.19x (20.1 MiB)."
+          "note": "Development sweep: document-only quenched Fenton-Wilkinson + 4-band Bessel calibration (0 learned params): 78.0% macro, 100.0% S-NIAH, 79.2% MK-NIAH overflow, 82.8% fwe_agg, 50.0% QA containment, 11.81 PPL at 7.19x (20.1 MiB)."
         },
         {
           "id": "cf2_c2b_unified",
@@ -546,7 +546,7 @@
       ]
     },
     "qwen2_5_3b_16k": {
-      "label": "Qwen2.5-3B (GQA 8:1, v05 development, N=12, L=16384, CFv2 + CFv1 Baselines)",
+      "label": "Qwen2.5-3B (GQA 8:1, development sweep, N=12, L=16384, CFv2 + CFv1 Baselines)",
       "status": "sealed_complete",
       "length": 16384,
       "sampleCount": 12,
@@ -566,7 +566,7 @@
           "ppl": 12.71,
           "qaExactContainment": 25,
           "hero": true,
-          "note": "v05 development at 8.19x (70.4 MiB vs 576.5 MiB Full KV): 79.2% exact retrieval, 76.1% fwe_agg, 64.9% 4-task macro (differs from CFv2 Calibrated 62.4%), 12.71 PPL; 16K multi-doc QA containment (25.0%) remains below Full KV (83.3%)."
+          "note": "Development sweep at 8.19x (70.4 MiB vs 576.5 MiB Full KV): 79.2% exact retrieval, 76.1% fwe_agg, 64.9% 4-task macro (differs from CFv2 Calibrated 62.4%), 12.71 PPL; 16K multi-doc QA containment (25.0%) remains below Full KV (83.3%)."
         },
         {
           "id": "cf2_c2c_calibrated",
@@ -581,7 +581,7 @@
           "ppl": 12.65,
           "qaExactContainment": 25,
           "hero": false,
-          "note": "v05 development at 8.19x (70.4 MiB): 75.0% exact retrieval, 74.4% fwe_agg, 25.0% QA containment, 62.4% 4-task macro, 12.65 PPL (H2O-Q4 reaches 12.44 PPL)."
+          "note": "Development sweep at 8.19x (70.4 MiB): 75.0% exact retrieval, 74.4% fwe_agg, 25.0% QA containment, 62.4% 4-task macro, 12.65 PPL (H2O-Q4 reaches 12.44 PPL)."
         },
         {
           "id": "full_kv",
@@ -611,7 +611,7 @@
           "ppl": 12.44,
           "qaExactContainment": 16.7,
           "hero": false,
-          "note": "v05 development: matched 4-bit RHT-Q4 storage + age-normalized H2O eviction at 16K (72.0 MiB, 8.01x): 8.3% s_niah, 75.0% mk_niah_overflow, 61.4% fwe_agg, 16.7% QA containment, 40.4% 4-task macro (rounded from task means; 0.403 in v08), 12.44 PPL."
+          "note": "Development sweep: matched 4-bit RHT-Q4 storage + age-normalized H2O eviction at 16K (72.0 MiB, 8.01x): 8.3% s_niah, 75.0% mk_niah_overflow, 61.4% fwe_agg, 16.7% QA containment, 40.4% 4-task macro (0.403 from unrounded task means), 12.44 PPL."
         },
         {
           "id": "hybrid_novel",
@@ -736,7 +736,7 @@
       ]
     },
     "qwen2_5_7b": {
-      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 development, N=24, L=4096)",
+      "label": "Qwen2.5-7B-Instruct (GQA 7:1, development sweep, N=24, L=4096)",
       "status": "sealed_complete",
       "length": 4096,
       "sampleCount": 24,
@@ -755,7 +755,7 @@
           "macro": 47,
           "ppl": 13.34,
           "hero": true,
-          "note": "v05 development (CFv1): 77.2% fwe_agg, 54.2% S-NIAH, 47.0% 4-task macro, 13.34 PPL at 7.37x (30.5 MiB capped KV budget)."
+          "note": "Scaling archive: 77.2% fwe_agg, 54.2% S-NIAH, 47.0% 4-task macro, 13.34 PPL at 7.37x (30.5 MiB capped KV budget)."
         },
         {
           "id": "full_kv",
@@ -844,7 +844,7 @@
       ]
     },
     "qwen2_5_7b_8k": {
-      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 development, N=16, L=8192)",
+      "label": "Qwen2.5-7B-Instruct (GQA 7:1, development sweep, N=16, L=8192)",
       "status": "sealed_complete",
       "length": 8192,
       "sampleCount": 16,
@@ -863,7 +863,7 @@
           "macro": 31.6,
           "ppl": 12.31,
           "hero": true,
-          "note": "v05 development (CFv1): 31.6% 4-task macro at 8.62x compression (52.1 MiB, 11.6% of Full KV); 37.5% S-NIAH; 51.7% fwe_agg."
+          "note": "Scaling archive: 31.6% 4-task macro at 8.62x compression (52.1 MiB, 11.6% of Full KV); 37.5% S-NIAH; 51.7% fwe_agg."
         },
         {
           "id": "full_kv",
@@ -924,7 +924,7 @@
       ]
     },
     "qwen2_5_7b_16k": {
-      "label": "Qwen2.5-7B-Instruct (GQA 7:1, v05 development, N=12, L=16384)",
+      "label": "Qwen2.5-7B-Instruct (GQA 7:1, development sweep, N=12, L=16384)",
       "status": "sealed_complete",
       "length": 16384,
       "sampleCount": 12,
@@ -1004,7 +1004,7 @@
       ]
     },
     "smollm2_1_7b": {
-      "label": "SmolLM2-1.7B-Instruct (Full MHA, v05 development, N=24, L=4096)",
+      "label": "SmolLM2-1.7B-Instruct (Full MHA, development sweep, N=24, L=4096)",
       "status": "sealed_complete",
       "splitDigest": "b22162c6d146c9d10f5ae9edc9561691d3124ceee0080b54c7156c9f7e7d8d88",
       "fullKvMib": 773,
@@ -1021,7 +1021,7 @@
           "macro": 34.3,
           "ppl": 13.77,
           "hero": true,
-          "note": "v05 development (CFv1): 38.5% fwe_agg, 41.7% retrieval, 34.3% 4-task macro, 13.77 PPL at 7.80x (99.1 MiB capped KV budget)."
+          "note": "Scaling archive: 38.5% fwe_agg, 41.7% retrieval, 34.3% 4-task macro, 13.77 PPL at 7.80x (99.1 MiB capped KV budget)."
         },
         {
           "id": "full_kv",
@@ -1154,7 +1154,7 @@
       "sampleCount": 24
     },
     "smollm2_1_7b_8k": {
-      "label": "SmolLM2-1.7B-Instruct (Full MHA, v05 development, N=16, L=8192)",
+      "label": "SmolLM2-1.7B-Instruct (Full MHA, development sweep, N=16, L=8192)",
       "status": "sealed_complete",
       "length": 8192,
       "sampleCount": 16,
@@ -1173,7 +1173,7 @@
           "macro": 16.8,
           "ppl": 13.4,
           "hero": true,
-          "note": "v05 development (CFv1): 16.8% 4-task macro at 8.78x compression (175.6 MiB, 11.4% of Full KV); 25.0% MK-NIAH overflow."
+          "note": "Scaling archive: 16.8% 4-task macro at 8.78x compression (175.6 MiB, 11.4% of Full KV); 25.0% MK-NIAH overflow."
         },
         {
           "id": "full_kv",

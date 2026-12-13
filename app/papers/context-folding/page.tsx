@@ -72,21 +72,21 @@ const archivedCfv1Entries = archiveDatasetEntries.filter(
 
 const CFV2_SECTION_META: Record<string, { title: string; note: string }> = {
   qwen2_5_3b: {
-    title: 'v05 development: CFv2 4K',
-    note: 'v05 development reference · Qwen2.5-3B (GQA 8:1) · N=24 · L=4096 · Full KV 144.4 MiB.',
+    title: 'Full baseline field: 4K',
+    note: 'Development split · Qwen2.5-3B (GQA 8:1) · 16 methods · 24 items/task · Full KV 144.4 MiB.',
   },
   qwen2_5_3b_16k: {
-    title: 'v05 development: CFv2 16K',
-    note: 'v05 development reference · Qwen2.5-3B (GQA 8:1) · N=12 · L=16384 · Full KV 576.5 MiB.',
+    title: 'Full baseline field: 16K',
+    note: 'Development split · Qwen2.5-3B (GQA 8:1) · 12 methods · 12 items/task · Full KV 576.5 MiB.',
   },
 };
 
 const CFV1_SECTION_TITLES: Record<string, string> = {
-  qwen2_5_7b: 'v05 development CFv1: Qwen2.5-7B (4K)',
-  qwen2_5_7b_8k: 'v05 development CFv1: Qwen2.5-7B (8K)',
-  qwen2_5_7b_16k: 'v05 development CFv1: Qwen2.5-7B (16K)',
-  smollm2_1_7b: 'v05 development CFv1: SmolLM2-1.7B-Instruct (4K)',
-  smollm2_1_7b_8k: 'v05 development CFv1: SmolLM2-1.7B-Instruct (8K)',
+  qwen2_5_7b: 'Qwen2.5-7B · 4K (scaling archive)',
+  qwen2_5_7b_8k: 'Qwen2.5-7B · 8K (scaling archive)',
+  qwen2_5_7b_16k: 'Qwen2.5-7B · 16K (scaling archive)',
+  smollm2_1_7b: 'SmolLM2-1.7B · 4K (scaling archive)',
+  smollm2_1_7b_8k: 'SmolLM2-1.7B · 8K (scaling archive)',
 };
 
 function renderResultsTable(
@@ -171,8 +171,8 @@ function renderResultsTable(
 
       <p className="paper-digest-full">
         {isFullSha256
-          ? 'v05 development split digest (SHA-256): '
-          : 'v05 development split ID (16-char digest prefix): '}
+          ? 'Development split digest (SHA-256): '
+          : 'Development split ID (16-char digest prefix): '}
         <code>{ds.splitDigest}</code>
       </p>
     </section>
@@ -207,14 +207,14 @@ const structuredData = {
       description:
         ds.status === 'confirmatory_locked'
           ? 'Confirmatory prespecified (hash-frozen) N=64 benchmark comparing Context Folding against matched-cap and Full KV baselines under per-session byte accounting and query-blind doc_then_query evaluation.'
-          : 'v05 development benchmark comparing Context Folding against capped and uncompressed O(L) KV baselines under strict byte matching and query-blind doc_then_query evaluation.',
+          : 'Development baseline sweep comparing Context Folding against capped and uncompressed O(L) KV baselines under strict byte matching and query-blind doc_then_query evaluation.',
       url: pageUrl,
       identifier: ds.splitDigest,
       creator: { '@id': SITE_IDS.organization },
       measurementTechnique:
         ds.status === 'confirmatory_locked'
-          ? `confirmatory confirm_v08, per_session_byte_cap=True, query-blind doc_then_query, L=${ds.length ?? 16384}, N=${ds.sampleCount ?? 64}`
-          : `v05 development, strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
+          ? `confirmatory sequestered split, per_session_byte_cap=True, query-blind doc_then_query, L=${ds.length ?? 16384}, N=${ds.sampleCount ?? 64}`
+          : `development baseline sweep, strict_byte_match=True, query-blind doc_then_query, L=${ds.length ?? 4096}, N=${ds.sampleCount ?? 24}`,
     })),
     breadcrumbList(pageUrl, [
       { name: site.name, item: site.url },
@@ -523,27 +523,27 @@ export default function ContextFoldingPaperPage() {
         <ConceptGuide headingClassName={displayFont.className} />
 
         <div className="paper-backmatter">
-          {/* v05 Pre-Registration Development Reference Tables backing the 3D Pareto Explorer */}
+          {/* Full baseline-field development tables backing the 3D Pareto Explorer */}
           {primaryCfv2Entries.map(([key, ds]) => {
             const meta = CFV2_SECTION_META[key];
-            const heading = meta?.title ?? `v05 development (${ds.label})`;
+            const heading = meta?.title ?? `Full baseline field (${ds.label})`;
             const note = meta?.note ?? `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
             return renderResultsTable(key, ds, heading, note, 'h2');
           })}
 
-          {/* v05 Pre-Registration CFv1 Scaling Archive (collapsed with DecodeText + SSR-crawlable no-JS HTML) */}
+          {/* Earlier Scaling Archive (collapsed with DecodeText + SSR-crawlable no-JS HTML) */}
           {archivedCfv1Entries.length > 0 && (
             <PaperDisclosure
               id="cfv1-scaling-archive"
               testId="cfv1-disclosure"
-              eyebrow="V05 DEVELOPMENT ARCHIVE · CFV1"
-              title={`v05 development CFv1 scaling (${archivedCfv1Entries.length} runs)`}
-              meta="Qwen2.5-7B (4K / 8K / 16K) · SmolLM2-1.7B-Instruct (4K / 8K) · Archived prior to CFv2"
+              eyebrow="SCALING ARCHIVE · EARLIER SWEEPS"
+              title={`Model and length scaling archive (${archivedCfv1Entries.length} runs)`}
+              meta="Qwen2.5-7B (4K / 8K / 16K) · SmolLM2-1.7B-Instruct (4K / 8K) · Earlier scaling sweeps"
               openLabel={`Show ${archivedCfv1Entries.length} tables`}
               closeLabel={`Hide ${archivedCfv1Entries.length} tables`}
             >
               {archivedCfv1Entries.map(([key, ds]) => {
-                const heading = CFV1_SECTION_TITLES[key] ?? `v05 development CFv1: ${ds.label}`;
+                const heading = CFV1_SECTION_TITLES[key] ?? `${ds.label} (scaling archive)`;
                 const note = `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
                 return renderResultsTable(key, ds, heading, note, 'h3');
               })}
