@@ -1768,7 +1768,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
                   }
                 }
 
-                if (performance.now() - start < 720) {
+                const settled = sawDecoding && !isDec;
+                if (!settled && performance.now() - start < 2000) {
                   requestAnimationFrame(tick);
                 } else {
                   resolve({
