@@ -695,7 +695,7 @@ export function mountPareto3DEngine(
   addAxisMarker(
     'p3d-axis-title',
     'Exact Retrieval (%, higher = better)',
-    new THREE.Vector3(STAGE_W / 2 + 2.25, -0.75, 0.25),
+    new THREE.Vector3(STAGE_W / 2 + 2.35, -1.35, 0.25),
     'y',
     'Retrieval (%, ↑\uFE0E)',
   );
