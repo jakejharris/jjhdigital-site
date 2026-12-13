@@ -522,40 +522,42 @@ export default function ContextFoldingPaperPage() {
 
         <ConceptGuide headingClassName={displayFont.className} />
 
-        {/* v05 Pre-Registration Development Reference Tables backing the 3D Pareto Explorer */}
-        {primaryCfv2Entries.map(([key, ds]) => {
-          const meta = CFV2_SECTION_META[key];
-          const heading = meta?.title ?? `v05 development (${ds.label})`;
-          const note = meta?.note ?? `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
-          return renderResultsTable(key, ds, heading, note, 'h2');
-        })}
+        <div className="paper-backmatter">
+          {/* v05 Pre-Registration Development Reference Tables backing the 3D Pareto Explorer */}
+          {primaryCfv2Entries.map(([key, ds]) => {
+            const meta = CFV2_SECTION_META[key];
+            const heading = meta?.title ?? `v05 development (${ds.label})`;
+            const note = meta?.note ?? `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
+            return renderResultsTable(key, ds, heading, note, 'h2');
+          })}
 
-        {/* v05 Pre-Registration CFv1 Scaling Archive (collapsed with DecodeText + SSR-crawlable no-JS HTML) */}
-        {archivedCfv1Entries.length > 0 && (
-          <PaperDisclosure
-            id="cfv1-scaling-archive"
-            testId="cfv1-disclosure"
-            eyebrow="V05 DEVELOPMENT ARCHIVE · CFV1"
-            title={`v05 development CFv1 scaling (${archivedCfv1Entries.length} runs)`}
-            meta="Qwen2.5-7B (4K / 8K / 16K) · SmolLM2-1.7B-Instruct (4K / 8K) · Archived prior to CFv2"
-            openLabel={`Show ${archivedCfv1Entries.length} tables`}
-            closeLabel={`Hide ${archivedCfv1Entries.length} tables`}
-          >
-            {archivedCfv1Entries.map(([key, ds]) => {
-              const heading = CFV1_SECTION_TITLES[key] ?? `v05 development CFv1: ${ds.label}`;
-              const note = `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
-              return renderResultsTable(key, ds, heading, note, 'h3');
-            })}
-          </PaperDisclosure>
-        )}
+          {/* v05 Pre-Registration CFv1 Scaling Archive (collapsed with DecodeText + SSR-crawlable no-JS HTML) */}
+          {archivedCfv1Entries.length > 0 && (
+            <PaperDisclosure
+              id="cfv1-scaling-archive"
+              testId="cfv1-disclosure"
+              eyebrow="V05 DEVELOPMENT ARCHIVE · CFV1"
+              title={`v05 development CFv1 scaling (${archivedCfv1Entries.length} runs)`}
+              meta="Qwen2.5-7B (4K / 8K / 16K) · SmolLM2-1.7B-Instruct (4K / 8K) · Archived prior to CFv2"
+              openLabel={`Show ${archivedCfv1Entries.length} tables`}
+              closeLabel={`Hide ${archivedCfv1Entries.length} tables`}
+            >
+              {archivedCfv1Entries.map(([key, ds]) => {
+                const heading = CFV1_SECTION_TITLES[key] ?? `v05 development CFv1: ${ds.label}`;
+                const note = `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
+                return renderResultsTable(key, ds, heading, note, 'h3');
+              })}
+            </PaperDisclosure>
+          )}
 
-        <footer className="paper-footer">
-          <nav className="paper-footer-links paper-nav-actions" aria-label="Footer navigation">
-            <StudioButton href="/papers" label="Back to Papers" direction="back" iconOnly />
-            <StudioButton href="/" label={site.name} />
-          </nav>
-          <EmailCopy email={site.email} variant="click-reveal" />
-        </footer>
+          <footer className="paper-footer">
+            <nav className="paper-footer-links paper-nav-actions" aria-label="Footer navigation">
+              <StudioButton href="/papers" label="Back to Papers" direction="back" iconOnly />
+              <StudioButton href="/" label={site.name} />
+            </nav>
+            <EmailCopy email={site.email} variant="click-reveal" />
+          </footer>
+        </div>
       </div>
     </main>
   );

@@ -347,7 +347,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         `.paper-table[data-dataset="${datasetKey}"] tr[data-method-id="${pointId}"]`,
       );
       if (!row) {
-        const ledger = document.querySelector<HTMLElement>('[data-testid="confirmatory-ledger"]');
+        const ledger = document.querySelector<HTMLElement>('[data-testid="confirmatory-results"]');
         if (ledger) {
           const reduced =
             typeof window !== 'undefined' &&

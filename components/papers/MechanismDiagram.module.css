@@ -120,7 +120,9 @@
   flex: 0 0 auto;
 }
 
-.isDimmed {
+/* Dim inactive paths and marks without fading their labels. */
+rect.isDimmed,
+.isDimmed > :not(text) {
   opacity: 0.28;
 }
 
@@ -248,7 +250,6 @@
 }
 
 .slotCardDim {
-  opacity: 0.44;
   stroke-dasharray: 4 3;
 }
 
@@ -272,7 +273,7 @@
 }
 
 .chipAccentActive {
-  fill: color-mix(in srgb, var(--homepage-accent) 26%, var(--homepage-background, #f6f4ee));
+  fill: color-mix(in srgb, var(--homepage-accent) 20%, var(--homepage-background, #f6f4ee));
   stroke: var(--homepage-accent);
   stroke-width: 1.6;
 }
@@ -284,11 +285,11 @@
 }
 
 .barFill {
-  fill: color-mix(in srgb, var(--homepage-ink) 18%, transparent);
+  fill: color-mix(in srgb, var(--homepage-ink) 14%, transparent);
 }
 
 .barFillAccent {
-  fill: color-mix(in srgb, var(--homepage-accent) 22%, transparent);
+  fill: color-mix(in srgb, var(--homepage-accent) 16%, transparent);
 }
 
 .barFillCollapsed {

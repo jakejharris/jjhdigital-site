@@ -1653,11 +1653,11 @@ function AtomsReplaySvg({
 
       {/* Pinned Slot A */}
       <g
-        opacity={slotAOpacity}
         data-testid="replay-slot-a"
         data-pinned={slotAActive ? 'true' : 'false'}
       >
         <rect
+          opacity={slotAOpacity}
           x="372"
           y="144"
           width="172"
@@ -1681,11 +1681,11 @@ function AtomsReplaySvg({
 
       {/* Pinned Slot B */}
       <g
-        opacity={slotBOpacity}
         data-testid="replay-slot-b"
         data-pinned={slotBActive ? 'true' : 'false'}
       >
         <rect
+          opacity={slotBOpacity}
           x="564"
           y="144"
           width="172"
