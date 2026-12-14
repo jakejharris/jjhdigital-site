@@ -660,7 +660,7 @@ export default function ContextFoldingPaperPage() {
 
         {/* Wide Plate: Figure 4 (3D Pareto Walkthrough) + Inline Table 1 + Native <details> Archive */}
         <div className="paper-wide-plate">
-          <Pareto3DClient data={contextFoldingParetoData} />
+          <Pareto3DClient data={contextFoldingParetoData} figureLabel="Figure 4" />
 
           <ConfirmatoryLedger headingClassName={displayFont.className} />
 

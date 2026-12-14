@@ -253,27 +253,27 @@ function ExemplarFoldingWide({ t }: { t: number }) {
 
         {/* Slot 1 (real exemplar + integer mass) & Slot 2 (rare ID + CF-Witness) */}
         <rect
-          x={10}
+          x={8}
           y={116}
-          width={92}
+          width={96}
           height={42}
           fill="var(--paper-amber-wash)"
           stroke="var(--homepage-accent)"
           strokeWidth={1.25}
         />
-        <text x={18} y={133} className="csvg-accent-num">
-          Slot 1 · m_1={massCount}
+        <text x={14} y={133} className="csvg-accent-sm">
+          Slot 1 (m={massCount})
         </text>
-        <text x={18} y={149} className="csvg-sub">
+        <text x={14} y={149} className="csvg-sub">
           real k_1 · 24B
         </text>
 
-        <rect x={110} y={116} width={88} height={42} className="csvg-slot" />
-        <text x={118} y={133} className="csvg-label-xs">
+        <rect x={110} y={116} width={90} height={42} className="csvg-slot" />
+        <text x={116} y={133} className="csvg-label-xs">
           Slot 2 · ID
         </text>
-        <text x={118} y={149} className="csvg-sub">
-          m_2=1 · L0 cert
+        <text x={116} y={149} className="csvg-sub">
+          m=1 · L0 cert
         </text>
 
         <text x={10} y={178} className="csvg-sub">
@@ -291,7 +291,7 @@ function ExemplarFoldingWide({ t }: { t: number }) {
           bias_h(m_j) = log(1 + (m_j - 1) exp(beta_h))
         </text>
         <text x={668} y={248} textAnchor="end" className="csvg-accent-num">
-          H5: +17.86 pp M4C vs no-replay H2O-Q4 (p_Holm = 0.00006)
+          H5: +17.86 pp M4C (p_Holm = 0.00006)
         </text>
 
         {/* Bias bars */}

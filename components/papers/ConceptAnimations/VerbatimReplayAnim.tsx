@@ -107,7 +107,7 @@ function VerbatimReplayWide({ t }: { t: number }) {
           Pin P
         </text>
         <text x={148} y={104} className="csvg-mono-muted">
-          m = 1 (locked)
+          m = 1 (pin)
         </text>
 
         {/* Cluster B (debited 7 -> 5 on Beat 3) */}
@@ -201,7 +201,10 @@ function VerbatimReplayWide({ t }: { t: number }) {
 
       {/* Raw Token-ID Ring (3L + 16 B) */}
       <text x={24} y={168} className="csvg-eyebrow">
-        RAW TOKEN-ID RING (3 BYTES / TOKEN · 24-BIT CELLS)
+        RAW ID RING · 3B/TOK
+      </text>
+      <text x={656} y={168} textAnchor="end" className="csvg-sub">
+        24-bit token-ID cells (3L + 16 B)
       </text>
       {RING_TOKENS.map((tok, idx) => {
         const rx = 24 + idx * 78;
@@ -236,11 +239,11 @@ function VerbatimReplayWide({ t }: { t: number }) {
       <line x1={24} y1={218} x2={656} y2={218} className="csvg-hairline" />
       <text x={24} y={240} className="csvg-mono">
         {b3 > 0.55
-          ? `Sum m_j: 4 + 1 + 5 + 1 + 1 = ${totalSum} (exact integer counts)`
-          : `Sum m_j: 4 + 1 + 7 = ${totalSum} (exact integer counts)`}
+          ? `Sum m_j: 4+1+5+1+1 = ${totalSum} (exact)`
+          : `Sum m_j: 4+1+7 = ${totalSum} (exact)`}
       </text>
       <text x={656} y={240} textAnchor="end" className="csvg-accent-num" opacity={0.35 + 0.65 * b3}>
-        16K Needle: 62/64 (0.969) · RULER-6: +13.24 pp (H6)
+        16K Needle: 62/64 (0.969) · RULER-6 +13.24 pp (H6)
       </text>
     </svg>
   );
