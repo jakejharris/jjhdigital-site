@@ -16,7 +16,12 @@ import {
   type CameraPreset,
   type LabelMode,
   type Pareto3DEngineHandle,
+  type WalkthroughLifecycleState,
+  type WalkthroughStepIndex,
 } from './pareto3d-engine';
+import { getWalkthroughSteps } from './pareto3d-walkthrough';
+import type { Pareto3DClientProps } from './Pareto3DClient';
+import styles from './Pareto3DWalkthrough.module.css';
 
 const PRESETS: readonly { id: CameraPreset; label: string; short: string }[] = [
   { id: 'hero', label: 'Hero 3D', short: 'Hero 3D' },
@@ -75,13 +80,60 @@ function shortDatasetLabel(key: string, fullLabel: string): string {
   return SHORT_DATASET_LABELS[key] ?? fullLabel.split('(')[0].trim();
 }
 
-type Pareto3DFigureProps = {
-  data: ParetoData;
-};
+type Pareto3DFigureProps = Pareto3DClientProps;
 
-export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
+function WalkthroughActionIcon({ action }: { action: 'pause' | 'play' | 'replay' }) {
+  if (action === 'pause') {
+    return (
+      <svg
+        className={styles.walkthroughPlayIcon}
+        viewBox="0 0 12 12"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <rect x="2" y="1.5" width="3" height="9" />
+        <rect x="7" y="1.5" width="3" height="9" />
+      </svg>
+    );
+  }
+  if (action === 'play') {
+    return (
+      <svg
+        className={styles.walkthroughPlayIcon}
+        viewBox="0 0 12 12"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <polygon points="2.5,1.5 10.5,6 2.5,10.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      className={styles.walkthroughPlayIcon}
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="square"
+      aria-hidden="true"
+    >
+      <path d="M9.5 6A3.5 3.5 0 1 1 6 2.5h2.2" />
+      <polyline points="6.6,0.9 8.6,2.5 6.6,4.1" />
+    </svg>
+  );
+}
+
+export default function Pareto3DFigure({
+  data,
+  initialDatasetKey,
+  figureLabel = 'Figure 4',
+  autoWalkthrough = true,
+}: Pareto3DFigureProps) {
   const datasetKeys = useMemo(() => Object.keys(data.datasets), [data.datasets]);
-  const [datasetKey, setDatasetKey] = useState(datasetKeys[0]);
+  const resolvedInitialDataset =
+    initialDatasetKey && data.datasets[initialDatasetKey] ? initialDatasetKey : datasetKeys[0];
+  const [datasetKey, setDatasetKey] = useState(resolvedInitialDataset);
   const activeDataset = data.datasets[datasetKey] ?? data.datasets[datasetKeys[0]];
   const defaultPoint = useMemo(
     () => activeDataset.points.find((p) => p.hero) ?? activeDataset.points[0] ?? null,
@@ -96,8 +148,21 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const [selectedPoint, setSelectedPoint] = useState<ParetoPoint | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<ParetoPoint | null>(null);
   const [popoverPoint, setPopoverPoint] = useState<ParetoPoint | null>(null);
+  const [walkthroughStep, setWalkthroughStep] = useState<WalkthroughStepIndex>(
+    autoWalkthrough ? 0 : 3,
+  );
+  const [walkthroughState, setWalkthroughState] = useState<WalkthroughLifecycleState>(
+    autoWalkthrough ? 'idle' : 'settled',
+  );
+  const [walkthroughFocusPoint, setWalkthroughFocusPoint] = useState<ParetoPoint | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [activePalette, setActivePalette] = useState<number>(0);
+
+  const walkthroughSteps = useMemo(
+    () => getWalkthroughSteps(datasetKey, activeDataset, datasetKeys.length),
+    [datasetKey, activeDataset, datasetKeys.length],
+  );
+  const activeWalkthroughStepCopy = walkthroughSteps[walkthroughStep] ?? walkthroughSteps[3];
 
   const optionalVariants = useMemo(
     () => activeDataset.points.filter((pt) => OPTIONAL_CF_VARIANT_IDS.includes(pt.id)),
@@ -131,7 +196,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const rowHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlightedRowRef = useRef<HTMLTableRowElement | null>(null);
 
-  const displayedPoint = hoveredPoint ?? selectedPoint ?? defaultPoint;
+  const displayedPoint = hoveredPoint ?? selectedPoint ?? walkthroughFocusPoint ?? defaultPoint;
 
   // Read any palette already active on <html> (for example, if navigated from /#147)
   useEffect(() => {
@@ -159,7 +224,10 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     const container = stageRef.current;
     if (!container) return;
 
-    const firstKey = Object.keys(data.datasets)[0];
+    const firstKey =
+      initialDatasetKey && data.datasets[initialDatasetKey]
+        ? initialDatasetKey
+        : Object.keys(data.datasets)[0];
 
     try {
       const handle = mountPareto3DEngine(container, data, {
@@ -167,6 +235,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         initialPreset: 'hero',
         labelMode: 'hover',
         autoOrbit: false,
+        autoWalkthrough,
         initialSelectedId: null,
         initialHiddenPointIds: OPTIONAL_CF_VARIANT_IDS,
         onSelect: (pt) => {
@@ -177,6 +246,15 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         },
         onPopoverChange: (pt) => {
           setPopoverPoint(pt);
+        },
+        onWalkthroughChange: (step, lifecycle, focusPt) => {
+          setWalkthroughStep(step);
+          setWalkthroughState(lifecycle);
+          setWalkthroughFocusPoint(focusPt);
+        },
+        onStateChange: (nextState) => {
+          setPreset(nextState.preset);
+          setAutoOrbit(nextState.autoOrbit);
         },
         onContextLost: () => setWebglError(true),
         onContextRestored: () => setWebglError(false),
@@ -192,7 +270,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       setWebglError(true);
       return undefined;
     }
-  }, [data]);
+  }, [data, initialDatasetKey, autoWalkthrough]);
 
   useLayoutEffect(() => {
     engineRef.current?.syncPopoverElement(popoverRef.current, popoverPoint?.id ?? null);
@@ -209,6 +287,30 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     setPresetTick((t) => t + 1);
     engineRef.current?.setCameraPreset(next, true);
   }, []);
+
+  const handleWalkthroughStep = useCallback((step: WalkthroughStepIndex) => {
+    setVariantsMenuOpen(false);
+    setHoveredPoint(null);
+    setSelectedPoint(null);
+    setPopoverPoint(null);
+    setPreset('hero');
+    setAutoOrbit(false);
+    engineRef.current?.setWalkthroughStep(step, true);
+  }, []);
+
+  const handleWalkthroughPlayToggle = useCallback(() => {
+    setVariantsMenuOpen(false);
+    if (walkthroughState === 'playing') {
+      engineRef.current?.pauseWalkthrough();
+    } else {
+      setHoveredPoint(null);
+      setSelectedPoint(null);
+      setPopoverPoint(null);
+      setPreset('hero');
+      setAutoOrbit(false);
+      engineRef.current?.playWalkthrough();
+    }
+  }, [walkthroughState]);
 
   const handleToggleLabels = useCallback(() => {
     setLabelMode((prev) => {
@@ -283,6 +385,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
     setHoveredPoint(null);
     setSelectedPoint(null);
     setPopoverPoint(null);
+    setWalkthroughFocusPoint(null);
     setVariantsMenuOpen(false);
     setPresetTick((t) => t + 1);
     setLabelsTick((t) => t + 1);
@@ -301,6 +404,7 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         : null;
       setHoveredPoint(null);
       setPopoverPoint(null);
+      setWalkthroughFocusPoint(null);
       setSelectedPoint(matching);
       engineRef.current?.setDataset(nextKey);
     },
@@ -391,6 +495,25 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
   const popoverColor = popoverPoint
     ? engineRef.current?.getPointColor(popoverPoint.id) ?? popoverPoint.color
     : undefined;
+
+  const playButtonAction: 'pause' | 'play' | 'replay' =
+    walkthroughState === 'playing'
+      ? 'pause'
+      : walkthroughState === 'paused' || walkthroughState === 'idle'
+        ? 'play'
+        : 'replay';
+  const playButtonLabel =
+    playButtonAction === 'pause'
+      ? 'Pause'
+      : playButtonAction === 'play'
+        ? 'Play'
+        : 'Replay';
+  const playButtonAriaLabel =
+    playButtonAction === 'pause'
+      ? 'Pause 3D frontier walkthrough'
+      : playButtonAction === 'play'
+        ? 'Play 3D frontier walkthrough'
+        : 'Replay 3D frontier walkthrough';
 
   return (
     <section className="specimen-figure" aria-label="Interactive 3D Pareto Frontier">
@@ -595,11 +718,79 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
         {webglError && (
           <div className="p3d-fallback" role="status">
             <p>
-              WebGL is unavailable in this browser context. All sealed blind_test measurements are
-              listed in the results table below.
+              WebGL is unavailable in this browser context. All confirmatory and archive
+              measurements are listed in the results tables below.
             </p>
           </div>
         )}
+      </div>
+
+      {/* 4-Beat Walkthrough Narrative Bar & Live Caption */}
+      <div className={styles.walkthroughSection} data-testid="pareto-walkthrough-bar">
+        <div className={styles.walkthroughBar}>
+          <div
+            className={styles.walkthroughSteps}
+            role="group"
+            aria-label="3D frontier walkthrough steps"
+          >
+            {walkthroughSteps.map((item) => {
+              const isActive = walkthroughStep === item.step;
+              return (
+                <button
+                  key={item.step}
+                  type="button"
+                  data-walkthrough-btn={item.step}
+                  aria-pressed={isActive}
+                  className={
+                    isActive
+                      ? `${styles.walkthroughStepBtn} ${styles.walkthroughStepBtnActive}`
+                      : styles.walkthroughStepBtn
+                  }
+                  onClick={(e) => {
+                    handleWalkthroughStep(item.step);
+                    const reduced =
+                      typeof window !== 'undefined' &&
+                      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                    e.currentTarget.scrollIntoView({
+                      behavior: reduced ? 'auto' : 'smooth',
+                      inline: 'nearest',
+                      block: 'nearest',
+                    });
+                  }}
+                >
+                  <span className={styles.walkthroughStamp} aria-hidden="true">
+                    {item.indexLabel}
+                  </span>
+                  <span className={styles.walkthroughStepLabel}>{item.buttonLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            data-testid="pareto-walkthrough-play"
+            data-walkthrough-action={playButtonAction}
+            aria-label={playButtonAriaLabel}
+            className={
+              walkthroughState === 'playing'
+                ? `${styles.walkthroughPlayBtn} ${styles.walkthroughPlayBtnActive}`
+                : styles.walkthroughPlayBtn
+            }
+            onClick={handleWalkthroughPlayToggle}
+          >
+            <WalkthroughActionIcon action={playButtonAction} />
+            <span>{playButtonLabel}</span>
+          </button>
+        </div>
+
+        <p
+          className={styles.walkthroughCaption}
+          data-testid="pareto-walkthrough-caption"
+          aria-live="polite"
+        >
+          {activeWalkthroughStepCopy.caption}
+        </p>
       </div>
 
       {/* Controls Bar (all >= 44px touch targets, 1px hairline, tactile press-down) */}
@@ -875,11 +1066,11 @@ export default function Pareto3DFigure({ data }: Pareto3DFigureProps) {
       )}
 
       <p className="specimen-caption">
-        Confirmatory (64 items/task) and full baseline-field 3D Pareto grids.
-        Matched-cap pillars fan slightly along X for legibility while all readouts reflect exact
-        values. Drag to orbit, pinch or scroll to zoom. Hover a pillar to
-        reveal its label, click a pillar to pin it, or click any floating label for full details.
-        Hover or tap the frontier ridge to read its tradeoffs.
+        <strong>{figureLabel}.</strong> Confirmatory (64 items/task) and full baseline-field 3D
+        Pareto grids. Matched-cap pillars fan slightly along X for legibility while all readouts
+        reflect exact values. Drag to orbit, pinch or scroll to zoom. Hover a pillar to reveal its
+        label, click a pillar to pin it, or click any floating label for full details. Hover or tap
+        the frontier ridge to read its tradeoffs.
       </p>
     </section>
   );

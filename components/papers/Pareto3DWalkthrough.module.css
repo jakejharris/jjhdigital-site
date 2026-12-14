@@ -1,0 +1,201 @@
+/* Dedicated 4-beat 3D Pareto walkthrough controls & live caption.
+ * Uses the site's active drafting-paper tokens, 1px hairlines, 0px corners,
+ * and >= 44px touch targets without modifying app/globals.css. */
+
+.walkthroughSection {
+  margin-top: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--homepage-ink) 16%, transparent);
+}
+
+.walkthroughBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.walkthroughSteps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.walkthroughStepBtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 24%, transparent);
+  border-radius: 0;
+  background: var(--homepage-background, #f6f4ee);
+  color: var(--homepage-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.walkthroughStepBtn:hover {
+  border-color: var(--homepage-ink);
+}
+
+.walkthroughStepBtn:active {
+  transform: translateY(1px);
+}
+
+.walkthroughStepBtn:focus-visible {
+  outline: 2px solid var(--homepage-accent);
+  outline-offset: 2px;
+}
+
+.walkthroughStepBtnActive {
+  border-color: var(--homepage-accent);
+  color: var(--homepage-accent);
+  box-shadow: inset 0 -2px 0 var(--homepage-accent);
+}
+
+.walkthroughStamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 32%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--homepage-body);
+}
+
+.walkthroughStepBtnActive .walkthroughStamp {
+  border-color: var(--homepage-accent);
+  background: var(--homepage-accent);
+  color: var(--homepage-background, #f6f4ee);
+}
+
+.walkthroughStepLabel {
+  line-height: 1;
+}
+
+.walkthroughPlayBtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 88px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--homepage-ink) 32%, transparent);
+  border-radius: 0;
+  background: var(--homepage-background, #f6f4ee);
+  color: var(--homepage-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.walkthroughPlayBtn:hover {
+  border-color: var(--homepage-ink);
+}
+
+.walkthroughPlayBtn:active {
+  transform: translateY(1px);
+}
+
+.walkthroughPlayBtn:focus-visible {
+  outline: 2px solid var(--homepage-accent);
+  outline-offset: 2px;
+}
+
+.walkthroughPlayBtnActive {
+  border-color: var(--homepage-accent);
+  color: var(--homepage-accent);
+  box-shadow: inset 0 -2px 0 var(--homepage-accent);
+}
+
+.walkthroughPlayIcon {
+  display: block;
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+.walkthroughCaption {
+  margin: 8px 0 0;
+  min-height: 2.8em;
+  max-width: 68ch;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  color: var(--homepage-body);
+  text-align: left;
+  text-wrap: pretty;
+}
+
+@media (max-width: 639px) {
+  .walkthroughBar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .walkthroughSteps {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: manipulation;
+    scroll-padding-inline: 12px;
+    scrollbar-width: none;
+    padding-right: 18px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+  }
+
+  .walkthroughSteps::-webkit-scrollbar {
+    display: none;
+  }
+
+  .walkthroughStepBtn {
+    flex: 0 0 auto;
+    padding: 0 10px 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walkthroughStepBtn,
+  .walkthroughPlayBtn {
+    transition: none;
+  }
+
+  .walkthroughStepBtn:active,
+  .walkthroughPlayBtn:active {
+    transform: none;
+  }
+}
