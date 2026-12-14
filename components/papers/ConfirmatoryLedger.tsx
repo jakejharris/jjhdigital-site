@@ -21,7 +21,11 @@ export default function ConfirmatoryLedger({
   tables = CONFIRMATORY_N64_TABLES,
   headingClassName,
 }: ConfirmatoryLedgerProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const defaultIndex = Math.max(
+    0,
+    tables.findIndex((t) => t.id === 'qwen2_5_3b_16k_core'),
+  );
+  const [activeIndex, setActiveIndex] = useState(defaultIndex);
   const [switchTick, setSwitchTick] = useState(0);
   const [hydrated, setHydrated] = useState(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -75,14 +79,15 @@ export default function ConfirmatoryLedger({
       data-testid="confirmatory-results"
     >
       <div className="paper-section-head">
-        <h2
+        <span className="paper-callout-eyebrow">Table 1 · Locked 18/18-Shard N=64 Suites</span>
+        <h3
           id="confirmatory-suite-heading"
           className={
-            headingClassName ? `paper-section-title ${headingClassName}` : 'paper-section-title'
+            headingClassName ? `paper-section-subtitle ${headingClassName}` : 'paper-section-subtitle'
           }
         >
-          How much survives at a fixed byte cap?
-        </h2>
+          Confirmatory benchmarks under a fixed per-session byte cap
+        </h3>
         <p className="paper-section-note">{CONFIRMATORY_PLAIN_INTRO}</p>
       </div>
 
@@ -139,16 +144,12 @@ export default function ConfirmatoryLedger({
             >
               <div className="paper-section-head">
                 <div className="paper-section-head-row">
-                  <h3
+                  <h4
                     id={`confirmatory-heading-${table.id}`}
-                    className={
-                      headingClassName
-                        ? `paper-section-subtitle ${headingClassName}`
-                        : 'paper-section-subtitle'
-                    }
+                    className="paper-table-heading"
                   >
                     {table.title}
-                  </h3>
+                  </h4>
                   <span
                     className={
                       table.provisional ? 'paper-lock-tag is-provisional' : 'paper-lock-tag'
@@ -250,22 +251,16 @@ export default function ConfirmatoryLedger({
       </div>
 
       <aside
-        className="paper-editorial-callout"
+        className="paper-takeaway"
         aria-label="Core versus RULER-6 tradeoff"
         data-testid="core-vs-ruler-callout"
       >
         <span className="paper-callout-eyebrow">{CORE_VS_RULER_TRADEOFF.eyebrow}</span>
-        <h3
-          className={
-            headingClassName ? `paper-callout-title ${headingClassName}` : 'paper-callout-title'
-          }
-        >
-          {CORE_VS_RULER_TRADEOFF.title}
-        </h3>
-        <p className="paper-callout-body">{CORE_VS_RULER_TRADEOFF.body}</p>
+        <h4 className="paper-takeaway-title">{CORE_VS_RULER_TRADEOFF.title}</h4>
+        <p className="paper-takeaway-body">{CORE_VS_RULER_TRADEOFF.body}</p>
       </aside>
 
-      <div className="paper-columns paper-digest-full" data-testid="confirmatory-protocol-footnote">
+      <div className="paper-protocol-footnote" data-testid="confirmatory-protocol-footnote">
         <p>{CONFIRMATORY_PROTOCOL_SUMMARY}</p>
         <p>{CONFIRMATORY_STATISTICS}</p>
       </div>

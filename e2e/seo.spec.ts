@@ -225,6 +225,11 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
         description: route.description,
         author: { '@id': 'https://jjhdigital.com/#founder' },
         publisher: { '@id': 'https://jjhdigital.com/#organization' },
+        sameAs: [
+          'https://doi.org/10.5281/zenodo.25174623',
+          'https://zenodo.org/records/25174623/preview/context-folding.pdf',
+          'https://github.com/jakejharris/context-folding',
+        ],
       });
       expect(person).toMatchObject({
         '@id': 'https://jjhdigital.com/#founder',

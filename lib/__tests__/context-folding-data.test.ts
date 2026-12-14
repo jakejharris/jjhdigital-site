@@ -24,6 +24,7 @@ import {
   CORE_VS_RULER_TRADEOFF,
   PAPER_AUTHOR,
   PAPER_DEFINITION,
+  PAPER_LICENSES,
   PAPER_SUBTITLE,
   PAPER_TITLE,
   PRODUCTION_CASE_STUDY,
@@ -362,11 +363,16 @@ describe('context folding sealed blind_test dataset', () => {
       orcidUrl: 'https://orcid.org/0009-0004-4292-7223',
     });
 
-    for (const url of [PAPER_PDF_URL, ZENODO_DOI_URL, ARXIV_URL, CODE_REPO_URL]) {
-      expect(url === null || url.startsWith('https://')).toBe(true);
-    }
+    expect(PAPER_PDF_URL).toBe(
+      'https://zenodo.org/records/25174623/preview/context-folding.pdf',
+    );
+    expect(ZENODO_DOI_URL).toBe('https://doi.org/10.5281/zenodo.25174623');
+    expect(CODE_REPO_URL).toBe('https://github.com/jakejharris/context-folding');
+    expect(ARXIV_URL === null || ARXIV_URL.startsWith('https://')).toBe(true);
     expect(RELEASE_LINKS.PAPER_PDF_URL).toBe(PAPER_PDF_URL);
     expect(RELEASE_ARTIFACT_SLOTS.map((s) => s.key)).toEqual(['pdf', 'zenodo', 'arxiv', 'code']);
+    expect(PAPER_LICENSES.code.label).toBe('PolyForm Noncommercial 1.0.0 + Commercial License');
+    expect(PAPER_LICENSES.manuscript.label).toBe('CC BY 4.0');
 
     expect(CONFIRMATORY_N64_TABLES).toHaveLength(4);
     const byId = Object.fromEntries(CONFIRMATORY_N64_TABLES.map((t) => [t.id, t]));
@@ -550,10 +556,20 @@ describe('context folding sealed blind_test dataset', () => {
 
   it('keeps paper data free of long dashes, unsupported claims and internal names', () => {
     const copy = JSON.stringify([
-      PAPER_TITLE, PAPER_SUBTITLE, PAPER_DEFINITION, RELEASE_LINKS.RELEASE_STATUS,
-      CONFIRMATORY_PLAIN_INTRO, CONFIRMATORY_PROTOCOL_SUMMARY, CONFIRMATORY_STATISTICS,
-      CONFIRMATORY_N64_TABLES, CORE_VS_RULER_TRADEOFF, PRODUCTION_CASE_STUDY,
-      CONCEPT_GUIDE_TOPICS, METHOD_GUIDES, contextFoldingParetoData,
+      PAPER_TITLE,
+      PAPER_SUBTITLE,
+      PAPER_DEFINITION,
+      PAPER_LICENSES,
+      RELEASE_LINKS.RELEASE_STATUS,
+      CONFIRMATORY_PLAIN_INTRO,
+      CONFIRMATORY_PROTOCOL_SUMMARY,
+      CONFIRMATORY_STATISTICS,
+      CONFIRMATORY_N64_TABLES,
+      CORE_VS_RULER_TRADEOFF,
+      PRODUCTION_CASE_STUDY,
+      CONCEPT_GUIDE_TOPICS,
+      METHOD_GUIDES,
+      contextFoldingParetoData,
     ]);
     expect(copy.match(/[\u2012-\u2015]/g)).toBeNull();
     expect(copy).not.toMatch(/O\(1\)|\bH7\b|41f91a0|JJH-1/);

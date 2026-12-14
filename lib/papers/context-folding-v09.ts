@@ -25,13 +25,27 @@ export const PAPER_AUTHOR = {
   orcidUrl: site.founder.orcidUrl,
 } as const;
 
-export const PAPER_PDF_URL: string | null = null;
-export const ZENODO_DOI_URL: string | null = null;
+export const PAPER_PDF_URL: string | null =
+  'https://zenodo.org/records/25174623/preview/context-folding.pdf';
+export const ZENODO_DOI_URL: string | null = 'https://doi.org/10.5281/zenodo.25174623';
 export const ARXIV_URL: string | null = null;
-export const CODE_REPO_URL: string | null = null;
+export const CODE_REPO_URL: string | null = 'https://github.com/jakejharris/context-folding';
 
 export const RELEASE_STATUS =
-  'Locked confirmatory results (18/18 shards, 64 items per task) and locked pure-CF ERNIE-5.5 matched benchmarks (ea91082). Release PDF, DOI, arXiv, and code archive links are forthcoming.';
+  'Published research monograph with locked confirmatory results (18/18 shards, 64 items per task), locked pure-CF ERNIE-5.5 matched benchmarks (ea91082), Zenodo PDF and DOI archive, and open evaluation repository.';
+
+export const PAPER_LICENSES = {
+  code: {
+    label: 'PolyForm Noncommercial 1.0.0 + Commercial License',
+    detail: `Code and reference harness. Commercial licensing inquiries: ${site.email}.`,
+    url: 'https://polyformproject.org/licenses/noncommercial/1.0.0/',
+  },
+  manuscript: {
+    label: 'CC BY 4.0',
+    detail: 'Manuscript, text, and figures (Creative Commons Attribution 4.0 International).',
+    url: 'https://creativecommons.org/licenses/by/4.0/',
+  },
+} as const;
 
 export type ReleaseArtifactKey = 'pdf' | 'zenodo' | 'arxiv' | 'code';
 

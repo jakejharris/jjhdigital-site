@@ -4,7 +4,12 @@ import { bodyFont, displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
 import PapersMasthead from '@/components/PapersMasthead';
 import StudioButton from '@/components/StudioButton';
-import { PAPER_TITLE } from '@/lib/papers/context-folding-v09';
+import {
+  CODE_REPO_URL,
+  PAPER_PDF_URL,
+  PAPER_TITLE,
+  ZENODO_DOI_URL,
+} from '@/lib/papers/context-folding-v09';
 import { site } from '@/lib/site';
 import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data';
 
@@ -36,6 +41,10 @@ export const metadata: Metadata = {
   },
 };
 
+const articleSameAs = [ZENODO_DOI_URL, PAPER_PDF_URL, CODE_REPO_URL].filter(
+  (url): url is string => Boolean(url),
+);
+
 const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -58,6 +67,7 @@ const structuredData = {
           '@type': 'ScholarlyArticle',
           name: PAPER_TITLE,
           url: `${site.url}/papers/context-folding`,
+          ...(articleSameAs.length > 0 ? { sameAs: articleSameAs } : {}),
         },
       ],
     },
@@ -93,6 +103,9 @@ export default function PapersIndexPage() {
         <section className="paper-index" aria-label="Published research">
           <ol className="paper-list">
             <li className="paper-list-item">
+              <p className="paper-list-meta">
+                December 2026 · Research Monograph &amp; Interactive Walkthrough
+              </p>
               <h2 className={`paper-list-title ${displayFont.className}`}>
                 <Link href="/papers/context-folding" className="paper-list-link">
                   {PAPER_TITLE}
@@ -107,8 +120,13 @@ export default function PapersIndexPage() {
                   <strong>+20-39%</strong> faster 4-way decode-window throughput.
                 </p>
               </div>
-              <div className="paper-list-action">
+              <div className="paper-list-action paper-list-actions">
                 <StudioButton href="/papers/context-folding" label="Read paper" />
+                {PAPER_PDF_URL && <StudioButton href={PAPER_PDF_URL} label="PDF" external />}
+                {ZENODO_DOI_URL && (
+                  <StudioButton href={ZENODO_DOI_URL} label="Zenodo DOI" external />
+                )}
+                {CODE_REPO_URL && <StudioButton href={CODE_REPO_URL} label="GitHub" external />}
               </div>
             </li>
           </ol>
