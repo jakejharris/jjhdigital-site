@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  describeFrontier,
   shortPointName,
   type ParetoDataset,
   type ParetoPoint,
@@ -23,6 +24,7 @@ export const WALKTHROUGH_STEP_TRANSITION_MS = 800;
 export const RETRACTED_PILLAR_SCALE = 0.015;
 export const RETRACTED_FOOTPAD_OPACITY = 0.06;
 export const HERO_GUIDES_MAX_OPACITY = 0.45;
+export const BEAT2_BASELINE_DIM_OPACITY = 0.35;
 
 export type CameraPose = {
   pos: THREE.Vector3;
@@ -42,6 +44,7 @@ export type WalkthroughFrame = {
   step: WalkthroughStepIndex;
   pillarScales: Map<string, number>;
   capScales: Map<string, number>;
+  pillarOpacities: Map<string, number>;
   footPadMix: Map<string, number>;
   heroGuidesOpacity: number;
   frontierReveal: number;
@@ -101,7 +104,11 @@ export function selectWalkthroughAnchors(points: readonly ParetoPoint[]): Walkth
     points.find((p) => classifyWalkthroughGroup(p) === 'A') ??
     null;
 
+  const frontier = describeFrontier(points);
+  const frontierOurs = frontier.methods.filter((p) => classifyWalkthroughGroup(p) === 'C');
   const hero =
+    frontierOurs.find((p) => p.hero) ??
+    frontierOurs[0] ??
     points.find((p) => p.hero) ??
     points.find((p) => p.group === 'ours') ??
     points[0] ??
@@ -125,6 +132,22 @@ export function selectWalkthroughAnchors(points: readonly ParetoPoint[]): Walkth
     )[0] ??
     null;
 
+  // Beat 1 direct-labels baselines alongside Full KV (up to 4 baselines so collision solver stays clean)
+  const beat1BaselineIds = uniqueIds([
+    primaryBaseline?.id,
+    lowestBaseline?.id,
+    ...baselines.slice(0, 4).map((b) => b.id),
+  ]).slice(0, 4);
+
+  // Beat 3 ("Explore all") surfaces up to 6 key points (all 5 default points on 16K confirm, collision-safe on 16-method sweeps)
+  const beat3AllIds = uniqueIds([
+    oracle?.id,
+    hero?.id,
+    ...frontier.methods.map((p) => p.id),
+    ...beat1BaselineIds,
+    ...points.map((p) => p.id),
+  ]).slice(0, 6);
+
   const beatFocusIds: readonly [string | null, string | null, string | null, null] = [
     oracle?.id ?? null,
     primaryBaseline?.id ?? oracle?.id ?? null,
@@ -139,9 +162,9 @@ export function selectWalkthroughAnchors(points: readonly ParetoPoint[]): Walkth
     readonly string[],
   ] = [
     uniqueIds([oracle?.id]),
-    uniqueIds([oracle?.id, primaryBaseline?.id, lowestBaseline?.id]),
-    uniqueIds([oracle?.id, hero?.id]),
-    uniqueIds([oracle?.id, hero?.id]),
+    uniqueIds([oracle?.id, ...beat1BaselineIds]),
+    uniqueIds([oracle?.id, hero?.id, ...frontierOurs.map((p) => p.id)]),
+    beat3AllIds,
   ];
 
   return {
@@ -156,23 +179,24 @@ export function selectWalkthroughAnchors(points: readonly ParetoPoint[]): Walkth
 
 export function computeHeroDistScale(aspect: number): number {
   const safeAspect = Math.max(0.25, aspect);
+  // Tighter ~1.12x architectural framing across desktop & mobile viewports.
   if (safeAspect < 0.85) {
-    return clamp(1.26 / Math.pow(safeAspect, 0.52), 1.32, 1.9);
+    return clamp(1.14 / Math.pow(safeAspect, 0.5), 1.18, 1.68);
   }
   if (safeAspect < 1.15) {
-    return clamp(1.16 / Math.pow(safeAspect, 0.42), 1.12, 1.34);
+    return clamp(1.04 / Math.pow(safeAspect, 0.4), 1.0, 1.2);
   }
   if (safeAspect < 1.45) {
-    return clamp(1.2 / safeAspect, 0.96, 1.12);
+    return clamp(1.06 / safeAspect, 0.85, 1.0);
   }
-  return 0.96;
+  return 0.85;
 }
 
 export function computeHeroCameraPose(aspect: number): CameraPose {
   const distScale = computeHeroDistScale(aspect);
   return {
-    pos: new THREE.Vector3(18.0 * distScale, 13.6 * distScale, 19.4 * distScale),
-    target: new THREE.Vector3(0.05, aspect < 1.05 ? 3.55 : 3.05, -0.05),
+    pos: new THREE.Vector3(18.0 * distScale, 13.4 * distScale, 19.4 * distScale),
+    target: new THREE.Vector3(0.05, aspect < 1.05 ? 3.15 : 2.75, -0.05),
   };
 }
 
@@ -206,25 +230,26 @@ export function computeWalkthroughCameraPose(
 
   if (step === 0) {
     return sphericalPose(
-      heroDist * 1.03,
+      heroDist * 1.02,
       baseHeroPhi + 0.02,
       baseHeroTheta - 0.18,
-      new THREE.Vector3(-1.35, heroTargetY, -0.3),
+      new THREE.Vector3(-1.3, heroTargetY, -0.28),
     );
   }
   if (step === 1) {
     return sphericalPose(
-      heroDist * 1.02,
+      heroDist * 1.0,
       baseHeroPhi,
-      baseHeroTheta + 0.15,
-      new THREE.Vector3(0.95, heroTargetY * 0.9, 0.2),
+      baseHeroTheta + 0.16,
+      new THREE.Vector3(0.9, heroTargetY * 0.9, 0.2),
     );
   }
+  // Beat 2: tighter close-up on the elevated folding ridge so Beat 3 pulls wider visibly.
   return sphericalPose(
-    heroDist * 1.0,
-    baseHeroPhi - 0.04,
-    baseHeroTheta + 0.05,
-    new THREE.Vector3(0.3, heroTargetY * 1.02, -0.08),
+    heroDist * 0.92,
+    baseHeroPhi - 0.06,
+    baseHeroTheta + 0.08,
+    new THREE.Vector3(0.42, heroTargetY * 1.04, -0.1),
   );
 }
 
@@ -277,6 +302,7 @@ export function evaluateWalkthroughFrame(
 
   const pillarScales = new Map<string, number>();
   const capScales = new Map<string, number>();
+  const pillarOpacities = new Map<string, number>();
   const footPadMix = new Map<string, number>();
 
   const groupBIds = points
@@ -287,22 +313,29 @@ export function evaluateWalkthroughFrame(
     .sort((a, b) => Number(b.hero) - Number(a.hero) || a.id.localeCompare(b.id))
     .map((p) => p.id);
 
+  // Beat 2 dims baselines (~0.35 opacity) to spotlight the folding ridge; Beat 3 restores full opacity.
+  let baselineOpacity = 1;
+  if (t >= WALKTHROUGH_BEAT_STARTS[2] && t < WALKTHROUGH_BEAT_STARTS[3]) {
+    const dimIn = easeInOutCubic(clamp((t - WALKTHROUGH_BEAT_STARTS[2]) / 0.45, 0, 1));
+    baselineOpacity = 1 - (1 - BEAT2_BASELINE_DIM_OPACITY) * dimIn;
+  } else if (t >= WALKTHROUGH_BEAT_STARTS[3]) {
+    const dimOut = easeInOutCubic(clamp((t - WALKTHROUGH_BEAT_STARTS[3]) / 0.45, 0, 1));
+    baselineOpacity = BEAT2_BASELINE_DIM_OPACITY + (1 - BEAT2_BASELINE_DIM_OPACITY) * dimOut;
+  }
+
   for (const pt of points) {
     const grp = classifyWalkthroughGroup(pt);
     let raw = 0;
 
     if (grp === 'A') {
-      // Beat 0: Group A rises 0.02 -> 1.0 over 0..700ms.
       raw = clamp(t / 0.7, 0, 1);
     } else if (grp === 'B') {
-      // Beat 1: Group B rises 0.02 -> 1.0 over 150..850ms with up to 100ms stagger.
       const idxB = Math.max(0, groupBIds.indexOf(pt.id));
       const staggerB =
         groupBIds.length > 1 ? (idxB / (groupBIds.length - 1)) * 0.1 : 0;
       const tLocal = t - WALKTHROUGH_BEAT_STARTS[1];
       raw = clamp((tLocal - (0.15 + staggerB)) / 0.7, 0, 1);
     } else {
-      // Beat 2: Group C rises 0.02 -> 1.0 over 0..680ms.
       const idxC = Math.max(0, groupCIds.indexOf(pt.id));
       const staggerC =
         groupCIds.length > 1 ? (idxC / (groupCIds.length - 1)) * 0.08 : 0;
@@ -316,6 +349,7 @@ export function evaluateWalkthroughFrame(
 
     pillarScales.set(pt.id, scaleY);
     capScales.set(pt.id, capScale);
+    pillarOpacities.set(pt.id, grp === 'B' ? baselineOpacity : 1);
     footPadMix.set(pt.id, eased);
   }
 
@@ -335,7 +369,6 @@ export function evaluateWalkthroughFrame(
     const revealRaw = clamp((tLocal - 0.55) / 0.8, 0, 1);
     frontierReveal = easeInOutCubic(revealRaw);
 
-    // Subtle 0.3 highlight pulse as the ridge lands, settling smoothly back to 0 before Beat 2 ends.
     if (tLocal >= 1.05 && tLocal <= 2.05) {
       const pulsePhase = clamp((tLocal - 1.05) / 1.0, 0, 1);
       frontierPulse = 0.3 * Math.sin(pulsePhase * Math.PI);
@@ -346,6 +379,7 @@ export function evaluateWalkthroughFrame(
     step,
     pillarScales,
     capScales,
+    pillarOpacities,
     footPadMix,
     heroGuidesOpacity,
     frontierReveal,
@@ -369,6 +403,7 @@ export function interpolateWalkthroughFrames(
   const u = easeInOutCubic(clamp(alpha, 0, 1));
   const pillarScales = new Map<string, number>();
   const capScales = new Map<string, number>();
+  const pillarOpacities = new Map<string, number>();
   const footPadMix = new Map<string, number>();
 
   for (const [id, toScale] of to.pillarScales.entries()) {
@@ -379,6 +414,10 @@ export function interpolateWalkthroughFrames(
     const toCap = to.capScales.get(id) ?? 1;
     capScales.set(id, fromCap + (toCap - fromCap) * u);
 
+    const fromOp = from.pillarOpacities.get(id) ?? 1;
+    const toOp = to.pillarOpacities.get(id) ?? 1;
+    pillarOpacities.set(id, fromOp + (toOp - fromOp) * u);
+
     const fromPad = from.footPadMix.get(id) ?? 0;
     const toPad = to.footPadMix.get(id) ?? 1;
     footPadMix.set(id, fromPad + (toPad - fromPad) * u);
@@ -388,6 +427,7 @@ export function interpolateWalkthroughFrames(
     step: to.step,
     pillarScales,
     capScales,
+    pillarOpacities,
     footPadMix,
     heroGuidesOpacity:
       from.heroGuidesOpacity + (to.heroGuidesOpacity - from.heroGuidesOpacity) * u,
@@ -403,8 +443,7 @@ function formatLengthLabel(length?: number): string {
   return `${length}-token`;
 }
 
-function formatMib(memMib: number): string {
-  // Keep 2 decimal places when precision matters (e.g. 71.99 MiB) and 1 decimal for whole/tenths.
+export function formatMib(memMib: number): string {
   const rounded2 = memMib.toFixed(2);
   return rounded2.endsWith('0') ? memMib.toFixed(1) : rounded2;
 }
@@ -413,67 +452,71 @@ export function getWalkthroughSteps(
   datasetKey: string,
   dataset: ParetoDataset,
   totalDatasets: number,
+  visiblePoints?: readonly ParetoPoint[],
 ): readonly WalkthroughStepCopy[] {
+  const pts = visiblePoints && visiblePoints.length > 0 ? visiblePoints : dataset.points;
   const isDefault16kConfirm = datasetKey === 'qwen2_5_3b_16k_confirm';
   const step1Label = isDefault16kConfirm ? 'Eviction at 8x' : 'Baselines';
 
-  if (isDefault16kConfirm) {
-    return [
-      {
-        step: 0,
-        indexLabel: '1',
-        buttonLabel: 'Full KV',
-        caption:
-          'Full KV baseline. Uncompressed BF16 Full KV (1.00x, 576.0 MiB) sets the 16K reference ceiling at 89.1% retrieval and 88.7% aggregation (0.843 M4C).',
-      },
-      {
-        step: 1,
-        indexLabel: '2',
-        buttonLabel: step1Label,
-        caption:
-          'Eviction drop-off. At the 12.5% byte cap (8.00x, 72.0 MiB), H2O-Q4 drops to 25.0% retrieval without replay, or 59.8% aggregation with a matched replay log.',
-      },
-      {
-        step: 2,
-        indexLabel: '3',
-        buttonLabel: 'Folding ridge',
-        caption:
-          'Context Folding ridge. Under the same 71.99 MiB (8.00x) cap, CF-Count-Realloc reaches 71.9% retrieval and 79.5% aggregation, forming the 3D Pareto frontier.',
-      },
-      {
-        step: 3,
-        indexLabel: '4',
-        buttonLabel: 'Explore all',
-        caption: `Interactive explorer. Drag to orbit, click any voxel pillar or the frontier ridge to inspect tradeoffs, or switch across all ${totalDatasets} benchmark datasets.`,
-      },
-    ];
-  }
-
-  const anchors = selectWalkthroughAnchors(dataset.points);
+  const anchors = selectWalkthroughAnchors(pts);
+  const frontier = describeFrontier(pts);
+  const frontierOurs = frontier.methods.filter((p) => classifyWalkthroughGroup(p) === 'C');
+  const frontierBaselines = frontier.methods.filter((p) => classifyWalkthroughGroup(p) === 'B');
   const lengthLabel = formatLengthLabel(dataset.length);
   const oracle = anchors.oracle;
-  const hero = anchors.hero;
   const primary = anchors.primaryBaseline;
   const lowest = anchors.lowestBaseline;
 
-  const caption0 = oracle
-    ? `Full KV baseline. Uncompressed BF16 Full KV (${oracle.comp.toFixed(2)}x, ${formatMib(oracle.memMib)} MiB) sets the ${lengthLabel} reference ceiling at ${oracle.retr.toFixed(1)}% retrieval and ${oracle.agg.toFixed(1)}% aggregation${oracle.macro != null ? ` (${(oracle.macro / 100).toFixed(3)} macro)` : ''}.`
-    : `Full KV baseline. Uncompressed BF16 storage sets the ${lengthLabel} reference ceiling before compression.`;
+  // Beat 0: Full KV reference
+  const caption0 =
+    isDefault16kConfirm && oracle
+      ? 'Full KV baseline. Uncompressed BF16 Full KV (1.00x, 576.0 MiB) sets the 16K reference ceiling at 89.1% retrieval and 88.7% aggregation (0.843 M4C).'
+      : oracle
+        ? `Full KV baseline. Uncompressed BF16 Full KV (${oracle.comp.toFixed(2)}x, ${formatMib(oracle.memMib)} MiB) sets the ${lengthLabel} reference ceiling at ${oracle.retr.toFixed(1)}% retrieval and ${oracle.agg.toFixed(1)}% aggregation${oracle.macro != null ? ` (${(oracle.macro / 100).toFixed(3)} macro)` : ''}.`
+        : `Full KV baseline. Uncompressed BF16 storage sets the ${lengthLabel} reference ceiling before compression.`;
 
+  // Beat 1: Baselines (neutral, verified direction across all datasets!)
   let caption1: string;
-  if (primary && lowest) {
-    caption1 = `Matched-cap baselines. Around ${primary.comp.toFixed(2)}x (${formatMib(primary.memMib)} MiB), ${shortPointName(primary)} records ${primary.retr.toFixed(1)}% retrieval and ${primary.agg.toFixed(1)}% aggregation, while ${shortPointName(lowest)} falls to ${lowest.retr.toFixed(1)}% retrieval and ${lowest.agg.toFixed(1)}% aggregation.`;
+  if (isDefault16kConfirm && primary && lowest) {
+    caption1 = `Eviction drop-off. Under the 12.5% target cap (72.00 MiB, 8.00x), ${shortPointName(lowest)} scores ${lowest.retr.toFixed(1)}% retrieval without replay, while ${shortPointName(primary)} records ${primary.retr.toFixed(1)}% retrieval and ${primary.agg.toFixed(1)}% aggregation with a matched replay log.`;
+  } else if (primary && lowest) {
+    caption1 = `Matched-cap baselines. Around ${primary.comp.toFixed(2)}x (${formatMib(primary.memMib)} MiB), ${shortPointName(primary)} records ${primary.retr.toFixed(1)}% retrieval and ${primary.agg.toFixed(1)}% aggregation, while ${shortPointName(lowest)} records ${lowest.retr.toFixed(1)}% retrieval and ${lowest.agg.toFixed(1)}% aggregation.`;
   } else if (primary) {
     caption1 = `Matched-cap baseline. At ${primary.comp.toFixed(2)}x (${formatMib(primary.memMib)} MiB), ${shortPointName(primary)} records ${primary.retr.toFixed(1)}% retrieval and ${primary.agg.toFixed(1)}% aggregation${primary.macro != null ? ` (${primary.macro.toFixed(1)}% macro)` : ''}.`;
   } else {
-    caption1 = `Matched-cap baselines. Under the same ${lengthLabel} session byte cap, eviction and merging baselines trade retrieval and aggregation sharply.`;
+    caption1 = `Matched-cap baselines. Under the same ${lengthLabel} session byte cap, eviction and merging baselines trade retrieval and aggregation.`;
   }
 
-  const caption2 = hero
-    ? `Context Folding ridge. Under the ${formatMib(hero.memMib)} MiB (${hero.comp.toFixed(2)}x) budget, ${shortPointName(hero)} reaches ${hero.retr.toFixed(1)}% retrieval and ${hero.agg.toFixed(1)}% aggregation, defining the 3D Pareto frontier.`
-    : `Context Folding ridge. Context Folding balances compression, retrieval, and aggregation along the 3D Pareto frontier.`;
+  // Beat 2: Dynamically derived from describeFrontier(visiblePoints) so enabled variants (e.g. CF-Phase) are always narrated accurately!
+  let caption2: string;
+  if (frontierOurs.length > 0) {
+    const lead = frontierOurs.find((p) => p.hero) ?? frontierOurs[0];
+    const coFrontier = frontierOurs.filter((p) => p.id !== lead.id);
+    const budgetText = isDefault16kConfirm
+      ? `71.99 MiB nominal allocation (${lead.comp.toFixed(2)}x, 72.00 MiB cap)`
+      : `${formatMib(lead.memMib)} MiB (${lead.comp.toFixed(2)}x) budget`;
 
-  const caption3 = `Interactive explorer. Drag to orbit, click any voxel pillar or the frontier ridge to inspect tradeoffs, or switch across all ${totalDatasets} benchmark datasets.`;
+    if (coFrontier.length > 0) {
+      const peerNames = coFrontier.map((p) => shortPointName(p)).join(' and ');
+      caption2 = `Context Folding ridge. Under the ${budgetText}, ${shortPointName(lead)} reaches ${lead.retr.toFixed(1)}% retrieval and ${lead.agg.toFixed(1)}% aggregation alongside ${peerNames} on the active 3D Pareto frontier.`;
+    } else if (frontierBaselines.length > 0) {
+      const bl = frontierBaselines[0];
+      caption2 = `Context Folding ridge. Under the ${budgetText}, ${shortPointName(lead)} reaches ${lead.retr.toFixed(1)}% retrieval and ${lead.agg.toFixed(1)}% aggregation, sharing the active 3D frontier with ${shortPointName(bl)} (${bl.retr.toFixed(1)}% retrieval, ${bl.agg.toFixed(1)}% aggregation).`;
+    } else {
+      caption2 = `Context Folding ridge. Under the ${budgetText}, ${shortPointName(lead)} reaches ${lead.retr.toFixed(1)}% retrieval and ${lead.agg.toFixed(1)}% aggregation, forming the active 3D Pareto frontier.`;
+    }
+  } else if (anchors.hero) {
+    const h = anchors.hero;
+    caption2 = `Context Folding ridge. Under the ${formatMib(h.memMib)} MiB (${h.comp.toFixed(2)}x) budget, ${shortPointName(h)} records ${h.retr.toFixed(1)}% retrieval and ${h.agg.toFixed(1)}% aggregation.`;
+  } else {
+    caption2 = `Context Folding ridge. Context Folding balances compression, retrieval, and aggregation along the 3D frontier.`;
+  }
+
+  const frontierSummary =
+    frontier.methods.length > 0
+      ? ` Active frontier (${frontier.countLabel}): ${frontier.methods.map(shortPointName).join(', ')}.`
+      : '';
+  const caption3 = `Drag to orbit, click any voxel pillar or the frontier ridge to inspect tradeoffs, or open Explore controls to switch across ${totalDatasets} datasets.${frontierSummary}`;
 
   return [
     { step: 0, indexLabel: '1', buttonLabel: 'Full KV', caption: caption0 },

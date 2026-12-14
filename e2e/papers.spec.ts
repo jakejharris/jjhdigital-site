@@ -60,11 +60,11 @@ test.describe('Papers index and Context Folding editorial essay', () => {
     await expect(pdfLink).toHaveAttribute('target', '_blank');
     await expect(pdfLink).toHaveAttribute('rel', 'noopener noreferrer');
 
-    const doiLink = page.getByRole('link', { name: 'Zenodo DOI' });
+    const doiLink = page.getByRole('link', { name: 'DOI', exact: true });
     await expect(doiLink).toHaveAttribute('href', ZENODO_DOI_URL);
     await expect(doiLink).toHaveAttribute('target', '_blank');
 
-    const ghLink = page.getByRole('link', { name: 'GitHub' });
+    const ghLink = page.getByRole('link', { name: 'Code', exact: true });
     await expect(ghLink).toHaveAttribute('href', GITHUB_REPO_URL);
     await expect(ghLink).toHaveAttribute('target', '_blank');
 
@@ -97,6 +97,13 @@ test.describe('Papers index and Context Folding editorial essay', () => {
       .locator('.paper-list-title')
       .evaluate((el) => getComputedStyle(el).textWrap);
     expect(titleTextWrap).toBe('balance');
+
+    // All 4 /papers action links fit cleanly on a single row at 390px
+    const actionTops = await page.locator('.paper-list-actions a').evaluateAll((els) =>
+      els.map((el) => Math.round(el.getBoundingClientRect().top)),
+    );
+    expect(actionTops).toHaveLength(4);
+    expect(Math.max(...actionTops) - Math.min(...actionTops)).toBeLessThanOrEqual(4);
 
     expect(errors).toEqual([]);
   });
@@ -138,9 +145,40 @@ test.describe('Papers index and Context Folding editorial essay', () => {
       }
 
       const licenses = page.getByTestId('paper-licenses');
-      await expect(licenses).toContainText('PolyForm Noncommercial 1.0.0 + Commercial License');
+      await expect(licenses).toContainText('PolyForm Noncommercial 1.0.0');
+      await expect(licenses).toContainText('Commercial License');
+      await expect(
+        licenses.locator('a[href="https://polyformproject.org/licenses/noncommercial/1.0.0"]'),
+      ).toBeVisible();
       await expect(licenses).toContainText('CC BY 4.0');
       await expect(page.locator('.paper-bibtex')).toContainText('10.5281/zenodo.25174623');
+
+      // Hyphen width regression check: tabular-nums must NOT widen hyphens inside text captions
+      const hyphenRatio = await page.evaluate(() => {
+        const cap = document.querySelector('.concept-cap');
+        const prose = document.querySelector('.paper-essay-prose p');
+        if (!cap || !prose) return 1;
+        const measure = (target: Element, text: string) => {
+          const cs = getComputedStyle(target);
+          const span = document.createElement('span');
+          span.textContent = text;
+          span.style.fontFamily = cs.fontFamily;
+          span.style.fontSize = '16px';
+          span.style.fontVariantNumeric = cs.fontVariantNumeric;
+          span.style.fontFeatureSettings = cs.fontFeatureSettings;
+          span.style.visibility = 'hidden';
+          span.style.position = 'fixed';
+          document.body.appendChild(span);
+          const w = span.getBoundingClientRect().width;
+          span.remove();
+          return w;
+        };
+        const wCap = measure(cap, 'CF-Count-Realloc');
+        const wProse = measure(prose, 'CF-Count-Realloc');
+        return wCap / wProse;
+      });
+      expect(hyphenRatio).toBeGreaterThan(0.95);
+      expect(hyphenRatio).toBeLessThan(1.05);
 
       // Zero horizontal overflow
       const metrics = await page.evaluate(() => ({
@@ -318,12 +356,13 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       'https://jjhdigital.com/papers/context-folding',
     );
 
-    // All 5 conceptual animations render settled SSR SVG content without JavaScript
+    // All 5 conceptual animations render settled SSR SVG content and hide inert playback controls without JavaScript
     for (const id of CONCEPT_FIG_IDS) {
       const fig = page.getByTestId(`concept-fig-${id}`);
       await expect(fig).toBeVisible();
       await expect(fig).toHaveAttribute('data-anim-state', 'settled');
       await expect(fig.locator('.concept-svg-wide svg')).toBeVisible();
+      await expect(fig.locator('.concept-controls')).not.toBeVisible();
     }
 
     // All 4 ConfirmatoryLedger N=64 panels are visible sequentially without JS

@@ -16,29 +16,29 @@ export const SNAPSHOT_RESTORE_SPEC: ConceptTimelineSpec = {
   rest: 8.7,
   beats: [
     {
-      label: 'Fold once (21.6 MiB)',
+      label: 'Fold once',
       start: 0.0,
       end: 2.85,
       caption:
-        'Fold once (21.6 MiB). A shared 4K document prefix folds once into a 21.581 MiB checkpoint of exemplar KV tensors, integer counts, and frozen beta.',
+        'A shared 4K document prefix folds once into a 21.581 MiB checkpoint of exemplar KV tensors, integer counts, and frozen beta.',
     },
     {
-      label: '18-26 ms restore',
+      label: 'Fast restore',
       start: 2.9,
       end: 5.75,
       caption:
-        '18-26 ms restore. Restoring the checkpoint takes 18 to 26 ms, cutting amortized 8-question time to first token from 9.22 s to 4.65 s (1.98x).',
+        'Restoring the checkpoint takes 18 to 26 ms, cutting amortized 8-question time to first token from 9.22 s to 4.65 s (1.98x) for CF-Count-Realloc.',
     },
     {
-      label: '32/32 bit-exact',
+      label: 'Bit-exact parity',
       start: 5.8,
       end: 8.7,
       caption:
-        '32/32 bit-exact. Restored checkpoints reproduced direct folded logits and generated tokens bit for bit across all 32 verification checks.',
+        'Restored checkpoints reproduced direct folded logits and generated tokens bit for bit across all 32 verification checks.',
     },
   ],
   figcaption:
-    'Figure 5. Millisecond prefix snapshot reuse on Qwen2.5-3B at 4K (21.581 MiB retained state; 43.163 MiB with rollback snapshot; uncompressed Full KV TTFT 1.60 s).',
+    'Figure 5. Millisecond prefix snapshot reuse on Qwen2.5-3B at 4K in the Python reference harness (21.581 MiB retained; 43.163 MiB with rollback; Full KV TTFT 1.60 s; 1-question reuse slower for Realloc, 12.94 s vs. 13.09 s for CF-Phase).',
   ariaLabel:
     'Prefix snapshot workflow folding a 144.0 MiB 4K prefix into a 21.581 MiB checkpoint, restoring in 18 to 26 ms across 8 questions, and verifying 32 of 32 bit-exact parity checks.',
 };
@@ -52,7 +52,7 @@ function SnapshotRestoreWide({ t }: { t: number }) {
 
   return (
     <svg
-      viewBox="0 0 680 244"
+      viewBox="0 0 680 248"
       width="100%"
       role="img"
       aria-label={SNAPSHOT_RESTORE_SPEC.ariaLabel}
@@ -70,7 +70,6 @@ function SnapshotRestoreWide({ t }: { t: number }) {
         Qwen2.5-3B · RTX 3060
       </text>
 
-      {/* Folding bridge */}
       <line
         x1={194}
         y1={57}
@@ -79,16 +78,11 @@ function SnapshotRestoreWide({ t }: { t: number }) {
         stroke="var(--homepage-accent)"
         strokeWidth={1.5}
       />
-      <polygon
-        points="246,53 254,57 246,61"
-        fill="var(--homepage-accent)"
-        opacity={b1}
-      />
+      <polygon points="246,53 254,57 246,61" fill="var(--homepage-accent)" opacity={b1} />
       <text x={222} y={46} textAnchor="middle" className="csvg-sub" opacity={b1}>
         fold once
       </text>
 
-      {/* Center Registration Block */}
       <g opacity={0.25 + 0.75 * b1}>
         <rect
           x={256}
@@ -113,7 +107,7 @@ function SnapshotRestoreWide({ t }: { t: number }) {
         </text>
       </g>
 
-      {/* Beat 2: 4 Question Rays fanning out */}
+      {/* Beat 2: 4 Question Rays */}
       <g opacity={b2}>
         {QUESTIONS.map((q, idx) => {
           const y = 24 + idx * 20;
@@ -171,32 +165,26 @@ function SnapshotRestoreWide({ t }: { t: number }) {
       </g>
 
       {/* Beat 3: Bit-Exact Parity Register */}
-      <line x1={16} y1={194} x2={664} y2={194} className="csvg-hairline" />
+      <line x1={16} y1={196} x2={664} y2={196} className="csvg-hairline" />
       <g opacity={0.18 + 0.82 * b3}>
-        <rect
-          x={16}
-          y={204}
-          width={18}
-          height={18}
-          fill="var(--homepage-accent)"
-        />
+        <rect x={16} y={208} width={18} height={18} fill="var(--homepage-accent)" />
         <path
-          d="M 20 213 L 24 217 L 30 209"
+          d="M 20 217 L 24 221 L 30 213"
           fill="none"
           stroke="var(--homepage-background)"
           strokeWidth={2}
         />
-        <text x={44} y={217} className="csvg-accent-num">
+        <text x={44} y={221} className="csvg-accent-num">
           32/32 bit-exact logits &amp; tokens
         </text>
-        <text x={44} y={233} className="csvg-sub">
+        <text x={44} y={238} className="csvg-sub">
           Direct folded digest == Restored snapshot digest
         </text>
-        <text x={664} y={217} textAnchor="end" className="csvg-mono-muted">
+        <text x={664} y={221} textAnchor="end" className="csvg-mono-muted">
           Full KV TTFT ref: 1.60 s
         </text>
-        <text x={664} y={233} textAnchor="end" className="csvg-sub">
-          (1-question snapshot is slower)
+        <text x={664} y={238} textAnchor="end" className="csvg-sub">
+          1-Q reuse: Realloc slower; CF-Phase 12.94 vs. 13.09 s
         </text>
       </g>
     </svg>
@@ -210,13 +198,12 @@ function SnapshotRestoreNarrow({ t }: { t: number }) {
 
   return (
     <svg
-      viewBox="0 0 342 392"
+      viewBox="0 0 342 396"
       width="100%"
       role="img"
       aria-label={SNAPSHOT_RESTORE_SPEC.ariaLabel}
       className="concept-svg"
     >
-      {/* Top: 4K Prefix -> Saved Snapshot */}
       <rect x={12} y={12} width={144} height={66} className="csvg-slot" />
       <text x={20} y={30} className="csvg-eyebrow">
         4K PREFIX
@@ -258,7 +245,6 @@ function SnapshotRestoreNarrow({ t }: { t: number }) {
         </text>
       </g>
 
-      {/* Beat 2: Restore pulses & bars */}
       <g opacity={0.2 + 0.8 * b2}>
         <line x1={12} y1={94} x2={330} y2={94} className="csvg-hairline" />
         <text x={12} y={114} className="csvg-eyebrow">
@@ -302,7 +288,6 @@ function SnapshotRestoreNarrow({ t }: { t: number }) {
         </text>
       </g>
 
-      {/* Beat 3: Parity check */}
       <line x1={12} y1={298} x2={330} y2={298} className="csvg-hairline" />
       <g opacity={0.18 + 0.82 * b3}>
         <rect x={12} y={312} width={18} height={18} fill="var(--homepage-accent)" />
@@ -316,10 +301,10 @@ function SnapshotRestoreNarrow({ t }: { t: number }) {
           32/32 bit-exact parity
         </text>
         <text x={12} y={350} className="csvg-sub">
-          Logits &amp; tokens match direct folded run
+          Full KV ref: 1.60 s · 1-Q Realloc slower
         </text>
-        <text x={12} y={372} className="csvg-mono-muted">
-          Full KV TTFT ref: 1.60 s (1-Q reuse slower)
+        <text x={12} y={372} className="csvg-sub">
+          1-Q CF-Phase: 12.94 s reuse vs. 13.09 s fresh
         </text>
       </g>
     </svg>

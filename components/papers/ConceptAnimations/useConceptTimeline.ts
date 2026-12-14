@@ -201,11 +201,12 @@ export function useConceptTimeline(spec: ConceptTimelineSpec): UseConceptTimelin
     if (node && typeof IntersectionObserver !== 'undefined') {
       observer = new IntersectionObserver(
         (entries) => {
-          const entry = entries[0];
+          const entry = entries[entries.length - 1];
           if (!entry) return;
-          isIntersectingRef.current = entry.isIntersecting;
+          const meetsRatio = entry.isIntersecting && entry.intersectionRatio >= 0.35;
+          isIntersectingRef.current = meetsRatio;
 
-          if (entry.isIntersecting) {
+          if (meetsRatio) {
             if (reducedMotionRef.current) return;
             if (!hasAutoPlayedRef.current && !document.hidden) {
               hasAutoPlayedRef.current = true;
@@ -213,12 +214,12 @@ export function useConceptTimeline(spec: ConceptTimelineSpec): UseConceptTimelin
             } else if (animStateRef.current === 'offscreen' && !document.hidden) {
               startPlayback(tRef.current, targetEndRef.current);
             }
-          } else if (rafRef.current !== null) {
+          } else if (!entry.isIntersecting && rafRef.current !== null) {
             stopRaf();
             setAnimStateSynced('offscreen');
           }
         },
-        { threshold: 0.35 },
+        { threshold: [0, 0.35] },
       );
       observer.observe(node);
     }

@@ -37,8 +37,14 @@ export const RELEASE_STATUS =
 export const PAPER_LICENSES = {
   code: {
     label: 'PolyForm Noncommercial 1.0.0 + Commercial License',
+    shortLabel: 'PolyForm Noncommercial 1.0.0',
     detail: `Code and reference harness. Commercial licensing inquiries: ${site.email}.`,
-    url: 'https://polyformproject.org/licenses/noncommercial/1.0.0/',
+    url: 'https://polyformproject.org/licenses/noncommercial/1.0.0',
+  },
+  commercial: {
+    label: 'Commercial License',
+    detail: `Commercial licensing inquiries: ${site.email}.`,
+    url: `mailto:${site.email}`,
   },
   manuscript: {
     label: 'CC BY 4.0',

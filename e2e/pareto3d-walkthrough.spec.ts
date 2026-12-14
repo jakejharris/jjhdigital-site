@@ -275,19 +275,27 @@ test.describe('Animated 3D Pareto 4-beat walkthrough', () => {
     expect(await caption.innerText()).not.toMatch(UNICODE_DASH_RE);
     await expect(inspector).toContainText('CF-Count-Realloc (default)');
     await page.waitForTimeout(200);
-    expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
+    expect((await visibleLabelIds(page)).sort()).toEqual([
+      'cf_count_realloc',
+      'cf_count_realloc_noreplay',
+      'full_kv',
+    ]);
     await expect(frame.locator('.p3d-frontier-handle')).toHaveCSS('opacity', '1');
     await assertZeroClippingAndOverflow(page);
     expect(await measureRafDelta(page, 500)).toBe(0);
 
-    // Beat 3 (Explore all): settled canonical Hero 3D, Replay button, 0 idle rAF
+    // Beat 3 (Explore all): settled canonical Hero 3D, Replay button, auto-opened Explore controls, 0 idle rAF
     await page.locator('[data-walkthrough-btn="3"]').click();
     await expect(stage).toHaveAttribute('data-walkthrough-step', '3');
     await expect(stage).toHaveAttribute('data-walkthrough-state', 'settled', { timeout: 4_000 });
-    await expect(caption).toContainText('Interactive explorer');
+    await expect(caption).toContainText('Explore all');
     await expect(playBtn).toContainText('Replay');
+    await expect(page.getByTestId('pareto-explore-controls')).toHaveAttribute('open', '');
     await page.waitForTimeout(200);
-    expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
+    const beat3Labels = await visibleLabelIds(page);
+    expect(beat3Labels).toContain('full_kv');
+    expect(beat3Labels).toContain('cf_count_realloc');
+    expect(beat3Labels.length).toBeGreaterThan(2);
     await assertZeroClippingAndOverflow(page);
     expect(await measureRafDelta(page, 500)).toBe(0);
 
@@ -328,7 +336,7 @@ test.describe('Animated 3D Pareto 4-beat walkthrough', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'false');
 
-    // Dataset switching updates walkthrough captions dynamically
+    // Dataset switching updates walkthrough captions dynamically (confirmatory tab + More benchmarks select)
     await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_4k_confirm"]').click();
     await expect(stage).toHaveAttribute('data-walkthrough-step', '3');
     await expect(stage).toHaveAttribute('data-walkthrough-state', 'settled');
@@ -341,6 +349,10 @@ test.describe('Animated 3D Pareto 4-beat walkthrough', () => {
     await expect(stage).toHaveAttribute('data-walkthrough-state', 'paused', { timeout: 4_000 });
     await expect(caption).toContainText('21.58 MiB');
     expect(await caption.innerText()).not.toMatch(UNICODE_DASH_RE);
+    await assertZeroClippingAndOverflow(page);
+
+    await page.getByTestId('more-benchmarks-select').selectOption('qwen2_5_3b_16k');
+    await expect(stage).toHaveAttribute('data-walkthrough-step', '3');
     await assertZeroClippingAndOverflow(page);
 
     expect(errors).toEqual([]);

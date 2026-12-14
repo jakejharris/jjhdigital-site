@@ -19,7 +19,10 @@ import {
   type WalkthroughLifecycleState,
   type WalkthroughStepIndex,
 } from './pareto3d-engine';
-import { getWalkthroughSteps } from './pareto3d-walkthrough';
+import {
+  formatMib,
+  getWalkthroughSteps,
+} from './pareto3d-walkthrough';
 import type { Pareto3DClientProps } from './Pareto3DClient';
 import styles from './Pareto3DWalkthrough.module.css';
 
@@ -157,12 +160,16 @@ export default function Pareto3DFigure({
   const [walkthroughFocusPoint, setWalkthroughFocusPoint] = useState<ParetoPoint | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [activePalette, setActivePalette] = useState<number>(0);
+  const [exploreOpen, setExploreOpen] = useState<boolean>(!autoWalkthrough);
 
-  const walkthroughSteps = useMemo(
-    () => getWalkthroughSteps(datasetKey, activeDataset, datasetKeys.length),
-    [datasetKey, activeDataset, datasetKeys.length],
+  const confirmatoryDatasetKeys = useMemo(
+    () => datasetKeys.filter((k) => data.datasets[k]?.status === 'confirmatory_locked'),
+    [datasetKeys, data.datasets],
   );
-  const activeWalkthroughStepCopy = walkthroughSteps[walkthroughStep] ?? walkthroughSteps[3];
+  const archiveDatasetKeys = useMemo(
+    () => datasetKeys.filter((k) => data.datasets[k]?.status !== 'confirmatory_locked'),
+    [datasetKeys, data.datasets],
+  );
 
   const optionalVariants = useMemo(
     () => activeDataset.points.filter((pt) => OPTIONAL_CF_VARIANT_IDS.includes(pt.id)),
@@ -181,6 +188,12 @@ export default function Pareto3DFigure({
     [optionalVariants, enabledVariants],
   );
 
+  const walkthroughSteps = useMemo(
+    () => getWalkthroughSteps(datasetKey, activeDataset, datasetKeys.length, visiblePoints),
+    [datasetKey, activeDataset, datasetKeys.length, visiblePoints],
+  );
+  const activeWalkthroughStepCopy = walkthroughSteps[walkthroughStep] ?? walkthroughSteps[3];
+
   // Deterministic decode sweep counters per control / metric readout
   const [presetTick, setPresetTick] = useState(0);
   const [labelsTick, setLabelsTick] = useState(0);
@@ -190,6 +203,8 @@ export default function Pareto3DFigure({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const variantsWrapRef = useRef<HTMLDivElement | null>(null);
+  const variantsBtnRef = useRef<HTMLButtonElement | null>(null);
+  const confirmTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const popoverCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const engineRef = useRef<Pareto3DEngineHandle | null>(null);
@@ -251,6 +266,9 @@ export default function Pareto3DFigure({
           setWalkthroughStep(step);
           setWalkthroughState(lifecycle);
           setWalkthroughFocusPoint(focusPt);
+          if (step === 3 && (lifecycle === 'settled' || lifecycle === 'reduced')) {
+            setExploreOpen(true);
+          }
         },
         onStateChange: (nextState) => {
           setPreset(nextState.preset);
@@ -341,7 +359,10 @@ export default function Pareto3DFigure({
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setVariantsMenuOpen(false);
+      if (e.key === 'Escape') {
+        setVariantsMenuOpen(false);
+        variantsBtnRef.current?.focus({ preventScroll: true });
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -517,91 +538,88 @@ export default function Pareto3DFigure({
 
   return (
     <section className="specimen-figure" aria-label="Interactive 3D Pareto Frontier">
-      {/* Top Specimen Bar: Benchmark (Model & Context) selector + Paper palette switcher */}
-      <div className="specimen-bar">
-        <div className="specimen-bar-group specimen-bar-datasets">
-          <div className="specimen-bar-meta">
-            <span className="specimen-bar-label" id="benchmark-selector-label">
-              Benchmark · Model &amp; Context
-            </span>
-            <span className="specimen-bar-sub">
-              {activeDataset.status === 'confirmatory_locked'
-                ? `Confirmatory · ${activeDataset.sampleCount ?? 64} items/task`
-                : activeDataset.points.some((p) => p.id.startsWith('cf2_'))
-                  ? `Full baseline field · ${activeDataset.points.length} methods · ${activeDataset.sampleCount ?? 24} items/task`
-                  : `Scaling archive · ${activeDataset.sampleCount ?? 24} items/task`}
-            </span>
-          </div>
-          <div
-            className="specimen-datasets"
-            role={datasetKeys.length > 1 ? 'tablist' : undefined}
-            aria-labelledby="benchmark-selector-label"
-          >
-            {datasetKeys.length === 1 ? (
-              <span className="specimen-dataset-badge">
-                <span className="voxel-dot" aria-hidden="true" />
-                <span>{activeDataset.label}</span>
-              </span>
-            ) : (
-              datasetKeys.map((key) => {
-                const ds = data.datasets[key];
-                const isActive = key === datasetKey;
-                const isConfirm = ds.status === 'confirmatory_locked';
-                const isCfv2 = isConfirm || ds.points.some((p) => p.id.startsWith('cf2_'));
-                const tierClass = isConfirm ? 'is-cfv2 is-confirm' : isCfv2 ? 'is-cfv2' : 'is-cfv1';
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    data-dataset={key}
-                    data-series={isConfirm ? 'confirm' : isCfv2 ? 'cfv2' : 'cfv1'}
-                    aria-selected={isActive}
-                    title={ds.label}
-                    className={`specimen-btn ${tierClass}${isActive ? ' is-active' : ''}`}
-                    onClick={(e) => {
-                      handleDatasetSwitch(key);
-                      const reduced =
-                        typeof window !== 'undefined' &&
-                        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-                      e.currentTarget.scrollIntoView({
-                        behavior: reduced ? 'auto' : 'smooth',
-                        inline: 'nearest',
-                        block: 'nearest',
-                      });
-                    }}
-                  >
-                    <DecodeText
-                      text={shortDatasetLabel(key, ds.label)}
-                      mode="control"
-                      trigger={isActive ? datasetTick : 0}
-                    />
-                  </button>
-                );
-              })
-            )}
-          </div>
+      {/* Figure 4 Title & Caption Above Controls */}
+      <div className={styles.figureHeader}>
+        <p className={styles.figureTitle}>
+          <strong>{figureLabel}.</strong> Interactive 3D memory-quality Pareto grid comparing KV
+          compression (x), exact retrieval (y), and distributed aggregation (z). Drag to orbit,
+          scroll or pinch to zoom, or click any pillar or the frontier ridge to inspect tradeoffs.
+        </p>
+      </div>
+
+      {/* Compact Top Bar: 3 Confirmatory Underline Tabs + Development/Archive Select (<= ~54px desktop) */}
+      <div className={styles.compactTopBar}>
+        <div
+          className={styles.confirmTabs}
+          role="tablist"
+          aria-label="Confirmatory N=64 benchmark datasets"
+        >
+          {confirmatoryDatasetKeys.map((key, idx) => {
+            const ds = data.datasets[key];
+            const isActive = key === datasetKey;
+            return (
+              <button
+                key={key}
+                ref={(el) => {
+                  confirmTabRefs.current[idx] = el;
+                }}
+                type="button"
+                role="tab"
+                data-dataset={key}
+                data-series="confirm"
+                aria-selected={isActive}
+                tabIndex={isActive || (!confirmatoryDatasetKeys.includes(datasetKey) && idx === 0) ? 0 : -1}
+                title={ds.label}
+                className={
+                  isActive ? `${styles.confirmTab} ${styles.confirmTabActive}` : styles.confirmTab
+                }
+                onClick={() => handleDatasetSwitch(key)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    const dir = e.key === 'ArrowRight' ? 1 : -1;
+                    const nextIdx =
+                      (idx + dir + confirmatoryDatasetKeys.length) % confirmatoryDatasetKeys.length;
+                    const nextKey = confirmatoryDatasetKeys[nextIdx];
+                    handleDatasetSwitch(nextKey);
+                    confirmTabRefs.current[nextIdx]?.focus();
+                  }
+                }}
+              >
+                <DecodeText
+                  text={shortDatasetLabel(key, ds.label)}
+                  mode="control"
+                  trigger={isActive ? datasetTick : 0}
+                />
+              </button>
+            );
+          })}
         </div>
 
-        <div className="specimen-bar-group specimen-bar-papers">
-          <span className="specimen-bar-label">Paper</span>
-          <div className="specimen-papers" role="group" aria-label="Drafting paper palette">
-            {PAPER_PREVIEWS.map((paper) => {
-              const isActive = activePalette === paper.index;
-              return (
-                <button
-                  key={paper.index}
-                  type="button"
-                  className={isActive ? 'specimen-paper-btn is-active' : 'specimen-paper-btn'}
-                  aria-pressed={isActive}
-                  onClick={() => handlePaperSwitch(paper.index)}
-                >
-                  {paper.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {archiveDatasetKeys.length > 0 && (
+          <label className={styles.moreBenchmarksWrap}>
+            <span className={styles.moreBenchmarksLabel}>More benchmarks</span>
+            <select
+              aria-label="Development sweeps and scaling archive datasets"
+              data-testid="more-benchmarks-select"
+              className={styles.moreBenchmarksSelect}
+              value={archiveDatasetKeys.includes(datasetKey) ? datasetKey : ''}
+              onChange={(e) => {
+                if (e.target.value) handleDatasetSwitch(e.target.value);
+              }}
+            >
+              <option value="">Development sweeps &amp; archive ({archiveDatasetKeys.length})</option>
+              {archiveDatasetKeys.map((key) => {
+                const ds = data.datasets[key];
+                return (
+                  <option key={key} value={key}>
+                    {shortDatasetLabel(key, ds.label)}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        )}
       </div>
 
       {/* 3D Drafting Viewport */}
@@ -659,7 +677,7 @@ export default function Pareto3DFigure({
                 <div className="p3d-mp-metric">
                   <dt>Live KV RAM</dt>
                   <dd>
-                    {popoverPoint.memMib.toFixed(1)} MiB
+                    {formatMib(popoverPoint.memMib)} MiB
                     {popoverPctFull && (
                       <span className="p3d-mp-sub">{popoverPctFull} of Full KV</span>
                     )}
@@ -741,21 +759,14 @@ export default function Pareto3DFigure({
                   type="button"
                   data-walkthrough-btn={item.step}
                   aria-pressed={isActive}
+                  aria-label={`Step ${item.indexLabel}: ${item.buttonLabel}`}
                   className={
                     isActive
                       ? `${styles.walkthroughStepBtn} ${styles.walkthroughStepBtnActive}`
                       : styles.walkthroughStepBtn
                   }
-                  onClick={(e) => {
+                  onClick={() => {
                     handleWalkthroughStep(item.step);
-                    const reduced =
-                      typeof window !== 'undefined' &&
-                      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-                    e.currentTarget.scrollIntoView({
-                      behavior: reduced ? 'auto' : 'smooth',
-                      inline: 'nearest',
-                      block: 'nearest',
-                    });
                   }}
                 >
                   <span className={styles.walkthroughStamp} aria-hidden="true">
@@ -780,7 +791,7 @@ export default function Pareto3DFigure({
             onClick={handleWalkthroughPlayToggle}
           >
             <WalkthroughActionIcon action={playButtonAction} />
-            <span>{playButtonLabel}</span>
+            <span className={styles.walkthroughPlayText}>{playButtonLabel}</span>
           </button>
         </div>
 
@@ -789,144 +800,180 @@ export default function Pareto3DFigure({
           data-testid="pareto-walkthrough-caption"
           aria-live="polite"
         >
+          <span className={styles.walkthroughCaptionLead}>
+            {activeWalkthroughStepCopy.indexLabel}. {activeWalkthroughStepCopy.buttonLabel}:
+          </span>{' '}
           {activeWalkthroughStepCopy.caption}
         </p>
       </div>
 
-      {/* Controls Bar (all >= 44px touch targets, 1px hairline, tactile press-down) */}
-      <div className="specimen-controls" role="toolbar" aria-label="3D figure controls">
-        <div className="specimen-control-group" role="group" aria-label="Camera presets">
-          {PRESETS.map((item) => {
-            const isActive = preset === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-preset={item.id}
-                aria-pressed={isActive}
-                className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
-                onClick={() => handlePreset(item.id)}
-              >
-                <DecodeText
-                  text={item.label}
-                  mode="control"
-                  trigger={isActive ? presetTick : 0}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="specimen-control-group" role="group" aria-label="Figure options">
-          {optionalVariants.length > 0 && (
-            <div className="specimen-variants-wrap" ref={variantsWrapRef}>
-              <button
-                type="button"
-                data-testid="toggle-cf-variants"
-                aria-haspopup="menu"
-                aria-expanded={variantsMenuOpen}
-                className={
-                  enabledVariantsInDatasetCount > 0 || variantsMenuOpen
-                    ? 'specimen-btn is-active'
-                    : 'specimen-btn'
-                }
-                onClick={() => setVariantsMenuOpen((open) => !open)}
-              >
-                {enabledVariantsInDatasetCount === 0
-                  ? 'CF Variants: Main'
-                  : `CF Variants: +${enabledVariantsInDatasetCount}`}
-              </button>
-              {variantsMenuOpen && (
-                <div
-                  className="specimen-variants-menu"
-                  role="menu"
-                  data-testid="cf-variants-menu"
-                  aria-label="Toggle Context Folding variants"
-                >
+      {/* Collapsible Explore Controls (closed during Beats 1-3, auto-opens on Beat 4 Explore all) */}
+      <details
+        className={styles.exploreDetails}
+        data-testid="pareto-explore-controls"
+        open={exploreOpen}
+        onToggle={(e) => {
+          setExploreOpen((e.currentTarget as HTMLDetailsElement).open);
+        }}
+      >
+        <summary className={styles.exploreSummary}>Explore controls (camera, variants &amp; paper)</summary>
+        <div className={styles.exploreBody}>
+          <div className="specimen-controls" role="toolbar" aria-label="3D figure controls">
+            <div className="specimen-control-group" role="group" aria-label="Camera presets">
+              {PRESETS.map((item) => {
+                const isActive = preset === item.id;
+                return (
                   <button
+                    key={item.id}
                     type="button"
-                    role="menuitem"
-                    data-testid="cf-variants-toggle-all"
-                    className="specimen-variants-master"
-                    onClick={handleToggleAllVariants}
+                    data-preset={item.id}
+                    aria-pressed={isActive}
+                    className={isActive ? 'specimen-btn is-active' : 'specimen-btn'}
+                    onClick={() => handlePreset(item.id)}
                   >
-                    {enabledVariantsInDatasetCount === optionalVariants.length
-                      ? 'Show main CF only'
-                      : `Show all ${optionalVariants.length} CF variants`}
+                    <DecodeText
+                      text={item.label}
+                      mode="control"
+                      trigger={isActive ? presetTick : 0}
+                    />
                   </button>
-                  <div className="specimen-variants-list">
-                    {optionalVariants.map((pt) => {
-                      const checked = enabledVariants.includes(pt.id);
-                      return (
-                        <button
-                          key={pt.id}
-                          type="button"
-                          role="menuitemcheckbox"
-                          aria-checked={checked}
-                          data-variant-id={pt.id}
-                          className={
-                            checked
-                              ? 'specimen-variant-item is-checked'
-                              : 'specimen-variant-item'
-                          }
-                          onClick={() => handleToggleVariant(pt.id)}
-                        >
-                          <span className="specimen-variant-check" aria-hidden="true">
-                            {checked ? '✓' : ''}
-                          </span>
-                          <span className="specimen-variant-name">{shortPointName(pt)}</span>
-                          <span className="specimen-variant-meta">
-                            {pt.retr.toFixed(1)}% R · {pt.agg.toFixed(1)}% A
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                );
+              })}
+            </div>
+
+            <div className="specimen-control-group" role="group" aria-label="Figure options">
+              {optionalVariants.length > 0 && (
+                <div className="specimen-variants-wrap" ref={variantsWrapRef}>
+                  <button
+                    ref={variantsBtnRef}
+                    type="button"
+                    data-testid="toggle-cf-variants"
+                    aria-haspopup="menu"
+                    aria-expanded={variantsMenuOpen}
+                    className={
+                      enabledVariantsInDatasetCount > 0 || variantsMenuOpen
+                        ? 'specimen-btn is-active'
+                        : 'specimen-btn'
+                    }
+                    onClick={() => setVariantsMenuOpen((open) => !open)}
+                  >
+                    {enabledVariantsInDatasetCount === 0
+                      ? 'CF Variants: Main'
+                      : `CF Variants: +${enabledVariantsInDatasetCount}`}
+                  </button>
+                  {variantsMenuOpen && (
+                    <div
+                      className="specimen-variants-menu"
+                      role="menu"
+                      data-testid="cf-variants-menu"
+                      aria-label="Toggle Context Folding variants"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="cf-variants-toggle-all"
+                        className="specimen-variants-master"
+                        onClick={handleToggleAllVariants}
+                      >
+                        {enabledVariantsInDatasetCount === optionalVariants.length
+                          ? 'Show main CF only'
+                          : `Show all ${optionalVariants.length} CF variants`}
+                      </button>
+                      <div className="specimen-variants-list">
+                        {optionalVariants.map((pt) => {
+                          const checked = enabledVariants.includes(pt.id);
+                          return (
+                            <button
+                              key={pt.id}
+                              type="button"
+                              role="menuitemcheckbox"
+                              aria-checked={checked}
+                              data-variant-id={pt.id}
+                              className={
+                                checked
+                                  ? 'specimen-variant-item is-checked'
+                                  : 'specimen-variant-item'
+                              }
+                              onClick={() => handleToggleVariant(pt.id)}
+                            >
+                              <span className="specimen-variant-check" aria-hidden="true">
+                                {checked ? '✓' : ''}
+                              </span>
+                              <span className="specimen-variant-name">{shortPointName(pt)}</span>
+                              <span className="specimen-variant-meta">
+                                {pt.retr.toFixed(1)}% R · {pt.agg.toFixed(1)}% A
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
+
+              <button
+                type="button"
+                data-testid="toggle-labels"
+                data-label-mode={labelMode}
+                aria-pressed={labelMode !== 'off'}
+                aria-label={`Method labels: ${LABEL_MODE_NAME[labelMode]}. Click to cycle.`}
+                className={`${labelMode !== 'off' ? 'specimen-btn is-active' : 'specimen-btn'} ${styles.hoverOnlyControl}`}
+                onClick={handleToggleLabels}
+              >
+                <DecodeText
+                  text={LABEL_MODE_TEXT[labelMode]}
+                  mode="control"
+                  trigger={labelsTick}
+                />
+              </button>
+
+              <button
+                type="button"
+                data-testid="toggle-auto-orbit"
+                aria-pressed={autoOrbit}
+                className={autoOrbit ? 'specimen-btn is-active' : 'specimen-btn'}
+                onClick={handleToggleOrbit}
+              >
+                <DecodeText
+                  text={autoOrbit ? 'Orbit: On' : 'Orbit: Off'}
+                  mode="control"
+                  trigger={orbitTick}
+                />
+              </button>
+
+              <button
+                type="button"
+                data-testid="reset-view"
+                className="specimen-btn"
+                onClick={handleReset}
+              >
+                Reset
+              </button>
             </div>
-          )}
+          </div>
 
-          <button
-            type="button"
-            data-testid="toggle-labels"
-            data-label-mode={labelMode}
-            aria-pressed={labelMode !== 'off'}
-            aria-label={`Method labels: ${LABEL_MODE_NAME[labelMode]}. Click to cycle.`}
-            className={labelMode !== 'off' ? 'specimen-btn is-active' : 'specimen-btn'}
-            onClick={handleToggleLabels}
-          >
-            <DecodeText
-              text={LABEL_MODE_TEXT[labelMode]}
-              mode="control"
-              trigger={labelsTick}
-            />
-          </button>
-
-          <button
-            type="button"
-            data-testid="toggle-auto-orbit"
-            aria-pressed={autoOrbit}
-            className={autoOrbit ? 'specimen-btn is-active' : 'specimen-btn'}
-            onClick={handleToggleOrbit}
-          >
-            <DecodeText
-              text={autoOrbit ? 'Orbit: On' : 'Orbit: Off'}
-              mode="control"
-              trigger={orbitTick}
-            />
-          </button>
-
-          <button
-            type="button"
-            data-testid="reset-view"
-            className="specimen-btn"
-            onClick={handleReset}
-          >
-            Reset
-          </button>
+          <div className={styles.explorePaperRow}>
+            <span className="specimen-bar-label">Paper</span>
+            <div className="specimen-papers" role="group" aria-label="Drafting paper palette">
+              {PAPER_PREVIEWS.map((paper) => {
+                const isActive = activePalette === paper.index;
+                return (
+                  <button
+                    key={paper.index}
+                    type="button"
+                    className={isActive ? 'specimen-paper-btn is-active' : 'specimen-paper-btn'}
+                    aria-pressed={isActive}
+                    onClick={() => handlePaperSwitch(paper.index)}
+                  >
+                    {paper.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      </div>
+      </details>
 
       {/* Pinned Metric Inspector Strip */}
       {displayedPoint && (
@@ -1002,9 +1049,9 @@ export default function Pareto3DFigure({
               <dt>Live KV RAM</dt>
               <dd data-testid="metric-mem">
                 <DecodeText
-                  text={`${displayedPoint.memMib.toFixed(1)} MiB`}
+                  text={`${formatMib(displayedPoint.memMib)} MiB`}
                   mode="metric"
-                  trigger={`${displayedPoint.memMib.toFixed(1)} MiB-${resetTick}`}
+                  trigger={`${formatMib(displayedPoint.memMib)} MiB-${resetTick}`}
                 />
               </dd>
             </div>
@@ -1064,14 +1111,6 @@ export default function Pareto3DFigure({
           {!activeGuide && <p className="specimen-inspector-note">{displayedPoint.note}</p>}
         </div>
       )}
-
-      <p className="specimen-caption">
-        <strong>{figureLabel}.</strong> Confirmatory (64 items/task) and full baseline-field 3D
-        Pareto grids. Matched-cap pillars fan slightly along X for legibility while all readouts
-        reflect exact values. Drag to orbit, pinch or scroll to zoom. Hover a pillar to reveal its
-        label, click a pillar to pin it, or click any floating label for full details. Hover or tap
-        the frontier ridge to read its tradeoffs.
-      </p>
     </section>
   );
 }

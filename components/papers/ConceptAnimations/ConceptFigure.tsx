@@ -29,6 +29,7 @@ export default function ConceptFigure({ spec, children }: ConceptFigureProps) {
   const isAtRest = !isRunning && t >= spec.rest - 0.02;
   const playLabel = isRunning ? 'Pause' : isAtRest ? 'Replay' : 'Play';
   const playGlyph = isRunning ? 'II' : isAtRest ? '↻' : '▶';
+  const activeBeat = spec.beats[activeStep];
 
   return (
     <figure
@@ -85,9 +86,13 @@ export default function ConceptFigure({ spec, children }: ConceptFigureProps) {
       </div>
 
       <p className="concept-cap" aria-live="polite" data-concept-caption="">
-        {spec.beats[activeStep].caption}
+        <span className="concept-cap-lead">{activeBeat.label}.</span> {activeBeat.caption}
       </p>
       <figcaption className="concept-figcaption">{spec.figcaption}</figcaption>
+
+      <noscript>
+        <style>{'.concept-controls { display: none; }'}</style>
+      </noscript>
     </figure>
   );
 }

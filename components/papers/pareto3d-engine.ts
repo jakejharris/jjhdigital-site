@@ -302,6 +302,7 @@ type PointEntry = {
   hoverMix: number;
   pillarScale: number;
   capScale: number;
+  pillarOpacity: number;
   footPadMix: number;
   pillarMaterials: THREE.MeshStandardMaterial[];
   edgeMaterials: THREE.LineBasicMaterial[];
@@ -431,10 +432,7 @@ export function mountPareto3DEngine(
 
   renderer.setPixelRatio(computePixelRatio(initWidth));
   renderer.setSize(initWidth, initHeight, false);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.enabled = false;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   canvasWrap.appendChild(renderer.domElement);
@@ -451,7 +449,7 @@ export function mountPareto3DEngine(
   if (isCoarsePointer || initWidth < 640) {
     renderer.domElement.style.touchAction = 'pan-y';
   }
-  controls.enableDamping = true;
+  controls.enableDamping = !prefersReducedMotion;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
   controls.minDistance = 10;
@@ -543,7 +541,10 @@ export function mountPareto3DEngine(
   wallBackGroup.add(wallBackMesh);
   stageGroup.add(wallBackGroup);
 
-  const xTicks = generateTicks(axX.min, axX.max, 1);
+  const xTicks = [1, 2, 4, 8].filter((v) => v >= axX.min && v <= axX.max);
+  if (xTicks.length < 2) {
+    xTicks.splice(0, xTicks.length, ...generateTicks(axX.min, axX.max, 2));
+  }
   const yStep = axY.max - axY.min > 70 ? 20 : 10;
   const zStep = axZ.max - axZ.min > 75 ? 20 : 10;
   const yTicks = generateTicks(axY.min, axY.max, yStep);
@@ -786,6 +787,14 @@ export function mountPareto3DEngine(
       fromCamera: CameraPose;
       toCamera: CameraPose;
     },
+    pausedStepTransition: null as null | {
+      remainingMs: number;
+      targetStep: WalkthroughStepIndex;
+      fromFrame: WalkthroughFrame;
+      toFrame: WalkthroughFrame;
+      fromCamera: CameraPose;
+      toCamera: CameraPose;
+    },
     camAnim: null as null | {
       startTime: number;
       duration: number;
@@ -811,6 +820,7 @@ export function mountPareto3DEngine(
   let walkthroughReplayFromPose: CameraPose | null = null;
   let lastEmittedWalkthroughKey = '';
   let hitMeshes: THREE.Mesh[] = [];
+  let renderedPickMeshes: THREE.Object3D[] = [];
   const lingerTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const lingeringIds = new Set<string>();
   const lastLabelRects = new Map<string, ScreenRect>();
@@ -985,6 +995,7 @@ export function mountPareto3DEngine(
     }
     pointEntries = [];
     hitMeshes = [];
+    renderedPickMeshes = [];
     frontier = null;
     frontierSummary = null;
     frontierIds = new Set<string>();
@@ -1152,18 +1163,23 @@ export function mountPareto3DEngine(
         color: baseColor,
         roughness: 0.78,
         metalness: 0.04,
+        transparent: true,
+        opacity: 1,
       });
       const colEdgeMat = new THREE.LineBasicMaterial({
         color: outlineColor,
         transparent: true,
         opacity: isHero ? 0.55 : 0.32,
       });
+      colEdgeMat.userData.baseOpacity = isHero ? 0.55 : 0.32;
       pillarMaterials.push(colMat);
       edgeMaterials.push(colEdgeMat);
 
       const colInstanced = new THREE.InstancedMesh(segGeo, colMat, segCount);
-      colInstanced.castShadow = true;
-      colInstanced.receiveShadow = true;
+      colInstanced.userData.pointId = p.id;
+      colInstanced.castShadow = false;
+      colInstanced.receiveShadow = false;
+      renderedPickMeshes.push(colInstanced);
       const segMatrix = new THREE.Matrix4();
 
       const baseEdgePos = segEdgeGeo.attributes.position.array as Float32Array;
@@ -1208,18 +1224,23 @@ export function mountPareto3DEngine(
         color: baseColor,
         roughness: 0.62,
         metalness: 0.05,
+        transparent: true,
+        opacity: 1,
       });
       pillarMaterials.push(capMat);
       const capMesh = new THREE.Mesh(capGeo, capMat);
-      capMesh.castShadow = true;
-      capMesh.receiveShadow = true;
+      capMesh.userData.pointId = p.id;
+      capMesh.castShadow = false;
+      capMesh.receiveShadow = false;
       capGroup.add(capMesh);
+      renderedPickMeshes.push(capMesh);
 
       const capEdgeMat = new THREE.LineBasicMaterial({
         color: outlineColor,
         transparent: true,
         opacity: isHero ? 0.85 : 0.58,
       });
+      capEdgeMat.userData.baseOpacity = isHero ? 0.85 : 0.58;
       edgeMaterials.push(capEdgeMat);
       capGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(capGeo), capEdgeMat));
 
@@ -1231,6 +1252,7 @@ export function mountPareto3DEngine(
           transparent: true,
           opacity: 0.72,
         });
+        cageMat.userData.baseOpacity = 0.72;
         edgeMaterials.push(cageMat);
         capGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(cageGeo), cageMat));
         heroPointPos = new THREE.Vector3(wx, wy, wz);
@@ -1276,7 +1298,7 @@ export function mountPareto3DEngine(
       const cueEl = document.createElement('span');
       cueEl.className = 'p3d-label-cue';
       cueEl.setAttribute('aria-hidden', 'true');
-      cueEl.textContent = '↗\uFE0E';
+      cueEl.textContent = 'View in table';
       rowEl.append(swatchEl, nameEl, cueEl);
 
       const metaEl = document.createElement('span');
@@ -1354,6 +1376,7 @@ export function mountPareto3DEngine(
         hoverMix: 0,
         pillarScale: 1,
         capScale: 1,
+        pillarOpacity: 1,
         footPadMix: 1,
         pillarMaterials,
         edgeMaterials,
@@ -1478,16 +1501,19 @@ export function mountPareto3DEngine(
   function captureCurrentWalkthroughFrame(): WalkthroughFrame {
     const pillarScales = new Map<string, number>();
     const capScales = new Map<string, number>();
+    const pillarOpacities = new Map<string, number>();
     const footPadMix = new Map<string, number>();
     for (const e of pointEntries) {
       pillarScales.set(e.point.id, e.pillarScale);
       capScales.set(e.point.id, e.capScale);
+      pillarOpacities.set(e.point.id, e.pillarOpacity);
       footPadMix.set(e.point.id, e.footPadMix);
     }
     return {
       step: state.walkthroughStep,
       pillarScales,
       capScales,
+      pillarOpacities,
       footPadMix,
       heroGuidesOpacity: state.heroGuidesOpacity,
       frontierReveal: state.frontierReveal,
@@ -1502,27 +1528,43 @@ export function mountPareto3DEngine(
       const e = pointEntries[i];
       const nextScale = frame.pillarScales.get(e.point.id) ?? RETRACTED_PILLAR_SCALE;
       const nextCap = frame.capScales.get(e.point.id) ?? RETRACTED_PILLAR_SCALE;
+      const nextOpacity = frame.pillarOpacities.get(e.point.id) ?? 1;
       const nextPad = frame.footPadMix.get(e.point.id) ?? 0;
       if (
         Math.abs(e.pillarScale - nextScale) > 1e-4 ||
         Math.abs(e.capScale - nextCap) > 1e-4 ||
+        Math.abs(e.pillarOpacity - nextOpacity) > 1e-4 ||
         Math.abs(e.footPadMix - nextPad) > 1e-4
       ) {
         geometryChanged = true;
       }
       e.pillarScale = nextScale;
       e.capScale = nextCap;
+      e.pillarOpacity = nextOpacity;
       e.footPadMix = nextPad;
 
       e.columnGroup.scale.set(1, nextScale, 1);
+      e.hitMesh.scale.set(1, Math.max(0.02, nextScale), 1);
       e.capGroup.position.y = e.targetHeight * nextScale;
       const hoverLift = nextScale >= 0.99 ? 1 + e.hoverMix * 0.18 : 1;
       e.capGroup.scale.setScalar(nextCap * hoverLift);
 
+      for (const mat of e.pillarMaterials) {
+        mat.opacity = nextOpacity;
+      }
+      for (const edgeMat of e.edgeMaterials) {
+        const baseOp =
+          typeof edgeMat.userData.baseOpacity === 'number'
+            ? edgeMat.userData.baseOpacity
+            : edgeMat.opacity;
+        edgeMat.opacity = baseOp * nextOpacity;
+      }
+
       const baseFootOp = e.isHero ? 0.34 : 0.22;
       const footHover = nextScale >= 0.99 ? e.hoverMix * 0.36 : 0;
       (e.footPad.material as THREE.MeshBasicMaterial).opacity =
-        RETRACTED_FOOTPAD_OPACITY + (baseFootOp - RETRACTED_FOOTPAD_OPACITY) * nextPad + footHover;
+        (RETRACTED_FOOTPAD_OPACITY + (baseFootOp - RETRACTED_FOOTPAD_OPACITY) * nextPad + footHover) *
+        nextOpacity;
     }
 
     state.heroGuidesOpacity = frame.heroGuidesOpacity;
@@ -1554,11 +1596,13 @@ export function mountPareto3DEngine(
     const wasNonSettled =
       state.walkthroughPlaying ||
       state.walkthroughStepTransition !== null ||
+      state.pausedStepTransition !== null ||
       state.walkthroughStep !== 3 ||
       state.walkthroughState === 'idle' ||
       state.walkthroughState === 'paused';
     state.walkthroughPlaying = false;
     state.walkthroughStepTransition = null;
+    state.pausedStepTransition = null;
     walkthroughReplayFromPose = null;
     state.walkthroughTimeSec = WALKTHROUGH_TOTAL_SEC;
     state.walkthroughStep = 3;
@@ -1589,7 +1633,6 @@ export function mountPareto3DEngine(
 
     hasAutoWalkthroughStarted = true;
     state.camAnim = null;
-    state.walkthroughStepTransition = null;
     state.autoOrbitEnabled = false;
     state.activePreset = 'hero';
     state.userHasOrbited = false;
@@ -1606,10 +1649,37 @@ export function mountPareto3DEngine(
       options.onHover?.(null, state.datasetKey);
     }
 
+    // Resume an interrupted manual step transition without skipping it.
+    if (state.walkthroughState === 'paused' && state.pausedStepTransition) {
+      const pausedTr = state.pausedStepTransition;
+      state.pausedStepTransition = null;
+      state.walkthroughStep = pausedTr.targetStep;
+      state.walkthroughFocusId = pausedTr.toFrame.focusPointId;
+      state.walkthroughState = 'playing';
+      state.walkthroughStepTransition = {
+        startTime: performance.now(),
+        duration: Math.max(80, pausedTr.remainingMs),
+        targetStep: pausedTr.targetStep,
+        fromFrame: pausedTr.fromFrame,
+        toFrame: pausedTr.toFrame,
+        fromCamera: pausedTr.fromCamera,
+        toCamera: pausedTr.toCamera,
+      };
+      updateCrosshair();
+      syncWalkthroughDomAndEmit(true);
+      scheduleRender();
+      return;
+    }
+
+    state.walkthroughStepTransition = null;
     const canResumePaused =
-      state.walkthroughState === 'paused' && state.walkthroughStep < 3;
+      state.walkthroughState === 'paused' &&
+      (state.walkthroughStep < 3 || state.walkthroughTimeSec < WALKTHROUGH_TOTAL_SEC - 0.02);
     if (canResumePaused) {
-      if (state.walkthroughTimeSec >= WALKTHROUGH_BEAT_SETTLE_TIMES[state.walkthroughStep] - 0.02) {
+      if (
+        state.walkthroughStep < 3 &&
+        state.walkthroughTimeSec >= WALKTHROUGH_BEAT_SETTLE_TIMES[state.walkthroughStep] - 0.02
+      ) {
         state.walkthroughTimeSec = WALKTHROUGH_BEAT_STARTS[state.walkthroughStep + 1];
       }
       walkthroughReplayFromPose = null;
@@ -1650,6 +1720,21 @@ export function mountPareto3DEngine(
 
   function pauseWalkthrough() {
     if (state.disposed) return;
+    if (state.walkthroughStepTransition) {
+      const tr = state.walkthroughStepTransition;
+      const elapsed = Math.max(0, performance.now() - tr.startTime);
+      const remainingMs = Math.max(0, tr.duration - elapsed);
+      if (remainingMs > 16) {
+        state.pausedStepTransition = {
+          remainingMs,
+          targetStep: tr.targetStep,
+          fromFrame: captureCurrentWalkthroughFrame(),
+          toFrame: tr.toFrame,
+          fromCamera: { pos: camera.position.clone(), target: controls.target.clone() },
+          toCamera: tr.toCamera,
+        };
+      }
+    }
     state.walkthroughPlaying = false;
     state.walkthroughStepTransition = null;
     walkthroughReplayFromPose = null;
@@ -1665,6 +1750,7 @@ export function mountPareto3DEngine(
     if (state.disposed) return;
     hasAutoWalkthroughStarted = true;
     state.walkthroughPlaying = false;
+    state.pausedStepTransition = null;
     state.camAnim = null;
     state.autoOrbitEnabled = false;
     state.activePreset = 'hero';
@@ -1882,7 +1968,12 @@ export function mountPareto3DEngine(
   function selectPoint(pointId: string | null) {
     if (
       pointId !== null &&
-      (state.walkthroughPlaying || state.walkthroughStepTransition || state.walkthroughState === 'idle')
+      (state.walkthroughPlaying ||
+        state.walkthroughStepTransition ||
+        state.pausedStepTransition ||
+        state.walkthroughStep < 3 ||
+        state.walkthroughState === 'idle' ||
+        state.walkthroughState === 'paused')
     ) {
       settleWalkthroughForInteraction(false);
     }
@@ -2060,13 +2151,19 @@ export function mountPareto3DEngine(
     pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointerNDC, camera);
 
-    const hits = raycaster.intersectObjects(hitMeshes, false);
-    const pillar =
-      hits.find((hit) => {
-        const pid = hit.object.userData.pointId as string;
-        const entry = pointEntries.find((e) => e.point.id === pid);
-        return Boolean(entry && entry.pillarScale >= WALKTHROUGH_CALLOUT_SCALE_THRESHOLD);
-      }) ?? null;
+    const isRevealedHit = (hit: THREE.Intersection) => {
+      const pid = hit.object.userData.pointId as string;
+      const entry = pointEntries.find((en) => en.point.id === pid);
+      return Boolean(entry && entry.pillarScale >= WALKTHROUGH_CALLOUT_SCALE_THRESHOLD);
+    };
+
+    // Prioritize exact intersections against actual rendered voxel caps and columns first;
+    // fall back to expanded invisible hitboxes only if no rendered geometry was hit.
+    const exactHits = raycaster.intersectObjects(renderedPickMeshes, false);
+    const exactPillar = exactHits.find(isRevealedHit) ?? null;
+    const fallbackHits = exactPillar ? [] : raycaster.intersectObjects(hitMeshes, false);
+    const pillar = exactPillar ?? fallbackHits.find(isRevealedHit) ?? null;
+
     const coarse = e.pointerType !== 'mouse';
     const ridge =
       frontier && state.frontierReveal >= 0.99
@@ -2085,7 +2182,9 @@ export function mountPareto3DEngine(
     pointerDownPos = { x: e.clientX, y: e.clientY };
     state.camAnim = null;
     pauseAutoOrbit(6500);
-    scheduleRender();
+    if (!prefersReducedMotion) {
+      scheduleRender();
+    }
   };
 
   const onPointerMove = (e: PointerEvent) => {
@@ -2095,14 +2194,21 @@ export function mountPareto3DEngine(
         if (
           state.walkthroughPlaying ||
           state.walkthroughStepTransition ||
+          state.pausedStepTransition ||
           state.walkthroughState === 'idle'
         ) {
           settleWalkthroughForInteraction(false);
         }
       }
       pauseAutoOrbit(6500);
-      state.dampingFrames = 3;
-      scheduleRender();
+      if (prefersReducedMotion) {
+        state.dampingFrames = 0;
+        controls.update();
+        renderNowSync();
+      } else {
+        state.dampingFrames = 3;
+        scheduleRender();
+      }
       return;
     }
     if (e.pointerType === 'touch') return;
@@ -2117,8 +2223,14 @@ export function mountPareto3DEngine(
     const wasDragging = isDragging;
     isDragging = false;
     if (wasDragging) {
-      state.dampingFrames = 3;
-      scheduleRender();
+      if (prefersReducedMotion) {
+        state.dampingFrames = 0;
+        controls.update();
+        renderNowSync();
+      } else {
+        state.dampingFrames = 3;
+        scheduleRender();
+      }
     }
     if (Math.hypot(dx, dy) < 6 && canvasWrap.contains(e.target as Node)) {
       const pick = pickAtEvent(e);
@@ -2202,6 +2314,15 @@ export function mountPareto3DEngine(
   const onHandleClick = (e: MouseEvent) => {
     e.stopPropagation();
     if (!frontier) return;
+    if (
+      state.walkthroughPlaying ||
+      state.walkthroughStepTransition ||
+      state.pausedStepTransition ||
+      state.walkthroughState === 'idle' ||
+      state.walkthroughState === 'paused'
+    ) {
+      settleWalkthroughForInteraction(false);
+    }
     setFrontierPinned(state.frontierPinned ? null : frontier.midpoint);
   };
 
@@ -2209,25 +2330,38 @@ export function mountPareto3DEngine(
     if (
       state.walkthroughPlaying ||
       state.walkthroughStepTransition ||
+      state.pausedStepTransition ||
       state.walkthroughState === 'idle'
     ) {
       settleWalkthroughForInteraction(false);
     }
     state.camAnim = null;
     pauseAutoOrbit(6000);
-    state.dampingFrames = 3;
-    scheduleRender();
+    if (prefersReducedMotion) {
+      state.dampingFrames = 0;
+      controls.update();
+      renderNowSync();
+    } else {
+      state.dampingFrames = 3;
+      scheduleRender();
+    }
   };
 
   const onControlStart = () => {
     state.camAnim = null;
     pauseAutoOrbit(6500);
-    state.dampingFrames = 3;
-    scheduleRender();
+    if (!prefersReducedMotion) {
+      state.dampingFrames = 3;
+      scheduleRender();
+    }
   };
 
   const onControlChange = () => {
-    state.needsRender = true;
+    if (prefersReducedMotion) {
+      renderNowSync();
+    } else {
+      state.needsRender = true;
+    }
   };
 
   canvasWrap.addEventListener('pointerdown', onPointerDown);
@@ -2800,7 +2934,15 @@ export function mountPareto3DEngine(
               isLingering ||
               isFocused ||
               isPopoverTarget
-            : isAnchor || isPinned || isHovered || isLingering || isFocused || isPopoverTarget;
+            : !isMobile && !state.userHasOrbited && state.activePreset === 'hero'
+              ? walkthroughAnchors.beatCalloutIds[3].includes(id) ||
+                isAnchor ||
+                isPinned ||
+                isHovered ||
+                isLingering ||
+                isFocused ||
+                isPopoverTarget
+              : isAnchor || isPinned || isHovered || isLingering || isFocused || isPopoverTarget;
 
       if (!shouldShow) {
         setEntryHidden(e);
@@ -2827,13 +2969,13 @@ export function mountPareto3DEngine(
       let oy = -lh * 0.85 - 14;
       if (e.isHero) {
         ox = isMobile
-          ? lw * 0.28 + 14
+          ? lw * 0.34 + 16
           : state.activePreset === 'side'
             ? -18
             : state.activePreset === 'front'
               ? -12
-              : 10;
-        oy = isMobile ? -lh - 28 : -lh - 42;
+              : lw * 0.54 + 26;
+        oy = isMobile ? -lh - 28 : -lh - 34;
       } else if (e.isOracle) {
         ox = isMobile
           ? -lw * 0.45
@@ -3311,15 +3453,17 @@ export function mountPareto3DEngine(
       if (state.frontierMix === frontierTarget) shadowDirty = true;
     }
 
-    if (state.dampingFrames > 0) {
+    if (state.dampingFrames > 0 && !prefersReducedMotion) {
       state.dampingFrames -= 1;
       keepGoing = true;
+    } else if (prefersReducedMotion) {
+      state.dampingFrames = 0;
     }
 
     const controlsChanged = controls.update();
     if (snapControlsAfterStep) {
       controls.update();
-    } else if (controlsChanged) {
+    } else if (controlsChanged && !prefersReducedMotion) {
       keepGoing = true;
     }
 
@@ -3394,13 +3538,16 @@ export function mountPareto3DEngine(
 
   const intersectionObserver = new IntersectionObserver(
     (entries) => {
-      const nextIntersecting = entries.some((en) => en.isIntersecting);
-      state.isIntersecting = nextIntersecting;
-      if (!nextIntersecting) {
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      const meetsRatio = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+      state.isIntersecting = entry.isIntersecting;
+      if (!entry.isIntersecting) {
         cancelPendingRaf();
         return;
       }
       if (
+        meetsRatio &&
         state.isVisible &&
         !hasAutoWalkthroughStarted &&
         autoWalkthroughEnabled &&
@@ -3415,7 +3562,7 @@ export function mountPareto3DEngine(
         scheduleRender();
       }
     },
-    { threshold: 0.25 },
+    { threshold: [0, 0.25] },
   );
   intersectionObserver.observe(root);
 
@@ -3444,12 +3591,14 @@ export function mountPareto3DEngine(
 
   const onReducedMotionChange = (ev: MediaQueryListEvent) => {
     prefersReducedMotion = ev.matches;
+    controls.enableDamping = !prefersReducedMotion;
     if (prefersReducedMotion) {
       hasAutoWalkthroughStarted = true;
       state.autoOrbitEnabled = false;
       state.camAnim = null;
       state.walkthroughPlaying = false;
       state.walkthroughStepTransition = null;
+      state.pausedStepTransition = null;
       walkthroughReplayFromPose = null;
       state.dampingFrames = 0;
       cancelPendingRaf();

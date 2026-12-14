@@ -77,11 +77,11 @@ const archivedCfv1Entries = archiveDatasetEntries.filter(
 
 const CFV2_SECTION_META: Record<string, { title: string; note: string }> = {
   qwen2_5_3b: {
-    title: 'Full baseline sweep: 4K (16 methods)',
+    title: 'Development baseline sweep: 4K (16 methods)',
     note: 'Development split · Qwen2.5-3B (GQA 8:1) · 16 methods · 24 items/task · Full KV 144.4 MiB.',
   },
   qwen2_5_3b_16k: {
-    title: 'Full baseline sweep: 16K (12 methods)',
+    title: 'Development baseline sweep: 16K (12 methods)',
     note: 'Development split · Qwen2.5-3B (GQA 8:1) · 12 methods · 12 items/task · Full KV 576.5 MiB.',
   },
 };
@@ -292,12 +292,15 @@ export default function ContextFoldingPaperPage() {
                   className="paper-artifact-link"
                   data-artifact-slot="pdf"
                 >
-                  <span>PDF (Zenodo)</span>
+                  <span>PDF</span>
                   <span className="voxel-arrow" aria-hidden="true">
                     {'↗\uFE0E'}
                   </span>
                 </a>
               )}
+              <span className="paper-artifact-sep" aria-hidden="true">
+                ·
+              </span>
               {ZENODO_DOI_URL && (
                 <a
                   href={ZENODO_DOI_URL}
@@ -306,12 +309,15 @@ export default function ContextFoldingPaperPage() {
                   className="paper-artifact-link"
                   data-artifact-slot="zenodo"
                 >
-                  <span>DOI 10.5281/zenodo.25174623</span>
+                  <span>DOI</span>
                   <span className="voxel-arrow" aria-hidden="true">
                     {'↗\uFE0E'}
                   </span>
                 </a>
               )}
+              <span className="paper-artifact-sep" aria-hidden="true">
+                ·
+              </span>
               {CODE_REPO_URL && (
                 <a
                   href={CODE_REPO_URL}
@@ -320,7 +326,7 @@ export default function ContextFoldingPaperPage() {
                   className="paper-artifact-link"
                   data-artifact-slot="code"
                 >
-                  <span>GitHub Repository</span>
+                  <span>GitHub</span>
                   <span className="voxel-arrow" aria-hidden="true">
                     {'↗\uFE0E'}
                   </span>
@@ -344,21 +350,15 @@ export default function ContextFoldingPaperPage() {
                 exemplars that keep their true rotary phases, stores calibrated integer token counts
                 (<var className="paper-math-var">m</var>
                 <sub>j</sub>) so attention reflects repetition, and budgets a compact raw token-ID
-                ring (3 bytes/token) inside the exact same per-session byte cap to reopen specific
+                ring (3 bytes/token) inside the same per-session byte cap to reopen specific
                 passages on demand.
-              </p>
-              <p>
-                On Qwen2.5-3B-Instruct at 16K context (576.0 MiB uncompressed BF16), Context Folding
-                fits all retained KV tensors, quantization scales, count metadata, head statistics,
-                and the verbatim replay ring inside a strict{' '}
-                <strong>12.5% (71.99 MiB, 8.00x)</strong> per-session cap with zero weight updates.
               </p>
             </div>
 
             <ol className="paper-findings" aria-label="Key findings">
               <li>
                 <a href="#folding" className="paper-finding-link">
-                  Real-token exemplars and calibrated counts beat eviction without replay.
+                  Real-token exemplars and calibrated counts beat eviction without replay (H5).
                 </a>{' '}
                 At an 8x (12.5%) byte cap on 16K Qwen2.5-3B with replay disabled on both sides,
                 CF-Count-Realloc leads H2O-Q4 by <strong>+17.86 pp</strong> on four-task M4C (0.547
@@ -366,34 +366,48 @@ export default function ContextFoldingPaperPage() {
               </li>
               <li>
                 <a href="#replay" className="paper-finding-link">
-                  Transactional verbatim replay recovers exact needles inside the same byte cap.
+                  Folding plus bounded verbatim replay lifts 16K RULER-6 by +13.24 pp (H6).
                 </a>{' '}
-                Dedicating 3L + 16 bytes to a bounded token-ID ring and debiting survivor counts on
-                swap lifts 16K RULER-6 by <strong>+13.24 pp</strong> over replay-free KeyDiff (p
-                <sub>Holm</sub> = 0.00006) and recovers <strong>62/64 (0.969)</strong> needles vs.{' '}
-                <strong>59/64 (0.922)</strong> for Full KV (exploratory; Fig. 3).
+                Combining folded representation and the 3L + 16 B raw token-ID ring inside the same
+                byte cap beats replay-free KeyDiff by <strong>+13.24 pp</strong> (p<sub>Holm</sub> =
+                0.00006; +1.3 pp descriptive vs. matched-replay H2O-Q4 + Replay) and recovers{' '}
+                <strong>62/64 (0.969)</strong> needles vs. <strong>59/64 (0.922)</strong> for Full
+                KV on 16K Core (exploratory; Fig. 3).
               </li>
               <li>
                 <a href="#pareto-frontier" className="paper-finding-link">
-                  Context Folding advances the 3D memory-quality Pareto frontier.
+                  Three-axis memory-quality tradeoffs across confirmatory and development suites.
                 </a>{' '}
-                Across locked 18/18-shard confirmatory N=64 suites (4K at 15% cap, 16K at 12.5% cap)
-                and 16-method baseline sweeps, Context Folding dominates eviction, 2-bit
-                quantization, and cosine-merging baselines across compression, retrieval, and
-                aggregation (Fig. 4).
+                In descriptive 3D comparisons of compression, retrieval, and aggregation, Context
+                Folding leads matched-cap eviction and merging baselines on 16K confirmatory and
+                16-method development sweeps, while 4K confirmatory Qwen2.5-3B leaves both
+                CF-Count-Realloc (78.9% retrieval, 77.7% aggregation) and H2O-Q4 + Replay (81.3%
+                retrieval, 52.3% aggregation) nondominated (Fig. 4).
               </li>
               <li>
                 <a href="#serving" className="paper-finding-link">
-                  Folded prefixes restore bit-for-bit in 18-26 ms and lift 16-session serving
-                  capacity 6.4x.
+                  Reference prefix snapshots restore in 18-26 ms; a separate ERNIE CUDA engine lifts
+                  session capacity 6.4x.
                 </a>{' '}
-                Saved folded prefixes reproduce tokens bit-for-bit across 32/32 checks (1.98x-2.46x
-                faster amortized TTFT across 8 questions; Fig. 5), and in CF-ERNIE-Unified on four
-                DGX Sparks (TP=4), raise the 16-session context cap from 40,960 to 262,144 tokens (
-                <strong>6.4x</strong>) with <strong>+20-39%</strong> faster 4-way decode-window
-                throughput (Fig. 6).
+                In the Python reference harness, saved 4K folded prefixes reproduce tokens
+                bit-for-bit across 32/32 checks (1.98x-2.46x faster amortized TTFT over 8 questions;
+                Fig. 5). Separately, in our C++/CUDA MLA engine serving ERNIE-5.5 on four DGX Sparks
+                (TP=4), Context Folding raises the configured 16-session cap from 40,960 to 262,144
+                tokens (<strong>6.4x</strong>) with <strong>+20-39%</strong> faster 4-way
+                decode-window throughput; prefix snapshots, calibrated folding, and raw-ID replay
+                are not yet fused in that serving path (Fig. 6).
               </li>
             </ol>
+
+            <div className="paper-essay-prose paper-post-findings">
+              <p>
+                On Qwen2.5-3B-Instruct at 16K context (576.0 MiB uncompressed BF16), the strict
+                12.5% per-session target cap is <strong>72.00 MiB</strong>. CF-Count-Realloc fits
+                all retained KV tensors, quantization scales, slot metadata, head statistics, and
+                the 49,168-byte raw token-ID replay ring into a nominal allocation of{' '}
+                <strong>71.99 MiB (8.00x)</strong> with zero weight updates.
+              </p>
+            </div>
           </header>
 
           {/* Chapter 1 */}
@@ -416,14 +430,15 @@ export default function ContextFoldingPaperPage() {
               </p>
               <p>
                 To keep every comparison honest, Context Folding enforces an{' '}
-                <strong>all-buffer per-session byte ledger</strong>: one strict cap (15% of BF16
-                Full KV at 4K = 6.67x; 12.5% at 16K = 8.00x) accounts for retained KV tensors,
-                quantization scales, slot metadata, head statistics, and the verbatim replay log
-                together. We report retained state, active state plus optional rollback snapshot,
-                compaction scratch, and simultaneous peak VRAM separately while process overhead
-                sits outside the session cap. Because a Layer-0 sensitivity audit showed 6.4x higher
-                logit-MAE sensitivity than later layers, Layer 0 stays in BF16 while deeper layers
-                store 4-bit Hadamard (RHT-Q4) leaders.
+                <strong>all-buffer per-session byte ledger</strong>: one strict target cap (15% of
+                BF16 Full KV at 4K = 6.67x; 12.5% = 72.00 MiB at 16K, where CF-Count-Realloc
+                allocates 71.99 MiB = 8.00x) accounts for retained KV tensors, quantization scales,
+                slot metadata, head statistics, and the 49,168-byte verbatim replay ring together.
+                We report retained state, active state plus optional rollback snapshot, compaction
+                scratch, and simultaneous peak VRAM separately while process overhead sits outside
+                the session cap. Because a 3-bit TurboQuant diagnostic at a 30% cap showed 6.4x
+                higher Layer-0 logit-MAE sensitivity than later layers, Layer 0 stays in BF16 while
+                deeper layers store 4-bit Hadamard (RHT-Q4) leaders.
               </p>
             </div>
             <KvMemoryWallAnim />
@@ -442,15 +457,15 @@ export default function ContextFoldingPaperPage() {
                 Two common compression families break under query-blind evaluation. Eviction methods
                 (H2O, SnapKV, StreamingLLM) permanently discard tokens needed for frequency counting
                 or unforeseen questions. Vector-merging methods (KVMerger at 18.3% 16K macro, D2O at
-                21.2% 16K macro) average keys at distinct RoPE angles, causing phase cancellation
-                that erases dot-product fidelity.
+                21.2% 16K macro on the development sweep) average keys at distinct RoPE angles,
+                causing phase cancellation that erases dot-product fidelity.
               </p>
               <p>
                 Context Folding clusters similar tokens, retains{' '}
                 <strong>one real token&apos;s KV</strong> per group so its rotary phase remains
                 exact, and records an integer token count{' '}
                 <var className="paper-math-var">m</var>
-                <sub>j</sub> &gt;= 1. Each retained slot receives a calibrated attention bias:
+                <sub>j</sub> ≥ 1. Each retained slot receives a calibrated attention bias:
               </p>
             </div>
 
@@ -472,7 +487,7 @@ export default function ContextFoldingPaperPage() {
                 <sub>
                   <var>j</var>
                 </sub>{' '}
-                - 1) <span className="paper-eq-fn">exp</span>(
+                − 1) <span className="paper-eq-fn">exp</span>(
                 <var>β</var>
                 <sub>
                   <var>h</var>
@@ -496,7 +511,7 @@ export default function ContextFoldingPaperPage() {
                   <sub>
                     <var>j</var>
                   </sub>{' '}
-                  - 1) <span className="paper-eq-fn">exp</span>(
+                  − 1) <span className="paper-eq-fn">exp</span>(
                   <var>β</var>
                   <sub>
                     <var>h</var>
@@ -514,14 +529,14 @@ export default function ContextFoldingPaperPage() {
                 <sub>j</sub> = 1 always yields zero bias; <var className="paper-math-var">β</var>
                 <sub>h</sub> = 0 recovers <span className="paper-eq-fn">log</span>(
                 <var className="paper-math-var">m</var>
-                <sub>j</sub>)). Cutting metadata from 44 B/slot (CF-Phase) to 24 B/slot
-                (CF-Count-Realloc) frees about 7% more standard-layer KV slots and recovers 88.8% of
-                CF-Phase&apos;s output-L2 error reduction over log(n) (0.2840 to 0.2360 vs. 0.2299
-                on a four-document trace) in roughly half the wall time. Because CF-Phase ran at
-                2.02x summed wall time across 256 solo GB10 pairs (median generation TTFT 86.39s vs.
-                41.99s = 2.06x), missing both the prespecified 2.0x H4 latency gate and Holm
-                threshold (p<sub>Holm</sub> = 0.1153), the gate retained CF-Count-Realloc as the
-                default (<code>KEEP_COUNT_REALLOC</code>).
+                <sub>j</sub>)). On a frozen four-document trace, count calibration (CF-Count)
+                recovered 88.8% of CF-Phase&apos;s output-L2 error reduction over log(n) (0.2840 to
+                0.2360 vs. 0.2299), and reallocating the saved metadata from 44 B/slot to 24 B/slot
+                (CF-Count-Realloc) freed about 7% more standard-layer KV slots and reached 0.2236 on
+                its own trajectory in roughly half the runtime. Because CF-Phase ran at 2.02x summed
+                runtime across 256 matched pairs (median generation TTFT 86.39 s vs. 41.99 s =
+                2.06x), missing both the prespecified 2.0x H4 latency gate and Holm threshold (p
+                <sub>Holm</sub> = 0.1153), CF-Count-Realloc remained the default.
               </p>
               <p>
                 For Layer 0, <strong>CF-Witness</strong> adds a zero-byte reciprocal-neighbor
@@ -536,7 +551,7 @@ export default function ContextFoldingPaperPage() {
             <aside className="paper-takeaway" aria-label="H5 no-replay isolation result">
               <span className="paper-callout-eyebrow">Confirmatory H5 · No-Replay Isolation</span>
               <p className="paper-takeaway-body">
-                With replay disabled on both sides at the 12.5% (8x) cap on 16K Qwen2.5-3B,
+                With replay disabled on both sides at the 12.5% (72.00 MiB) cap on 16K Qwen2.5-3B,
                 CF-Count-Realloc reaches <strong>0.547 M4C</strong> (0.844 FWE aggregation) vs.{' '}
                 <strong>0.368</strong> for H2O-Q4: a <strong>+17.86 pp</strong> gain (95% CI
                 [+12.10, +23.66], p<sub>raw</sub> = 0.00001, p<sub>Holm</sub> = 0.00006).
@@ -555,62 +570,74 @@ export default function ContextFoldingPaperPage() {
             <div className="paper-essay-prose">
               <p>
                 Calibrated counts preserve global repetition structure, yet exact quotes, IDs, and
-                rare needles still require verbatim tokens. Inside the exact same per-session byte
-                cap, a fixed-size ring stores raw token IDs at 3 bytes per token (3
+                rare needles still require verbatim tokens. Inside the same per-session byte cap, a
+                fixed-size ring stores raw token IDs at 3 bytes per token (3
                 <var className="paper-math-var">L</var> + 16 bytes for{' '}
-                <var className="paper-math-var">L</var> tokens, O(
-                <var className="paper-math-var">L</var>) coverage up to the ring capacity). When a
-                query matches a stored span, the planner verifies every KV head before mutating live
-                cache state:
+                <var className="paper-math-var">L</var> tokens, or 49,168 bytes at 16K). When a
+                query matches a stored span, let <var className="paper-math-var">K</var> be the
+                accepted insertions plus split replacements; the planner verifies every KV head
+                before mutating live cache state:
               </p>
             </div>
 
             <div
               className="paper-eq"
               role="math"
-              aria-label="K less than or equal to M minus P minus U and K less than or equal to M minus 1, with the sum over j of m sub j equal to L"
+              aria-label="K less than or equal to M minus P minus U and K less than or equal to M minus 1, with the sum over j of m sub j equal to N folded"
             >
               <div className="paper-eq-wide">
-                <var>K</var> &lt;= <var>M</var> - <var>P</var> - <var>U</var>
+                <var>K</var> ≤ <var>M</var> − <var>P</var> − <var>U</var>
                 <span className="paper-eq-gap">and</span>
-                <var>K</var> &lt;= <var>M</var> - 1,<span className="paper-eq-gap">Σ</span>
-                <sub>
-                  <var>j</var>
-                </sub>{' '}
+                <var>K</var> ≤ <var>M</var> − 1,
+                <span className="paper-eq-sep" aria-hidden="true" />
+                <span className="paper-eq-sigma">
+                  Σ
+                  <sub>
+                    <var>j</var>
+                  </sub>
+                </span>
                 <var>m</var>
                 <sub>
                   <var>j</var>
                 </sub>{' '}
-                = <var>L</var>
+                = <var>N</var>
+                <sub>folded</sub>
               </div>
               <div className="paper-eq-narrow">
                 <div>
-                  <var>K</var> &lt;= <var>M</var> - <var>P</var> - <var>U</var>{' '}
-                  <span className="paper-eq-gap">and</span> <var>K</var> &lt;= <var>M</var> - 1
+                  <var>K</var> ≤ <var>M</var> − <var>P</var> − <var>U</var>{' '}
+                  <span className="paper-eq-gap">and</span> <var>K</var> ≤ <var>M</var> − 1
                 </div>
                 <div>
-                  Σ
-                  <sub>
-                    <var>j</var>
-                  </sub>{' '}
+                  <span className="paper-eq-sigma">
+                    Σ
+                    <sub>
+                      <var>j</var>
+                    </sub>
+                  </span>
                   <var>m</var>
                   <sub>
                     <var>j</var>
                   </sub>{' '}
-                  = <var>L</var>
+                  = <var>N</var>
+                  <sub>folded</sub>
                 </div>
               </div>
             </div>
 
             <div className="paper-essay-prose">
               <p>
-                Across <var className="paper-math-var">M</var> occupied slots,{' '}
+                Across <var className="paper-math-var">M</var> occupied folded slots,{' '}
                 <var className="paper-math-var">P</var> pinned anchors, and{' '}
-                <var className="paper-math-var">U</var> protected split sources, at least one slot
-                always survives. Displaced slots fold into survivors, and each reopened verbatim
-                singleton (<var className="paper-math-var">m</var> = 1) debits 1 count from a
-                surviving group so total integer multiplicity stays exact in every head (while donor
-                ancestry and continuous attention mass remain approximate).
+                <var className="paper-math-var">U</var> protected split sources, at least one folded
+                slot always survives. Occupied victim slots fold their counts into survivors first,
+                and each reopened verbatim singleton (<var className="paper-math-var">m</var> = 1)
+                debits 1 count from a surviving group in the same atomic transaction so total
+                integer multiplicity across the folded store stays equal to{' '}
+                <var className="paper-math-var">N</var>
+                <sub>folded</sub> in every head (excluding separately retained attention sinks and
+                the local window, while donor ancestry and continuous attention mass remain
+                approximate).
               </p>
             </div>
 
@@ -619,11 +646,12 @@ export default function ContextFoldingPaperPage() {
             <aside className="paper-takeaway" aria-label="H6 RULER-6 and 16K Needle results">
               <span className="paper-callout-eyebrow">Confirmatory H6 &amp; Exploratory Needle</span>
               <p className="paper-takeaway-body">
-                On 16K RULER-6 at the 8x cap, replay-enabled CF-Count-Realloc leads replay-free
-                KeyDiff by <strong>+13.24 pp</strong> (0.503 vs. 0.370, p<sub>Holm</sub> = 0.00006),
-                while CF-Witness+Val leads compressed methods at <strong>0.531</strong> (83.1% of
-                Full KV 0.639). On 16K Core Needle (exploratory), CF-Count-Realloc recovers{' '}
-                <strong>62/64 (0.969)</strong> needles at 8x compression vs.{' '}
+                On 16K RULER-6 at the 8x cap, CF-Count-Realloc with replay beats replay-free KeyDiff
+                by <strong>+13.24 pp</strong> (0.503 vs. 0.370, p<sub>Holm</sub> = 0.00006), a joint
+                gain from folded representation and verbatim replay (+1.3 pp descriptive over
+                matched-replay H2O-Q4 + Replay at 0.490). CF-Witness+Val leads compressed methods at{' '}
+                <strong>0.531</strong> (83.1% of Full KV 0.639), and on 16K Core Needle
+                (exploratory) CF-Count-Realloc recovers <strong>62/64 (0.969)</strong> needles vs.{' '}
                 <strong>59/64 (0.922)</strong> for Full KV.
               </p>
             </aside>
@@ -641,18 +669,22 @@ export default function ContextFoldingPaperPage() {
               <p>
                 Compression only matters when exact retrieval and distributed aggregation survive
                 together. We evaluate compression ratio (x), exact retrieval (y), and distributed
-                aggregation (z) across six prespecified, hash-frozen hypotheses (H1-H6, 18/18 locked
-                shards, N=64 items per task, 100,000 paired stratified bootstrap and sign-flip
-                draws, familywise Holm-Bonferroni alpha = 0.05).
+                aggregation (z) across six prespecified, hash-frozen confirmatory hypotheses (H1-H6,
+                18/18 locked shards, N=64 items per task, 100,000 paired stratified bootstrap and
+                sign-flip draws, familywise Holm-Bonferroni alpha = 0.05), alongside separate
+                development baseline sweeps.
               </p>
               <p>
-                Alongside the two Holm-significant wins (H5 and H6), matched-replay contrasts against
-                H2O-Q4 + Replay produced positive nominal intervals at 16K (H1: +6.11 pp, p
-                <sub>raw</sub> = 0.0276, p<sub>Holm</sub> = 0.1102) and 4K (H2: +5.17 pp, p
-                <sub>raw</sub> = 0.0360, p<sub>Holm</sub> = 0.1102). On SmolLM2-1.7B Full MHA with
-                zero retuning (H3), CF-Count-Realloc retained 96.8% of Full KV M4C (0.572 vs. 0.591)
-                and tied H2O-Q4 + Replay to three decimals (0.572 vs. 0.572, p<sub>Holm</sub> =
-                0.9892) while leading on 3 of 4 tasks with 0.23 lower unrounded perplexity.
+                The two Holm-significant wins are H5 (no-replay representation at 16K) and H6 (16K
+                RULER-6 vs. replay-free KeyDiff). Matched-replay contrasts against H2O-Q4 + Replay
+                produced positive nominal intervals at 16K (H1: +6.11 pp, p<sub>raw</sub> = 0.0276,
+                p<sub>Holm</sub> = 0.1102) and 4K (H2: +5.17 pp, p<sub>raw</sub> = 0.0360, p
+                <sub>Holm</sub> = 0.1102), where both CF-Count-Realloc (78.9% retrieval, 77.7%
+                aggregation) and H2O-Q4 + Replay (81.3% retrieval, 52.3% aggregation) are
+                nondominated on the 3D plot. On SmolLM2-1.7B Full MHA with zero retuning (H3),
+                CF-Count-Realloc retained 96.8% of Full KV M4C (0.572 vs. 0.591) and tied H2O-Q4 +
+                Replay to three decimals (0.572 vs. 0.572, p<sub>Holm</sub> = 0.9892) while leading
+                on 3 of 4 tasks with 0.23 lower unrounded perplexity.
               </p>
             </div>
           </section>
@@ -678,7 +710,7 @@ export default function ContextFoldingPaperPage() {
             <div className="paper-archive-body">
               {primaryCfv2Entries.map(([key, ds]) => {
                 const meta = CFV2_SECTION_META[key];
-                const heading = meta?.title ?? `Full baseline sweep (${ds.label})`;
+                const heading = meta?.title ?? `Development baseline sweep (${ds.label})`;
                 const note =
                   meta?.note ?? `${ds.label} · Full KV ${ds.fullKvMib.toFixed(1)} MiB.`;
                 return renderResultsTable(key, ds, heading, note);
@@ -713,8 +745,9 @@ export default function ContextFoldingPaperPage() {
                 <strong>32/32 verification checks</strong>. Across eight questions on a shared
                 document, snapshot reuse lowers amortized time to first token from 9.22 s to 4.65 s
                 (<strong>1.98x</strong>) for CF-Count-Realloc and from 13.37 s to 5.44 s (
-                <strong>2.46x</strong>) for CF-Phase. Uncompressed Full KV remains faster at 1.60 s,
-                and single-question snapshotting is slower than fresh compressed prefill.
+                <strong>2.46x</strong>) for CF-Phase. Uncompressed Full KV remains faster at 1.60 s;
+                on a single question, snapshotting slowed CF-Count-Realloc, whereas CF-Phase
+                measured 12.94 s with reuse vs. 13.09 s fresh.
               </p>
             </div>
 
@@ -725,8 +758,9 @@ export default function ContextFoldingPaperPage() {
             </h3>
             <div className="paper-essay-prose">
               <p>
-                To test serving economics outside Python, we built <strong>CF-ERNIE-Unified</strong>{' '}
-                (build <code>{PRODUCTION_CASE_STUDY.buildRef}</code>) in our C++/CUDA fork of
+                Separately from the Python reference harness, we implemented{' '}
+                <strong>CF-ERNIE-Unified</strong> (build{' '}
+                <code>{PRODUCTION_CASE_STUDY.buildRef}</code>) in our C++/CUDA MLA fork of
                 KindlingAI&apos;s <code>gr8</code> engine serving{' '}
                 <a
                   href={PRODUCTION_CASE_STUDY.modelUrl}
@@ -737,27 +771,31 @@ export default function ContextFoldingPaperPage() {
                   {PRODUCTION_CASE_STUDY.model}
                 </a>{' '}
                 across four DGX Sparks (<code>TP=4</code>, <code>MTP=5</code>, <code>REUSE=1</code>,{' '}
-                <code>TP_SHARD_COMPACT=1</code>, <code>v2_calib=0</code>), excluding unrelated
-                serving optimizations to isolate Context Folding.
+                <code>TP_SHARD_COMPACT=1</code>, <code>v2_calib=0</code>). Prefix snapshots,
+                calibrated folding, and raw-ID replay from the Python reference harness have not yet
+                been fused into this CUDA serving path.
               </p>
               <p>
                 Across 16 configured session slots (<code>S=16</code>), the per-session context cap
                 rises <strong>6.4x</strong> from 40,960 to <strong>262,144 tokens</strong>, backed
                 by a 128K-token striped pinned-host recovery archive (2 GiB guard per Spark). At
                 four active requests (<code>C=4</code>), decode-window throughput rises{' '}
-                <strong>+39.0%</strong> at 15K (74.68 vs. 53.72 tok/s), <strong>+19.9%</strong> at
-                32K (57.51 vs. 47.98 tok/s), and <strong>+22.7%</strong> at 64K (38.44 vs. 31.34
-                tok/s), passing <strong>30/30 (100%)</strong> short-suite recall checks (16/16
-                needles at 15K <code>C=16</code> with +10.6% sum tok/s; 3/4 vs. 2/4 needles at 32K{' '}
-                <code>C=4</code>).
+                <strong>+39.0%</strong> at 15K (74.68 vs. 53.72 tok/s, 4/4 needles),{' '}
+                <strong>+19.9%</strong> at 32K (57.51 vs. 47.98 tok/s, 3/4 vs. 2/4 needles), and{' '}
+                <strong>+22.7%</strong> at 64K (38.44 vs. 31.34 tok/s, 1/4 vs. 1/4 needles). On the
+                separate short-suite aggregate (25 needle checks across 15K C=1/4/16 plus 5 fields
+                at 16K), CF passed <strong>30/30 (100%)</strong> checks, including 16/16 needles at
+                15K <code>C=16</code> (+10.6% sum tok/s).
               </p>
               <p>
-                Honest operating limits matter equally: at 15K-32K, end-to-end throughput including
-                prefill trailed stock BF16 by 4-6% and median TTFT rose 12-15%; at 15K{' '}
+                Operating limits and configuration details matter equally: the 32K and 64K matched
+                waves compared stock BF16 configured at <code>S=4 / 64K</code> against CF configured
+                at <code>S=16 / 262K</code> (one wave per arm). At 15K-32K, end-to-end throughput
+                including prefill trailed BF16 by 4-6% and median TTFT rose 12-15%; at 15K{' '}
                 <code>C=16</code>, decode-window throughput fell 3.3% (47.90 vs. 49.55 tok/s); at
-                64K <code>C=4</code>, both arms found 1/4 needles and unequal completions (512 vs.
-                460 tokens in 69.69 vs. 66.41 s) leave E2E throughput unranked; and BF16 ran an
-                extra <code>C=8</code> wave before 15K <code>C=16</code>.
+                64K <code>C=4</code>, unequal completions (512 vs. 460 tokens in 69.69 vs. 66.41 s)
+                leave E2E throughput unranked; and BF16 ran an extra <code>C=8</code> wave before
+                15K <code>C=16</code>.
               </p>
             </div>
 
@@ -784,9 +822,10 @@ export default function ContextFoldingPaperPage() {
                 ERNIE-5.5 matched waves vs. stock BF16
               </h3>
               <p className="paper-section-note">
-                At 15K C=16, all 16 needles returned and the sum of per-stream decode rates rose
-                10.6%. The separate 15K C=4 wave reached 74.68 vs. 53.72 tok/s (+39.0%) in the
-                decode window.
+                At 15K C=16 (CF S=16/262K vs. BF16 S=16/40K), all 16/16 needles returned and sum
+                decode throughput rose 10.6%. The separate 15K C=4 wave reached 74.68 vs. 53.72
+                tok/s (+39.0%, 4/4 needles). At 32K and 64K C=4, BF16 ran with S=4/64K vs. CF
+                S=16/262K (one wave per arm).
               </p>
             </div>
 
@@ -987,12 +1026,16 @@ export default function ContextFoldingPaperPage() {
                       rel="noopener noreferrer"
                       className="paper-protocol-link"
                     >
-                      <span>{PAPER_LICENSES.code.label}</span>
+                      <span>{PAPER_LICENSES.code.shortLabel}</span>
                       <span className="voxel-arrow" aria-hidden="true">
                         {'↗\uFE0E'}
                       </span>
                     </a>{' '}
-                    (commercial licensing inquiries: {site.email}).
+                    +{' '}
+                    <a href={PAPER_LICENSES.commercial.url} className="paper-protocol-link">
+                      <span>{PAPER_LICENSES.commercial.label}</span>
+                    </a>{' '}
+                    ({site.email}).
                   </p>
                   <p>
                     <strong>Manuscript, Text &amp; Figures:</strong>{' '}

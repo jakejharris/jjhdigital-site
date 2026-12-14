@@ -6,10 +6,17 @@ export {
 export {
   default as ExemplarFoldingAnim,
   EXEMPLAR_FOLDING_SPEC,
+  PHASE_ANGLES_DEG,
+  computeRopeMeanVector,
+  type RopeMeanVector,
 } from './ExemplarFoldingAnim';
 export {
   default as VerbatimReplayAnim,
   VERBATIM_REPLAY_SPEC,
+  computeReplayTransactionState,
+  type ReplaySlotState,
+  type ReplayTransactionPhase,
+  type ReplayTransactionState,
 } from './VerbatimReplayAnim';
 export {
   default as SnapshotRestoreAnim,

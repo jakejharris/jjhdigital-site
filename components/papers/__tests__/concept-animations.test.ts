@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   EXEMPLAR_FOLDING_SPEC,
   KV_MEMORY_WALL_SPEC,
+  PHASE_ANGLES_DEG,
   SNAPSHOT_RESTORE_SPEC,
   SPARK_CAPACITY_SPEC,
   VERBATIM_REPLAY_SPEC,
   activeBeatForTime,
   clamp01,
+  computeReplayTransactionState,
+  computeRopeMeanVector,
   easeInOutCubic,
   easeOutCubic,
   lerp,
@@ -21,7 +24,7 @@ const ALL_SPECS = [
   SPARK_CAPACITY_SPEC,
 ] as const;
 
-describe('ConceptAnimations timelines and copy hygiene', () => {
+describe('ConceptAnimations timelines, conservation, vector math, and copy hygiene', () => {
   it('defines five distinct figures with monotonically ordered 3-beat timelines', () => {
     expect(ALL_SPECS.map((s) => s.id)).toEqual([
       'kv-memory-wall',
@@ -86,6 +89,36 @@ describe('ConceptAnimations timelines and copy hygiene', () => {
     expect(easeInOutCubic(0)).toBe(0);
     expect(easeInOutCubic(0.5)).toBe(0.5);
     expect(easeInOutCubic(1)).toBe(1);
+  });
+
+  it('conserves folded integer multiplicity exactly across the entire Figure 3 timeline', () => {
+    const phasesSeen = new Set<string>();
+    for (let i = 0; i <= 120; i++) {
+      const t = (i / 120) * VERBATIM_REPLAY_SPEC.duration;
+      const tx = computeReplayTransactionState(t);
+      phasesSeen.add(tx.phase);
+      const visibleSum = tx.slots.reduce((acc, s) => acc + s.count, 0);
+      expect(visibleSum, `Conservation broken at t=${t.toFixed(3)}`).toBe(tx.totalFolded);
+      expect(tx.totalFolded).toBe(12);
+    }
+    // Specifically check t = 7.75 (mid-transaction) and all 3 phases occurred cleanly.
+    const midTx = computeReplayTransactionState(7.75);
+    expect(midTx.slots.reduce((acc, s) => acc + s.count, 0)).toBe(12);
+    expect(phasesSeen).toEqual(new Set(['full_store', 'victims_folded', 'committed']));
+  });
+
+  it('computes Figure 2 RoPE mean vector norm directly from PHASE_ANGLES_DEG', () => {
+    const mean = computeRopeMeanVector(PHASE_ANGLES_DEG);
+    const expectedX =
+      PHASE_ANGLES_DEG.reduce((s, d) => s + Math.cos((d * Math.PI) / 180), 0) /
+      PHASE_ANGLES_DEG.length;
+    const expectedY =
+      PHASE_ANGLES_DEG.reduce((s, d) => s + Math.sin((d * Math.PI) / 180), 0) /
+      PHASE_ANGLES_DEG.length;
+    expect(mean.meanX).toBeCloseTo(expectedX, 10);
+    expect(mean.meanY).toBeCloseTo(expectedY, 10);
+    expect(mean.norm).toBeCloseTo(Math.hypot(expectedX, expectedY), 10);
+    expect(mean.norm).toBeCloseTo(0.104, 3);
   });
 
   it('contains zero long dashes and zero forbidden internal tokens across all specs', () => {

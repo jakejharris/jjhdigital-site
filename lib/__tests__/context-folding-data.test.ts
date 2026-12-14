@@ -372,6 +372,8 @@ describe('context folding sealed blind_test dataset', () => {
     expect(RELEASE_LINKS.PAPER_PDF_URL).toBe(PAPER_PDF_URL);
     expect(RELEASE_ARTIFACT_SLOTS.map((s) => s.key)).toEqual(['pdf', 'zenodo', 'arxiv', 'code']);
     expect(PAPER_LICENSES.code.label).toBe('PolyForm Noncommercial 1.0.0 + Commercial License');
+    expect(PAPER_LICENSES.code.url).toBe('https://polyformproject.org/licenses/noncommercial/1.0.0');
+    expect(PAPER_LICENSES.commercial.url).toBe('mailto:jake@jjhdigital.com');
     expect(PAPER_LICENSES.manuscript.label).toBe('CC BY 4.0');
 
     expect(CONFIRMATORY_N64_TABLES).toHaveLength(4);

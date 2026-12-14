@@ -9,6 +9,38 @@ import {
   type ConceptTimelineSpec,
 } from './useConceptTimeline';
 
+export const PHASE_ANGLES_DEG = [35, 110, 195, 280] as const;
+
+export type RopeMeanVector = {
+  meanX: number;
+  meanY: number;
+  norm: number;
+};
+
+/**
+ * Exact arithmetic mean of unit RoPE key vectors on the unit circle.
+ * Both SVG geometry and displayed norm derive from this single function.
+ */
+export function computeRopeMeanVector(anglesDeg: readonly number[] = PHASE_ANGLES_DEG): RopeMeanVector {
+  if (anglesDeg.length === 0) return { meanX: 0, meanY: 0, norm: 0 };
+  let sumX = 0;
+  let sumY = 0;
+  for (const deg of anglesDeg) {
+    const rad = (deg * Math.PI) / 180;
+    sumX += Math.cos(rad);
+    sumY += Math.sin(rad);
+  }
+  const meanX = sumX / anglesDeg.length;
+  const meanY = sumY / anglesDeg.length;
+  return {
+    meanX,
+    meanY,
+    norm: Math.hypot(meanX, meanY),
+  };
+}
+
+const ROPE_MEAN = computeRopeMeanVector(PHASE_ANGLES_DEG);
+
 export const EXEMPLAR_FOLDING_SPEC: ConceptTimelineSpec = {
   id: 'exemplar-folding',
   figureNumber: 2,
@@ -20,30 +52,28 @@ export const EXEMPLAR_FOLDING_SPEC: ConceptTimelineSpec = {
       start: 0.0,
       end: 3.15,
       caption:
-        'Evict or average. Eviction discards repetition counts and unseen tokens, while averaging keys across positions cancels RoPE rotary phases.',
+        'Eviction discards repetition counts and unseen tokens, while averaging keys across rotary positions cancels RoPE phases.',
     },
     {
       label: 'Real exemplar + m_j',
       start: 3.2,
       end: 6.35,
       caption:
-        "Real exemplar + m_j. Context Folding keeps one real token's unblurred RoPE vector per group and tracks exact integer multiplicity (m_1 = 4, m_2 = 1).",
+        "Context Folding keeps one real token's unblurred RoPE vector per group and tracks exact integer multiplicity (m_1 = 4, m_2 = 1).",
     },
     {
       label: 'Frozen beta bias',
       start: 6.4,
       end: 9.6,
       caption:
-        'Frozen beta bias. One document-fit scalar beta per KV head calibrates count weight before any query, beating no-replay H2O-Q4 by +17.86 pp on 16K M4C (H5).',
+        'One document-fit scalar beta per KV head scales repeated-group attention mass before any query arrives, leaving singletons at zero bias.',
     },
   ],
   figcaption:
-    'Figure 2. Fitting five tokens into two query-blind KV slots. Real-token exemplars preserve rotary phase while calibrated integer counts m_j preserve repetition mass.',
+    'Figure 2. Fitting the same five tokens (four repeated topic tokens T1-T4 plus one rare ID) into two query-blind KV slots.',
   ariaLabel:
-    'Comparison of eviction, key merging RoPE cancellation, and Context Folding real-token exemplars with calibrated integer counts and frozen beta bias.',
+    'Comparison of eviction, key merging RoPE phase cancellation with exact vector mean norm, and Context Folding real-token exemplars with calibrated integer counts.',
 };
-
-const PHASE_ANGLES_DEG = [35, 110, 195, 280] as const;
 
 function polar(cx: number, cy: number, r: number, deg: number) {
   const rad = (deg * Math.PI) / 180;
@@ -59,28 +89,60 @@ function ExemplarFoldingWide({ t }: { t: number }) {
   const colW = 208;
   const colX = [12, 236, 460] as const;
 
+  // Shared source strip at top
+  const circleR = 28;
+  const meanTipX = 104 + circleR * ROPE_MEAN.meanX * b1;
+  const meanTipY = 74 - circleR * ROPE_MEAN.meanY * b1;
+
   return (
     <svg
-      viewBox="0 0 680 284"
+      viewBox="0 0 680 304"
       width="100%"
       role="img"
       aria-label={EXEMPLAR_FOLDING_SPEC.ariaLabel}
       className="concept-svg"
     >
+      {/* Shared Source Input Strip above all three panels */}
+      <text x={12} y={20} className="csvg-eyebrow">
+        SHARED INPUT (5 TOKENS -&gt; 2 SLOTS)
+      </text>
+      {[0, 1, 2, 3, 4].map((i) => {
+        const isRare = i === 4;
+        const tx = 258 + i * 44;
+        return (
+          <g key={i}>
+            <rect
+              x={tx}
+              y={6}
+              width={36}
+              height={22}
+              fill={isRare ? 'var(--paper-amber-wash)' : 'var(--homepage-background)'}
+              stroke={isRare ? 'var(--homepage-accent)' : 'var(--homepage-ink)'}
+              strokeWidth={1}
+            />
+            <text x={tx + 18} y={21} textAnchor="middle" className="csvg-label-xs">
+              {isRare ? 'ID' : `T${i + 1}`}
+            </text>
+          </g>
+        );
+      })}
+      <text x={668} y={20} textAnchor="end" className="csvg-sub">
+        4 repeated + 1 rare
+      </text>
+
       {/* Panel A: Eviction */}
-      <g transform={`translate(${colX[0]}, 8)`}>
-        <rect x={0} y={0} width={colW} height={212} className="csvg-panel" />
+      <g transform={`translate(${colX[0]}, 38)`}>
+        <rect x={0} y={0} width={colW} height={198} className="csvg-panel" />
         <text x={10} y={20} className="csvg-eyebrow">
-          A · EVICTION (H2O-Q4)
+          A · EVICTION
         </text>
         <line x1={10} y1={28} x2={colW - 10} y2={28} className="csvg-hairline" />
 
-        {/* 5 incoming tokens: 4 topic + 1 ID */}
         {[0, 1, 2, 3, 4].map((i) => {
           const isRare = i === 4;
           const dropped = i >= 1 && i <= 3;
           const tx = 14 + i * 37;
-          const ty = dropped ? lerp(42, 74, b1) : 42;
+          const ty = dropped ? lerp(42, 70, b1) : 42;
           const opacity = dropped ? lerp(1, 0.25, b1) : 1;
           return (
             <g key={i} opacity={opacity}>
@@ -88,109 +150,94 @@ function ExemplarFoldingWide({ t }: { t: number }) {
                 x={tx}
                 y={ty}
                 width={30}
-                height={24}
+                height={22}
                 fill={isRare ? 'var(--paper-amber-wash)' : 'var(--homepage-background)'}
                 stroke={isRare ? 'var(--homepage-accent)' : 'var(--homepage-ink)'}
                 strokeDasharray={dropped && b1 > 0.3 ? '3 2' : undefined}
                 strokeWidth={1}
               />
-              <text x={tx + 15} y={ty + 16} textAnchor="middle" className="csvg-label-xs">
+              <text x={tx + 15} y={ty + 15} textAnchor="middle" className="csvg-label-xs">
                 {isRare ? 'ID' : `T${i + 1}`}
               </text>
             </g>
           );
         })}
 
-        {/* Retained 2 slots */}
-        <text x={10} y={118} className="csvg-sub">
+        <text x={10} y={114} className="csvg-sub">
           2 retained slots:
         </text>
-        <rect x={14} y={128} width={84} height={28} className="csvg-slot" />
-        <text x={56} y={146} textAnchor="middle" className="csvg-label-xs">
+        <rect x={12} y={124} width={88} height={28} className="csvg-slot" />
+        <text x={56} y={142} textAnchor="middle" className="csvg-label-xs">
           T1 (m lost)
         </text>
-        <rect x={108} y={128} width={84} height={28} className="csvg-slot-dashed" />
-        <text x={150} y={146} textAnchor="middle" className="csvg-sub">
+        <rect x={108} y={124} width={88} height={28} className="csvg-slot-dashed" />
+        <text x={152} y={142} textAnchor="middle" className="csvg-sub">
           rare ID risky
         </text>
 
-        <text x={10} y={182} className="csvg-sub">
-          Count dropped permanently
-        </text>
-        <text x={10} y={198} className="csvg-mono-muted">
-          16K no-replay M4C: 0.368
+        <text x={10} y={178} className="csvg-sub">
+          Repetition count discarded
         </text>
       </g>
 
-      {/* Panel B: Key Merging (Cosine) */}
-      <g transform={`translate(${colX[1]}, 8)`}>
-        <rect x={0} y={0} width={colW} height={212} className="csvg-panel" />
+      {/* Panel B: Key Merging (Exact Mean Vector) */}
+      <g transform={`translate(${colX[1]}, 38)`}>
+        <rect x={0} y={0} width={colW} height={198} className="csvg-panel" />
         <text x={10} y={20} className="csvg-eyebrow">
-          B · KEY MERGE (COSINE)
+          B · KEY MERGE (AVERAGE)
         </text>
         <line x1={10} y1={28} x2={colW - 10} y2={28} className="csvg-hairline" />
 
-        {/* Drafting circle r=28 */}
-        <circle cx={104} cy={88} r={28} className="csvg-circle" />
-        <line x1={72} y1={88} x2={136} y2={88} className="csvg-hairline" />
-        <line x1={104} y1={56} x2={104} y2={120} className="csvg-hairline" />
+        <circle cx={104} cy={74} r={circleR} className="csvg-circle" />
+        <line x1={72} y1={74} x2={136} y2={74} className="csvg-hairline" />
+        <line x1={104} y1={42} x2={104} y2={106} className="csvg-hairline" />
 
-        {/* 4 RoPE phase unit vectors */}
         {PHASE_ANGLES_DEG.map((deg) => {
-          const p = polar(104, 88, 26, deg);
+          const p = polar(104, 74, circleR - 2, deg);
           return (
             <line
               key={deg}
               x1={104}
-              y1={88}
+              y1={74}
               x2={p.x}
               y2={p.y}
               stroke="var(--homepage-ink)"
-              strokeOpacity={lerp(0.65, 0.22, b1)}
+              strokeOpacity={lerp(0.65, 0.24, b1)}
               strokeWidth={1.25}
             />
           );
         })}
 
-        {/* Collapsed 0.22 length resultant vector */}
+        {/* Exact resultant vector from ROPE_MEAN */}
         <line
           x1={104}
-          y1={88}
-          x2={104 + 28 * 0.22 * b1}
-          y2={88 - 28 * 0.14 * b1}
-          stroke="var(--homepage-body)"
+          y1={74}
+          x2={meanTipX}
+          y2={meanTipY}
+          stroke="var(--homepage-ink)"
           strokeWidth={2.5}
           opacity={b1}
         />
-        <circle
-          cx={104 + 28 * 0.22 * b1}
-          cy={88 - 28 * 0.14 * b1}
-          r={2.5}
-          fill="var(--homepage-body)"
-          opacity={b1}
-        />
+        <circle cx={meanTipX} cy={meanTipY} r={2.5} fill="var(--homepage-ink)" opacity={b1} />
 
-        <text x={104} y={136} textAnchor="middle" className="csvg-label-xs">
-          ‖mean(k_RoPE)‖ = 0.22
+        <text x={104} y={124} textAnchor="middle" className="csvg-mono">
+          ‖mean(k_RoPE)‖ = {ROPE_MEAN.norm.toFixed(3)}
         </text>
-        <text x={10} y={166} className="csvg-sub">
-          Averaging cancels RoPE phase
+        <text x={10} y={158} className="csvg-sub">
+          Opposite RoPE angles cancel
         </text>
-        <text x={10} y={182} className="csvg-mono-muted">
-          KVMerger 16K macro: 18.3%
-        </text>
-        <text x={10} y={198} className="csvg-mono-muted">
-          D2O 16K macro: 21.2%
+        <text x={10} y={178} className="csvg-sub">
+          Dot-product norm collapses
         </text>
       </g>
 
       {/* Panel C: Context Folding */}
-      <g transform={`translate(${colX[2]}, 8)`}>
+      <g transform={`translate(${colX[2]}, 38)`}>
         <rect
           x={0}
           y={0}
           width={colW}
-          height={212}
+          height={198}
           className="csvg-panel-active"
           opacity={0.4 + 0.6 * Math.max(b2, b3)}
         />
@@ -199,19 +246,17 @@ function ExemplarFoldingWide({ t }: { t: number }) {
         </text>
         <line x1={10} y1={28} x2={colW - 10} y2={28} className="csvg-hairline" />
 
-        {/* Drafting circle preserving single real exemplar ray (full length 1.0 at 35 deg) */}
-        <circle cx={60} cy={78} r={28} className="csvg-circle" />
-        <line x1={28} y1={78} x2={92} y2={78} className="csvg-hairline" />
-        <line x1={60} y1={46} x2={60} y2={110} className="csvg-hairline" />
+        <circle cx={56} cy={72} r={26} className="csvg-circle" />
+        <line x1={26} y1={72} x2={86} y2={72} className="csvg-hairline" />
+        <line x1={56} y1={42} x2={56} y2={102} className="csvg-hairline" />
 
-        {/* Real token ray stays length 1.0 */}
         {(() => {
-          const tip = polar(60, 78, 27 * (0.25 + 0.75 * b2), 35);
+          const tip = polar(56, 72, 25 * (0.25 + 0.75 * b2), PHASE_ANGLES_DEG[0]);
           return (
             <>
               <line
-                x1={60}
-                y1={78}
+                x1={56}
+                y1={72}
                 x2={tip.x}
                 y2={tip.y}
                 stroke="var(--homepage-accent)"
@@ -222,14 +267,13 @@ function ExemplarFoldingWide({ t }: { t: number }) {
           );
         })()}
 
-        {/* Folding arcs from T2..T4 into Slot 1 */}
         {[0, 1, 2].map((k) => {
           const sx = 112 + k * 28;
           const sy = 50;
           return (
             <g key={k}>
               <path
-                d={`M ${sx} ${sy + 14} C ${sx} 88, 128 84, 108 106`}
+                d={`M ${sx} ${sy + 14} C ${sx} 84, 128 82, 106 104`}
                 fill="none"
                 stroke="var(--paper-amber-ink)"
                 strokeWidth={1}
@@ -251,69 +295,52 @@ function ExemplarFoldingWide({ t }: { t: number }) {
           );
         })}
 
-        {/* Slot 1 (real exemplar + integer mass) & Slot 2 (rare ID + CF-Witness) */}
         <rect
           x={8}
-          y={116}
+          y={112}
           width={96}
           height={42}
           fill="var(--paper-amber-wash)"
           stroke="var(--homepage-accent)"
           strokeWidth={1.25}
         />
-        <text x={14} y={133} className="csvg-accent-sm">
+        <text x={14} y={129} className="csvg-accent-sm">
           Slot 1 (m={massCount})
         </text>
-        <text x={14} y={149} className="csvg-sub">
+        <text x={14} y={145} className="csvg-sub">
           real k_1 · 24B
         </text>
 
-        <rect x={110} y={116} width={90} height={42} className="csvg-slot" />
-        <text x={116} y={133} className="csvg-label-xs">
+        <rect x={110} y={112} width={90} height={42} className="csvg-slot" />
+        <text x={116} y={129} className="csvg-label-xs">
           Slot 2 · ID
         </text>
-        <text x={116} y={149} className="csvg-sub">
+        <text x={116} y={145} className="csvg-sub">
           m=1 · L0 cert
         </text>
 
         <text x={10} y={178} className="csvg-sub">
-          Real RoPE phase (‖k‖ = 1.0)
-        </text>
-        <text x={10} y={196} className="csvg-mono-muted">
-          CF-Witness: 0 twin deletions
+          Exact RoPE phase (‖k‖ = 1.000)
         </text>
       </g>
 
-      {/* Bottom Beat 3 Band: Calibrated Beta Bias Readout */}
+      {/* Clean Centered Footer: Calibrated Count Bias Comparison Only */}
       <g opacity={0.18 + 0.82 * b3}>
-        <line x1={12} y1={230} x2={668} y2={230} className="csvg-hairline" />
-        <text x={12} y={248} className="csvg-mono">
-          bias_h(m_j) = log(1 + (m_j - 1) exp(beta_h))
-        </text>
-        <text x={668} y={248} textAnchor="end" className="csvg-accent-num">
-          H5: +17.86 pp M4C (p_Holm = 0.00006)
+        <line x1={12} y1={250} x2={668} y2={250} className="csvg-hairline" />
+        <text x={340} y={268} textAnchor="middle" className="csvg-eyebrow">
+          CALIBRATED LOGIT BIAS (FIT ON DOCUMENT ONLY, FROZEN PRE-QUERY)
         </text>
 
-        {/* Bias bars */}
-        <text x={12} y={270} className="csvg-sub">
-          m_2 = 1 -&gt; +0.00
+        <text x={82} y={291} className="csvg-sub">
+          Singleton (m = 1): +0.00
         </text>
-        <rect x={120} y={261} width={14} height={10} className="csvg-track" />
+        <rect x={228} y={282} width={16} height={10} className="csvg-track" />
 
-        <text x={164} y={270} className="csvg-sub">
-          m_1 = 4 -&gt; calibrated mass
+        <text x={282} y={291} className="csvg-sub">
+          Folded group (m = 4):
         </text>
-        <rect x={312} y={261} width={150} height={10} className="csvg-track" />
-        <rect
-          x={312}
-          y={261}
-          width={126 * b3}
-          height={10}
-          fill="var(--homepage-accent)"
-        />
-        <text x={474} y={270} className="csvg-sub">
-          fit on document only, frozen pre-query
-        </text>
+        <rect x={414} y={282} width={182} height={10} className="csvg-track" />
+        <rect x={414} y={282} width={152 * b3} height={10} fill="var(--homepage-accent)" />
       </g>
     </svg>
   );
@@ -325,9 +352,13 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
   const b3 = easeOutCubic(segProgress(t, 6.55, 8.95));
   const massCount = b2 < 0.05 ? 1 : Math.min(4, 1 + Math.round(b2 * 3));
 
+  const circleR = 26;
+  const meanTipX = 56 + circleR * ROPE_MEAN.meanX * b1;
+  const meanTipY = 74 - circleR * ROPE_MEAN.meanY * b1;
+
   return (
     <svg
-      viewBox="0 0 342 516"
+      viewBox="0 0 342 504"
       width="100%"
       role="img"
       aria-label={EXEMPLAR_FOLDING_SPEC.ariaLabel}
@@ -335,9 +366,9 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
     >
       {/* Row 1: Eviction */}
       <g transform="translate(8, 8)">
-        <rect x={0} y={0} width={326} height={144} className="csvg-panel" />
+        <rect x={0} y={0} width={326} height={138} className="csvg-panel" />
         <text x={10} y={20} className="csvg-eyebrow">
-          A · EVICTION (H2O-Q4)
+          A · EVICTION (5 TOKENS -&gt; 2 SLOTS)
         </text>
         {[0, 1, 2, 3, 4].map((i) => {
           const dropped = i >= 1 && i <= 3;
@@ -361,28 +392,25 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
             </g>
           );
         })}
-        <text x={12} y={104} className="csvg-sub">
-          Drops repeated counts &amp; unseen facts
-        </text>
-        <text x={12} y={124} className="csvg-mono-muted">
-          16K no-replay M4C: 0.368
+        <text x={12} y={108} className="csvg-sub">
+          Drops repeated counts &amp; risks rare tokens
         </text>
       </g>
 
       {/* Row 2: Key Merge */}
-      <g transform="translate(8, 168)">
-        <rect x={0} y={0} width={326} height={144} className="csvg-panel" />
+      <g transform="translate(8, 160)">
+        <rect x={0} y={0} width={326} height={132} className="csvg-panel" />
         <text x={10} y={20} className="csvg-eyebrow">
-          B · KEY MERGE (COSINE)
+          B · KEY MERGE (AVERAGE)
         </text>
-        <circle cx={62} cy={78} r={28} className="csvg-circle" />
+        <circle cx={56} cy={74} r={circleR} className="csvg-circle" />
         {PHASE_ANGLES_DEG.map((deg) => {
-          const p = polar(62, 78, 26, deg);
+          const p = polar(56, 74, circleR - 2, deg);
           return (
             <line
               key={deg}
-              x1={62}
-              y1={78}
+              x1={56}
+              y1={74}
               x2={p.x}
               y2={p.y}
               stroke="var(--homepage-ink)"
@@ -392,39 +420,39 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
           );
         })}
         <line
-          x1={62}
-          y1={78}
-          x2={62 + 8 * b1}
-          y2={78 - 5 * b1}
-          stroke="var(--homepage-body)"
+          x1={56}
+          y1={74}
+          x2={meanTipX}
+          y2={meanTipY}
+          stroke="var(--homepage-ink)"
           strokeWidth={2.5}
           opacity={b1}
         />
-        <text x={110} y={66} className="csvg-label-sm">
+        <text x={104} y={62} className="csvg-label-sm">
           RoPE phase cancellation
         </text>
-        <text x={110} y={86} className="csvg-sub">
-          Mean vector shrinks to 0.22
+        <text x={104} y={84} className="csvg-mono">
+          ‖mean(k_RoPE)‖ = {ROPE_MEAN.norm.toFixed(3)}
         </text>
-        <text x={110} y={108} className="csvg-mono-muted">
-          KVMerger: 18.3% · D2O: 21.2%
+        <text x={104} y={106} className="csvg-sub">
+          Opposite angles erase norm
         </text>
       </g>
 
       {/* Row 3: Context Folding + Beta Bias */}
-      <g transform="translate(8, 328)">
-        <rect x={0} y={0} width={326} height={180} className="csvg-panel-active" />
+      <g transform="translate(8, 306)">
+        <rect x={0} y={0} width={326} height={188} className="csvg-panel-active" />
         <text x={10} y={20} className="csvg-accent-eyebrow">
           C · CONTEXT FOLDING (EXEMPLAR + m_j)
         </text>
 
-        <circle cx={48} cy={66} r={24} className="csvg-circle" />
+        <circle cx={46} cy={66} r={24} className="csvg-circle" />
         {(() => {
-          const tip = polar(48, 66, 23 * (0.25 + 0.75 * b2), 35);
+          const tip = polar(46, 66, 23 * (0.25 + 0.75 * b2), PHASE_ANGLES_DEG[0]);
           return (
             <>
               <line
-                x1={48}
+                x1={46}
                 y1={66}
                 x2={tip.x}
                 y2={tip.y}
@@ -437,18 +465,18 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
         })()}
 
         <rect
-          x={88}
+          x={86}
           y={40}
-          width={112}
+          width={114}
           height={44}
           fill="var(--paper-amber-wash)"
           stroke="var(--homepage-accent)"
           strokeWidth={1.25}
         />
-        <text x={96} y={58} className="csvg-accent-num">
-          Slot 1 · m_1 = {massCount}
+        <text x={94} y={58} className="csvg-accent-sm">
+          Slot 1 (m={massCount})
         </text>
-        <text x={96} y={74} className="csvg-sub">
+        <text x={94} y={74} className="csvg-sub">
           real k_1 · 24B
         </text>
 
@@ -457,27 +485,21 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
           Slot 2 · ID
         </text>
         <text x={216} y={74} className="csvg-sub">
-          m_2 = 1 · cert
+          m=1 · L0 cert
         </text>
 
         <g opacity={0.2 + 0.8 * b3}>
-          <line x1={10} y1={100} x2={316} y2={100} className="csvg-hairline" />
-          <text x={10} y={118} className="csvg-mono">
-            bias = log(1 + (m_j - 1) exp(beta_h))
+          <line x1={10} y1={102} x2={316} y2={102} className="csvg-hairline" />
+          <text x={10} y={120} className="csvg-eyebrow">
+            CALIBRATED BIAS (FROZEN PRE-QUERY)
           </text>
-          <rect x={10} y={128} width={306} height={10} className="csvg-track" />
-          <rect
-            x={10}
-            y={128}
-            width={236 * b3}
-            height={10}
-            fill="var(--homepage-accent)"
-          />
-          <text x={10} y={158} className="csvg-accent-num">
-            H5: +17.86 pp M4C vs H2O-Q4
+          <text x={10} y={140} className="csvg-sub">
+            Singleton (m = 1): +0.00 · Group (m = 4):
           </text>
-          <text x={10} y={172} className="csvg-sub">
-            no replay on either side (p_Holm = 0.00006)
+          <rect x={10} y={150} width={306} height={10} className="csvg-track" />
+          <rect x={10} y={150} width={236 * b3} height={10} fill="var(--homepage-accent)" />
+          <text x={10} y={176} className="csvg-sub">
+            Exact RoPE phase (‖k‖ = 1.000)
           </text>
         </g>
       </g>

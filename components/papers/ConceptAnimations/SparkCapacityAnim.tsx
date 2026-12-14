@@ -15,29 +15,29 @@ export const SPARK_CAPACITY_SPEC: ConceptTimelineSpec = {
   rest: 9.3,
   beats: [
     {
-      label: 'BF16 40K cap',
+      label: 'Stock cap',
       start: 0.0,
       end: 3.05,
       caption:
-        'BF16 40K cap. Across 16 session slots on four DGX Sparks (TP=4), stock BF16 ERNIE-5.5 caps each session at 40,960 tokens.',
+        'Across 16 configured session slots on four DGX Sparks (TP=4), stock BF16 ERNIE-5.5 caps each session at 40,960 tokens.',
     },
     {
-      label: '6.4x cap (262K)',
+      label: 'Folded cap',
       start: 3.1,
       end: 6.15,
       caption:
-        '6.4x cap (262K). CF-ERNIE-Unified raises each of the 16 session slots to 262,144 tokens (6.4x) with a 128K striped host recovery archive.',
+        'CF-ERNIE-Unified raises each of the 16 session slots to 262,144 tokens (6.4x) with a 128K striped host recovery archive.',
     },
     {
-      label: '+20-39% C=4 decode',
+      label: 'Faster decode',
       start: 6.2,
       end: 9.3,
       caption:
-        '+20-39% C=4 decode. At four active requests, decode-window throughput rises +39.0% at 15K, +19.9% at 32K, and +22.7% at 64K (30/30 short-suite recall).',
+        'At four active requests (C=4), decode-window throughput rises +39.0% at 15K (4/4 needles), +19.9% at 32K (3/4 vs. 2/4), and +22.7% at 64K (1/4 vs. 1/4); separate short-suite aggregate passed 30/30.',
     },
   ],
   figcaption:
-    'Figure 6. Pure-CF ERNIE-5.5-Flash-Preview serving on four DGX Sparks (TP=4, build ea91082). At 15K-32K, end-to-end throughput including prefill trailed BF16 by 4-6%.',
+    'Figure 6. Separate CUDA MLA ERNIE-5.5 serving on four DGX Sparks (TP=4, build ea91082). 32K and 64K C=4 waves compare BF16 S=4/64K vs. CF S=16/262K (one wave per arm); 15K-32K E2E throughput trailed BF16 by 4-6%.',
   ariaLabel:
     'Four DGX Spark ERNIE-5.5 serving comparison showing 6.4x configured 16-session cap from 40,960 to 262,144 tokens and +20 to 39 percent faster 4-way decode-window throughput.',
 };
@@ -49,7 +49,7 @@ const DECODE_WAVES = [
     cf: 74.68,
     bf16: 53.72,
     delta: '+39.0%',
-    note: '30/30 short-suite',
+    note: '4/4 needles · S=16',
   },
   {
     id: '32k',
@@ -57,7 +57,7 @@ const DECODE_WAVES = [
     cf: 57.51,
     bf16: 47.98,
     delta: '+19.9%',
-    note: '3/4 vs 2/4 needles',
+    note: '3/4 vs 2/4 · BF16 S=4/64K',
   },
   {
     id: '64k',
@@ -65,7 +65,7 @@ const DECODE_WAVES = [
     cf: 38.44,
     bf16: 31.34,
     delta: '+22.7%',
-    note: '1/4 vs 1/4 needles',
+    note: '1/4 vs 1/4 · BF16 S=4/64K',
   },
 ] as const;
 
@@ -76,14 +76,14 @@ function SparkCapacityWide({ t }: { t: number }) {
   const b2 = easeInOutCubic(segProgress(t, 3.25, 5.75));
   const b3 = easeOutCubic(segProgress(t, 6.35, 8.9));
 
-  const trackX = 160;
-  const trackW = 496;
-  const bf16W = trackW * (40960 / 262144); // 15.625%
-  const archiveW = trackW * (131072 / 262144); // 50% (128K of 262K)
+  const trackX = 166;
+  const trackW = 490;
+  const bf16W = trackW * (40960 / 262144);
+  const archiveW = trackW * (131072 / 262144);
 
   return (
     <svg
-      viewBox="0 0 680 276"
+      viewBox="0 0 680 284"
       width="100%"
       role="img"
       aria-label={SPARK_CAPACITY_SPEC.ariaLabel}
@@ -117,7 +117,6 @@ function SparkCapacityWide({ t }: { t: number }) {
         ERNIE-5.5-Flash-Preview · ea91082
       </text>
 
-      {/* Stock BF16 40K Bar */}
       <text x={16} y={48} className="csvg-label-sm">
         Stock BF16
       </text>
@@ -136,7 +135,6 @@ function SparkCapacityWide({ t }: { t: number }) {
         40,960 tok/session (cap)
       </text>
 
-      {/* CF-ERNIE-Unified 262K Bar */}
       <text x={16} y={80} className="csvg-accent-num">
         CF-ERNIE-Unified
       </text>
@@ -151,7 +149,6 @@ function SparkCapacityWide({ t }: { t: number }) {
         strokeWidth={1.5}
         opacity={b2}
       />
-      {/* 128K Striped Host Recovery Archive Segment */}
       <rect
         x={trackX}
         y={66}
@@ -161,7 +158,7 @@ function SparkCapacityWide({ t }: { t: number }) {
         opacity={b2}
       />
       <text x={trackX + 8} y={81} className="csvg-label-xs" opacity={b2}>
-        128K host recovery archive (2 GiB guard/Spark)
+        128K host recovery archive (2 GiB/Spark)
       </text>
       <text x={trackX + trackW - 8} y={81} textAnchor="end" className="csvg-accent-num" opacity={b2}>
         262,144 tok (6.4x)
@@ -173,35 +170,33 @@ function SparkCapacityWide({ t }: { t: number }) {
         <text x={16} y={128} className="csvg-eyebrow">
           C = 4 DECODE-WINDOW THROUGHPUT (TOK/S)
         </text>
-        <text x={656} y={128} textAnchor="end" className="csvg-accent-sm">
-          30/30 (100%) SHORT-SUITE RECALL
+        <text x={656} y={128} textAnchor="end" className="csvg-sub">
+          Separate short-suite aggregate: 30/30 (100%)
         </text>
 
         {DECODE_WAVES.map((wave, idx) => {
-          const y = 144 + idx * 42;
-          const barMaxW = 310;
+          const y = 144 + idx * 44;
+          const barMaxW = 304;
           const cfW = barMaxW * (wave.cf / MAX_TOK_S) * b3;
           const bfW = barMaxW * (wave.bf16 / MAX_TOK_S) * b3;
           return (
             <g key={wave.id}>
-              <text x={16} y={y + 13} className="csvg-label-sm">
+              <text x={16} y={y + 12} className="csvg-label-sm">
                 {wave.label}
               </text>
               <text x={16} y={y + 27} className="csvg-sub">
                 {wave.note}
               </text>
 
-              {/* CF bar */}
-              <rect x={160} y={y} width={barMaxW} height={12} className="csvg-track" />
-              <rect x={160} y={y} width={cfW} height={12} fill="var(--homepage-accent)" />
+              <rect x={166} y={y} width={barMaxW} height={12} className="csvg-track" />
+              <rect x={166} y={y} width={cfW} height={12} fill="var(--homepage-accent)" />
               <text x={480} y={y + 10} className="csvg-accent-num">
                 {wave.cf.toFixed(2)} tok/s ({wave.delta})
               </text>
 
-              {/* BF16 bar */}
-              <rect x={160} y={y + 16} width={barMaxW} height={10} className="csvg-track" />
+              <rect x={166} y={y + 16} width={barMaxW} height={10} className="csvg-track" />
               <rect
-                x={160}
+                x={166}
                 y={y + 16}
                 width={bfW}
                 height={10}
@@ -231,7 +226,7 @@ function SparkCapacityNarrow({ t }: { t: number }) {
 
   return (
     <svg
-      viewBox="0 0 342 428"
+      viewBox="0 0 342 436"
       width="100%"
       role="img"
       aria-label={SPARK_CAPACITY_SPEC.ariaLabel}
@@ -293,18 +288,17 @@ function SparkCapacityNarrow({ t }: { t: number }) {
         Hatched: 128K host recovery archive (2 GiB/Spark)
       </text>
 
-      {/* Bottom: C=4 Decode */}
       <line x1={x0} y1={148} x2={330} y2={148} className="csvg-hairline" />
       <g opacity={0.2 + 0.8 * b3}>
         <text x={x0} y={168} className="csvg-eyebrow">
           C = 4 DECODE-WINDOW THROUGHPUT
         </text>
-        <text x={x0} y={186} className="csvg-accent-sm">
-          30/30 (100%) short-suite recall
+        <text x={x0} y={186} className="csvg-sub">
+          Separate short-suite aggregate: 30/30 (100%)
         </text>
 
         {DECODE_WAVES.map((wave, idx) => {
-          const y = 204 + idx * 72;
+          const y = 206 + idx * 72;
           const barW = 216;
           return (
             <g key={wave.id}>
