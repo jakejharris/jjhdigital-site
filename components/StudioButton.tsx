@@ -12,6 +12,7 @@ export type StudioButtonProps = {
   href: string;
   direction?: 'forward' | 'back';
   iconOnly?: boolean;
+  external?: boolean;
   className?: string;
 };
 
@@ -49,6 +50,7 @@ export default function StudioButton({
   href,
   direction = 'forward',
   iconOnly = false,
+  external = false,
   className,
 }: StudioButtonProps) {
   const [cells, setCells] = useState<DecodedCell[] | null>(null);
@@ -142,23 +144,26 @@ export default function StudioButton({
     className,
   ].filter(Boolean).join(' ');
 
-  return (
-    <Link
-      href={href}
-      className={classes}
-      aria-label={iconOnly ? label : undefined}
-      title={iconOnly ? label : undefined}
-      data-decoding={cells ? 'true' : undefined}
-      data-pressed={pressed ? 'true' : undefined}
-      data-confirm={confirming ? 'true' : undefined}
-      onPointerEnter={handlePointerEnter}
-      onPointerLeave={handlePointerLeave}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerLeave}
-      onFocus={handleFocus}
-      onClick={handleClick}
-    >
+  const isExternal = external || /^https?:\/\//.test(href);
+  const sharedProps = {
+    href,
+    className: classes,
+    'aria-label': iconOnly ? label : undefined,
+    title: iconOnly ? label : undefined,
+    'data-decoding': cells ? 'true' : undefined,
+    'data-pressed': pressed ? 'true' : undefined,
+    'data-confirm': confirming ? 'true' : undefined,
+    onPointerEnter: handlePointerEnter,
+    onPointerLeave: handlePointerLeave,
+    onPointerDown: handlePointerDown,
+    onPointerUp: handlePointerUp,
+    onPointerCancel: handlePointerLeave,
+    onFocus: handleFocus,
+    onClick: handleClick,
+  };
+
+  const inner = (
+    <>
       <span className="studio-btn-inner">
         {direction === 'back' && <PixelArrow direction="back" />}
         {!iconOnly && (
@@ -182,6 +187,16 @@ export default function StudioButton({
         <span className="studio-btn-rule-ink" />
         <span className="studio-btn-rule-head" />
       </span>
-    </Link>
+    </>
   );
+
+  if (isExternal) {
+    return (
+      <a {...sharedProps} target="_blank" rel="noopener noreferrer">
+        {inner}
+      </a>
+    );
+  }
+
+  return <Link {...sharedProps}>{inner}</Link>;
 }
