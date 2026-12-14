@@ -46,7 +46,7 @@ export default async function PapersOpenGraphImage() {
             color: p.body,
           }}
         >
-          Sealed blind-test evaluations and systems notes.
+          Original research on AI models and inference systems.
         </div>
       </div>
     ),
