@@ -100,13 +100,11 @@ export default function PapersIndexPage() {
               </h2>
               <div className="paper-summary">
                 <p className="paper-intro-single">
-                  Compress LLM KV caches <strong>6.7x to 8x</strong> without retraining. On
-                  sequestered 16K benchmarks (12.5% of Full KV), Context Folding beats 4-bit H2O by{' '}
-                  <strong>+17.86 pp</strong> without replay and replay-free KeyDiff by{' '}
-                  <strong>+13.24 pp</strong> on RULER-6 with bounded replay. In a separate 4-Spark
-                  C++/CUDA ERNIE-5.5 build, it raises the 16-session context cap{' '}
-                  <strong>6.4x</strong> (262K vs. 40K) with <strong>+20-39%</strong> faster 4-way
-                  decode-window throughput.
+                  Reduce KV cache usage <strong>6.7x to 8x</strong> without retraining while
+                  increasing total context bandwidth, winning the memory-quality Pareto frontier on
+                  sequestered benchmarks. In a separate 4-Spark C++/CUDA ERNIE-5.5 build, it raises
+                  the 16-session context cap <strong>6.4x</strong> (262K vs. 40K) with{' '}
+                  <strong>+20-39%</strong> faster 4-way decode-window throughput.
                 </p>
               </div>
               <div className="paper-list-action">

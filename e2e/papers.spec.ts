@@ -270,8 +270,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(summary.locator('p')).toHaveCount(1);
     await expect(summary).toContainText('without retraining');
     await expect(summary).toContainText('6.7x to 8x');
-    await expect(summary).toContainText('+17.86 pp');
-    await expect(summary).toContainText('+13.24 pp');
+    await expect(summary).toContainText('total context bandwidth');
+    await expect(summary).toContainText('memory-quality Pareto frontier');
     await expect(summary).toContainText('6.4x');
     await expect(summary).toContainText('+20-39%');
     await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
