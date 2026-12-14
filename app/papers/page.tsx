@@ -4,7 +4,7 @@ import { bodyFont, displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
 import PapersMasthead from '@/components/PapersMasthead';
 import StudioButton from '@/components/StudioButton';
-import { PAPER_DEFINITION, PAPER_TITLE } from '@/lib/papers/context-folding-v09';
+import { PAPER_TITLE } from '@/lib/papers/context-folding-v09';
 import { site } from '@/lib/site';
 import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data';
 
@@ -98,13 +98,15 @@ export default function PapersIndexPage() {
                   {PAPER_TITLE}
                 </Link>
               </h2>
-              <div className="paper-summary paper-columns paper-intro">
-                <p>{PAPER_DEFINITION}</p>
-                <p>
-                  Six hash-frozen tests (H1-H6) probe the query-blind memory-quality Pareto
-                  frontier. At <strong>8x KV compression</strong> on Qwen2.5-3B at 16K, folding
-                  gained +17.86 pp on M4C over H2O-Q4 without replay. With replay, it gained
-                  +13.24 pp on RULER-6 over replay-free KeyDiff.
+              <div className="paper-summary">
+                <p className="paper-intro-single">
+                  Compress LLM KV caches <strong>6.7x to 8x</strong> without retraining. On
+                  sequestered 16K benchmarks (12.5% of Full KV), Context Folding beats 4-bit H2O by{' '}
+                  <strong>+17.86 pp</strong> without replay and replay-free KeyDiff by{' '}
+                  <strong>+13.24 pp</strong> on RULER-6 with bounded replay. In a separate 4-Spark
+                  C++/CUDA ERNIE-5.5 build, it raises the 16-session context cap{' '}
+                  <strong>6.4x</strong> (262K vs. 40K) with <strong>+20-39%</strong> faster 4-way
+                  decode-window throughput.
                 </p>
               </div>
               <div className="paper-list-action">
