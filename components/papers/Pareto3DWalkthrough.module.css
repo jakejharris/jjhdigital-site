@@ -72,16 +72,20 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .moreBenchmarksLabel {
   font-size: 12px;
   color: var(--homepage-body);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .moreBenchmarksSelect {
   min-height: 44px;
+  min-width: 0;
   padding: 0 10px;
   border: 1px solid color-mix(in srgb, var(--homepage-ink) 24%, transparent);
   border-radius: 0;
@@ -90,6 +94,8 @@
   font-family: inherit;
   font-size: 12.5px;
   max-width: 100%;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
@@ -329,7 +335,11 @@
   }
 
   .confirmTabs {
-    gap: 0 14px;
+    gap: 0 10px;
+  }
+
+  .confirmTab {
+    font-size: 12px;
   }
 
   .moreBenchmarksWrap {
@@ -338,7 +348,9 @@
   }
 
   .moreBenchmarksSelect {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
   }
 
   /* Crisp 4-column grid of >= 44x44 numbered squares + 44px Play/Pause button (zero horizontal clipping!) */

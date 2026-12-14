@@ -433,7 +433,7 @@ export const SHORT_POINT_NAMES: Record<string, string> = {
   kivi_2bit: 'KIVI-2bit',
   d2o_merge: 'D2O',
   kvmerger_cosine: 'KVMerger',
-  full_kv: 'Full KV (Oracle)',
+  full_kv: 'Full KV (100% BF16)',
   quest_query_aware: 'Quest (106% KV)',
   sparse_only: 'Atomic Spans (P1)',
   hybrid_delta: 'Hybrid Delta',

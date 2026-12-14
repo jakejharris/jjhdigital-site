@@ -165,7 +165,7 @@ describe('context folding sealed blind_test dataset', () => {
     const summary = describeFrontier(contextFoldingParetoData.datasets.qwen2_5_3b.points);
     expect(summary.countLabel).toBe('3 non-dominated methods');
     expect(summary.methods.map(shortPointName)).toEqual([
-      'Full KV (Oracle)',
+      'Full KV (100% BF16)',
       'CFv2 Calibrated',
       'CFv1',
     ]);

@@ -153,11 +153,15 @@ test.describe('Papers index and Context Folding editorial essay', () => {
       await expect(licenses).toContainText('CC BY 4.0');
       await expect(page.locator('.paper-bibtex')).toContainText('10.5281/zenodo.25174623');
 
-      // Hyphen width regression check: tabular-nums must NOT widen hyphens inside text captions
-      const hyphenRatio = await page.evaluate(() => {
+      // Hyphen width regression check: tabular-nums must NOT widen hyphens inside text captions or SVG labels
+      const hyphenRatios = await page.evaluate(() => {
         const cap = document.querySelector('.concept-cap');
         const prose = document.querySelector('.paper-essay-prose p');
-        if (!cap || !prose) return 1;
+        const svgAccent = document.querySelector('.concept-svg .csvg-accent-num');
+        const svgNum = document.querySelector('.concept-svg .csvg-num');
+        if (!cap || !prose || !svgAccent || !svgNum) {
+          return { capRatio: 1, svgAccentRatio: 1, svgNumRatio: 1 };
+        }
         const measure = (target: Element, text: string) => {
           const cs = getComputedStyle(target);
           const span = document.createElement('span');
@@ -173,12 +177,17 @@ test.describe('Papers index and Context Folding editorial essay', () => {
           span.remove();
           return w;
         };
-        const wCap = measure(cap, 'CF-Count-Realloc');
-        const wProse = measure(prose, 'CF-Count-Realloc');
-        return wCap / wProse;
+        const wProse = measure(prose, 'CF-ERNIE-Unified');
+        return {
+          capRatio: measure(cap, 'CF-ERNIE-Unified') / wProse,
+          svgAccentRatio: measure(svgAccent, 'CF-ERNIE-Unified') / wProse,
+          svgNumRatio: measure(svgNum, 'CF-ERNIE-Unified') / wProse,
+        };
       });
-      expect(hyphenRatio).toBeGreaterThan(0.95);
-      expect(hyphenRatio).toBeLessThan(1.05);
+      for (const ratio of Object.values(hyphenRatios)) {
+        expect(ratio).toBeGreaterThan(0.95);
+        expect(ratio).toBeLessThan(1.05);
+      }
 
       // Zero horizontal overflow
       const metrics = await page.evaluate(() => ({
@@ -187,14 +196,31 @@ test.describe('Papers index and Context Folding editorial essay', () => {
       }));
       expect(metrics.scrollWidth).toBe(metrics.clientWidth);
 
-      // All conceptual animation controls meet >= 44px touch target
-      const minControlHeight = await page.evaluate(() => {
+      // All conceptual animation controls meet >= 44px touch target and are never clipped off-screen
+      const controlBounds = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
         const buttons = Array.from(
           document.querySelectorAll<HTMLElement>('.concept-step-btn, .concept-play-btn'),
         );
-        return Math.min(...buttons.map((b) => Math.round(b.getBoundingClientRect().height)));
+        const rects = buttons.map((b) => b.getBoundingClientRect());
+        return {
+          minHeight: Math.min(...rects.map((r) => Math.round(r.height))),
+          minWidth: Math.min(...rects.map((r) => Math.round(r.width))),
+          anyClipped: rects.some((r) => r.left < 0 || r.right > vw + 0.5),
+        };
       });
-      expect(minControlHeight).toBeGreaterThanOrEqual(44);
+      expect(controlBounds.minHeight).toBeGreaterThanOrEqual(44);
+      expect(controlBounds.minWidth).toBeGreaterThanOrEqual(44);
+      expect(controlBounds.anyClipped).toBe(false);
+
+      // Figure 4 "More benchmarks" select aligns flush inside the plot frame right edge
+      const selectAligned = await page.evaluate(() => {
+        const frame = document.querySelector('[data-testid="pareto3d-frame"]');
+        const sel = document.querySelector('[data-testid="more-benchmarks-select"]');
+        if (!frame || !sel) return true;
+        return sel.getBoundingClientRect().right <= frame.getBoundingClientRect().right + 1;
+      });
+      expect(selectAligned).toBe(true);
 
       await assertCleanCopyHygiene(page);
       expect(errors).toEqual([]);

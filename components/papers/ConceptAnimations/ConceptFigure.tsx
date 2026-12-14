@@ -15,10 +15,17 @@ export type ConceptRenderContext = {
 
 export type ConceptFigureProps = {
   spec: ConceptTimelineSpec;
+  figcaptionNode?: ReactNode;
+  stepLabels?: readonly [ReactNode, ReactNode, ReactNode];
   children: (ctx: ConceptRenderContext) => ReactNode;
 };
 
-export default function ConceptFigure({ spec, children }: ConceptFigureProps) {
+export default function ConceptFigure({
+  spec,
+  figcaptionNode,
+  stepLabels,
+  children,
+}: ConceptFigureProps) {
   const { figureRef, t, activeStep, animState, isNarrow, selectStep, togglePlayPause } =
     useConceptTimeline(spec);
 
@@ -65,7 +72,9 @@ export default function ConceptFigure({ spec, children }: ConceptFigureProps) {
                 <span className="concept-step-num" aria-hidden="true">
                   {stepIndex + 1}
                 </span>
-                <span className="concept-step-label">{beat.label}</span>
+                <span className="concept-step-label">
+                  {stepLabels ? stepLabels[stepIndex] : beat.label}
+                </span>
               </button>
             );
           })}
@@ -81,14 +90,19 @@ export default function ConceptFigure({ spec, children }: ConceptFigureProps) {
           <span className="concept-play-glyph" aria-hidden="true">
             {playGlyph}
           </span>
-          <span>{playLabel}</span>
+          <span className="concept-play-label">{playLabel}</span>
         </button>
       </div>
 
       <p className="concept-cap" aria-live="polite" data-concept-caption="">
-        <span className="concept-cap-lead">{activeBeat.label}.</span> {activeBeat.caption}
+        <span className="concept-cap-lead">
+          {stepLabels ? stepLabels[activeStep] : activeBeat.label}.
+        </span>{' '}
+        {activeBeat.caption}
       </p>
-      <figcaption className="concept-figcaption">{spec.figcaption}</figcaption>
+      <figcaption className="concept-figcaption">
+        {figcaptionNode ?? spec.figcaption}
+      </figcaption>
 
       <noscript>
         <style>{'.concept-controls { display: none; }'}</style>

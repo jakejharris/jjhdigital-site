@@ -54,8 +54,8 @@ export function computeReplayTransactionState(t: number): ReplayTransactionState
       { id: 'cluster_a', label: 'Cluster A', sub: 'm = 4', count: 4, kind: 'cluster' },
       { id: 'pin_p', label: 'Pin P', sub: 'm = 1 (pin)', count: 1, kind: 'pin' },
       { id: 'cluster_b', label: 'Cluster B', sub: 'm = 7 (+2 fold)', count: 7, kind: 'survivor' },
-      { id: 'vacated_1', label: 'Slot 4', sub: 'folded -> B', count: 0, kind: 'vacated' },
-      { id: 'vacated_2', label: 'Slot 5', sub: 'folded -> B', count: 0, kind: 'vacated' },
+      { id: 'vacated_1', label: 'Slot 4', sub: 'folded → B', count: 0, kind: 'vacated' },
+      { id: 'vacated_2', label: 'Slot 5', sub: 'folded → B', count: 0, kind: 'vacated' },
     ];
     return {
       phase: 'victims_folded',
@@ -69,7 +69,7 @@ export function computeReplayTransactionState(t: number): ReplayTransactionState
   const slots: readonly ReplaySlotState[] = [
     { id: 'cluster_a', label: 'Cluster A', sub: 'm = 4', count: 4, kind: 'cluster' },
     { id: 'pin_p', label: 'Pin P', sub: 'm = 1 (pin)', count: 1, kind: 'pin' },
-    { id: 'cluster_b', label: 'Cluster B', sub: 'm = 5 (7 -> 5)', count: 5, kind: 'survivor' },
+    { id: 'cluster_b', label: 'Cluster B', sub: 'm = 5 (7 → 5)', count: 5, kind: 'survivor' },
     { id: 't_841', label: 't_841 · m = 1', sub: 'verbatim', count: 1, kind: 'reopened' },
     { id: 't_842', label: 't_842 · m = 1', sub: 'verbatim', count: 1, kind: 'reopened' },
   ];
@@ -99,14 +99,14 @@ export const VERBATIM_REPLAY_SPEC: ConceptTimelineSpec = {
       start: 3.2,
       end: 6.35,
       caption:
-        'When a query matches a span of K = 2 tokens, the planner checks K <= M - P - U and K <= M - 1 across every head before modifying live KV.',
+        'When a query matches a span of K = 2 tokens, the planner checks K ≤ M − P − U and K ≤ M − 1 across every head before modifying live KV.',
     },
     {
       label: 'Transactional reopen',
       start: 6.4,
       end: 9.6,
       caption:
-        'Victim slots V1 and V2 fold into Cluster B (5 -> 7), then reopening t_841 and t_842 debits two counts (7 -> 5) atomically so folded multiplicity stays exact.',
+        'Victim slots V1 and V2 fold into Cluster B (5 → 7), then reopening t_841 and t_842 debits two counts (7 → 5) atomically so folded multiplicity stays exact.',
     },
   ],
   figcaption:
@@ -445,7 +445,17 @@ function VerbatimReplayNarrow({ t }: { t: number }) {
 
 export default function VerbatimReplayAnim() {
   return (
-    <ConceptFigure spec={VERBATIM_REPLAY_SPEC}>
+    <ConceptFigure
+      spec={VERBATIM_REPLAY_SPEC}
+      figcaptionNode={
+        <>
+          Figure 3. Bounded verbatim replay with atomic count conservation across the folded store (
+          Σ<sub>j</sub> <i>m</i>
+          <sub>j</sub> = <i>N</i>
+          <sub>folded</sub>, excluding separately retained sinks and local window).
+        </>
+      }
+    >
       {({ t, mode }) =>
         mode === 'wide' ? <VerbatimReplayWide t={t} /> : <VerbatimReplayNarrow t={t} />
       }

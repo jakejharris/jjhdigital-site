@@ -33,20 +33,21 @@ export const KV_MEMORY_WALL_SPEC: ConceptTimelineSpec = {
       start: 6.0,
       end: 9.0,
       caption:
-        'All persistent buffers (Layer-0 BF16, RHT-Q4 KV with scales, 24 B/slot metadata and head stats, and the 49,168-byte raw-ID ring) fit in a 71.99 MiB nominal allocation under the 72.00 MiB (12.5%) cap.',
+        'All persistent buffers (Layer-0 BF16, separately retained attention sinks and uncompressed local window at 10.6875 MiB, RHT-Q4 KV with scales, 24 B/slot metadata and head stats, and the 49,168-byte raw-ID ring) fit in a 71.99 MiB nominal allocation under the 72.00 MiB (12.5%) cap.',
     },
   ],
   figcaption:
-    "Figure 1. Linear O(L) KV growth across tokens and sessions versus Context Folding's strict per-session byte ledger (15% cap at 4K; 12.5% = 72.00 MiB cap at 16K, 71.99 MiB nominal allocation).",
+    "Figure 1. Linear O(L) KV growth across tokens and sessions versus Context Folding's strict per-session byte ledger (15% cap at 4K; 12.5% = 72.00 MiB cap at 16K, 71.99 MiB nominal allocation including Layer-0 BF16, 10.6875 MiB sinks + local window, RHT-Q4 KV, metadata, and raw-ID ring).",
   ariaLabel:
     'Linear KV memory growth across 16K tokens and 16 sessions versus Context Folding strict 12.5 percent per-session byte ledger with magnified schematic detail.',
 };
 
 const LEDGER_BLOCKS = [
-  { id: 'l0', label: 'L0 BF16', frac: 0.19, tone: 'ink' },
-  { id: 'q4', label: 'RHT-Q4 KV + scales', frac: 0.34, tone: 'accent' },
-  { id: 'meta', label: '24B/slot meta + stats', frac: 0.27, tone: 'amber' },
-  { id: 'ring', label: '3B/tok ring (49 KB)', frac: 0.2, tone: 'ring' },
+  { id: 'l0', label: 'L0 BF16', frac: 0.14, tone: 'ink' },
+  { id: 'win', label: 'Sinks + local window', frac: 0.24, tone: 'ink' },
+  { id: 'q4', label: 'RHT-Q4 KV + scales', frac: 0.25, tone: 'accent' },
+  { id: 'meta', label: '24B/slot meta + stats', frac: 0.21, tone: 'amber' },
+  { id: 'ring', label: '3B/tok ring', frac: 0.16, tone: 'ring' },
 ] as const;
 
 const SESSION_INDICES = Array.from({ length: 16 }, (_, i) => i);
@@ -218,13 +219,13 @@ function KvMemoryWallWide({ t }: { t: number }) {
           strokeDasharray="3 2"
         />
         <rect
-          x={trackX + capW + 44}
+          x={trackX + capW + 40}
           y={211}
-          width={436}
+          width={472}
           height={15}
           fill="var(--homepage-background, #f6f4ee)"
         />
-        <text x={trackX + capW + 52} y={222} className="csvg-mono-muted">
+        <text x={trackX + capW + 48} y={222} className="csvg-mono-muted">
           ×8 schematic detail · persistent buffers inside the 12.5% cap (not to scale)
         </text>
 
@@ -260,7 +261,7 @@ function KvMemoryWallWide({ t }: { t: number }) {
         })}
 
         <text x={insetX + insetW / 2} y={273} textAnchor="middle" className="csvg-sub">
-          Replay ring is 49,168 B (~0.07% of cap); all persistent buffers count toward the same 72.00 MiB budget
+          Sinks + local window = 10.6875 MiB · raw-ID ring = 49,168 B (~0.07%) · all counted in 72.00 MiB
         </text>
       </g>
     </svg>
@@ -282,7 +283,7 @@ function KvMemoryWallNarrow({ t }: { t: number }) {
 
   return (
     <svg
-      viewBox="0 0 342 356"
+      viewBox="0 0 342 384"
       width="100%"
       role="img"
       aria-label={KV_MEMORY_WALL_SPEC.ariaLabel}
@@ -388,16 +389,18 @@ function KvMemoryWallNarrow({ t }: { t: number }) {
         </text>
 
         {LEDGER_BLOCKS.map((blk, i) => {
-          const col = i % 2;
-          const row = Math.floor(i / 2);
+          const isLastFull = i === LEDGER_BLOCKS.length - 1;
+          const col = isLastFull ? 0 : i % 2;
+          const row = isLastFull ? 2 : Math.floor(i / 2);
           const x = x0 + col * 162;
           const y = 286 + row * 28;
+          const w = isLastFull ? 318 : 156;
           return (
             <g key={blk.id}>
               <rect
                 x={x}
                 y={y}
-                width={156}
+                width={w}
                 height={22}
                 fill={
                   blk.tone === 'accent'
@@ -409,7 +412,9 @@ function KvMemoryWallNarrow({ t }: { t: number }) {
                 strokeWidth={1}
               />
               <text x={x + 6} y={y + 15} className="csvg-label-xs">
-                {blk.label}
+                {isLastFull
+                  ? '3B/tok ring (49 KB) · sinks + window 10.6875 MiB'
+                  : blk.label}
               </text>
             </g>
           );

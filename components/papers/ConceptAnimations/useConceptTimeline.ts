@@ -81,6 +81,7 @@ export function useConceptTimeline(spec: ConceptTimelineSpec): UseConceptTimelin
   const lastFrameRef = useRef<number | null>(null);
   const hasAutoPlayedRef = useRef<boolean>(false);
   const isIntersectingRef = useRef<boolean>(false);
+  const meetsAutoplayRatioRef = useRef<boolean>(false);
   const reducedMotionRef = useRef<boolean>(false);
 
   const setAnimStateSynced = useCallback((next: ConceptAnimState) => {
@@ -184,14 +185,28 @@ export function useConceptTimeline(spec: ConceptTimelineSpec): UseConceptTimelin
     syncReduced();
     motionMql.addEventListener?.('change', syncReduced);
 
+    const tryAutoplayOrResume = () => {
+      if (document.hidden || reducedMotionRef.current) return;
+      if (!hasAutoPlayedRef.current) {
+        if (meetsAutoplayRatioRef.current) {
+          hasAutoPlayedRef.current = true;
+          startPlayback(0, spec.rest);
+        }
+        return;
+      }
+      if (animStateRef.current === 'offscreen' && isIntersectingRef.current) {
+        startPlayback(tRef.current, targetEndRef.current);
+      }
+    };
+
     const onVisibilityChange = () => {
       if (document.hidden) {
         if (rafRef.current !== null) {
           stopRaf();
           setAnimStateSynced('offscreen');
         }
-      } else if (animStateRef.current === 'offscreen' && isIntersectingRef.current) {
-        startPlayback(tRef.current, targetEndRef.current);
+      } else {
+        tryAutoplayOrResume();
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -203,18 +218,12 @@ export function useConceptTimeline(spec: ConceptTimelineSpec): UseConceptTimelin
         (entries) => {
           const entry = entries[entries.length - 1];
           if (!entry) return;
-          const meetsRatio = entry.isIntersecting && entry.intersectionRatio >= 0.35;
-          isIntersectingRef.current = meetsRatio;
+          isIntersectingRef.current = entry.isIntersecting;
+          meetsAutoplayRatioRef.current = entry.isIntersecting && entry.intersectionRatio >= 0.35;
 
-          if (meetsRatio) {
-            if (reducedMotionRef.current) return;
-            if (!hasAutoPlayedRef.current && !document.hidden) {
-              hasAutoPlayedRef.current = true;
-              startPlayback(0, spec.rest);
-            } else if (animStateRef.current === 'offscreen' && !document.hidden) {
-              startPlayback(tRef.current, targetEndRef.current);
-            }
-          } else if (!entry.isIntersecting && rafRef.current !== null) {
+          if (entry.isIntersecting) {
+            tryAutoplayOrResume();
+          } else if (rafRef.current !== null) {
             stopRaf();
             setAnimStateSynced('offscreen');
           }

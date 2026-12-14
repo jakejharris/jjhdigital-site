@@ -244,12 +244,12 @@ export function computeWalkthroughCameraPose(
       new THREE.Vector3(0.9, heroTargetY * 0.9, 0.2),
     );
   }
-  // Beat 2: tighter close-up on the elevated folding ridge so Beat 3 pulls wider visibly.
+  // Beat 2: tighter close-up on the elevated folding ridge while keeping the front floor corner and "0" tick clear of the bottom frame.
   return sphericalPose(
-    heroDist * 0.92,
-    baseHeroPhi - 0.06,
+    heroDist * 0.955,
+    baseHeroPhi - 0.05,
     baseHeroTheta + 0.08,
-    new THREE.Vector3(0.42, heroTargetY * 1.04, -0.1),
+    new THREE.Vector3(0.35, heroTargetY * 0.95, -0.05),
   );
 }
 
@@ -516,7 +516,7 @@ export function getWalkthroughSteps(
     frontier.methods.length > 0
       ? ` Active frontier (${frontier.countLabel}): ${frontier.methods.map(shortPointName).join(', ')}.`
       : '';
-  const caption3 = `Drag to orbit, click any voxel pillar or the frontier ridge to inspect tradeoffs, or open Explore controls to switch across ${totalDatasets} datasets.${frontierSummary}`;
+  const caption3 = `Drag to orbit, click any pillar or the frontier ridge to inspect tradeoffs, or use the dataset bar above the plot to switch across ${totalDatasets} datasets.${frontierSummary}`;
 
   return [
     { step: 0, indexLabel: '1', buttonLabel: 'Full KV', caption: caption0 },

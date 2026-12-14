@@ -783,9 +783,11 @@ export default function ContextFoldingPaperPage() {
                 <strong>+39.0%</strong> at 15K (74.68 vs. 53.72 tok/s, 4/4 needles),{' '}
                 <strong>+19.9%</strong> at 32K (57.51 vs. 47.98 tok/s, 3/4 vs. 2/4 needles), and{' '}
                 <strong>+22.7%</strong> at 64K (38.44 vs. 31.34 tok/s, 1/4 vs. 1/4 needles). On the
-                separate short-suite aggregate (25 needle checks across 15K C=1/4/16 plus 5 fields
-                at 16K), CF passed <strong>30/30 (100%)</strong> checks, including 16/16 needles at
-                15K <code>C=16</code> (+10.6% sum tok/s).
+                separate short-suite aggregate, CF passed <strong>30/30 (100%)</strong> checks: 25
+                needle checks (21 across the three listed 15K waves at <code>C=1</code>,{' '}
+                <code>C=4</code>, and <code>C=16</code>, plus 4 from 8K/16K/32K multi-turn and 16K
+                single-turn cases) and 5 structured fields at 16K, including 16/16 needles at 15K{' '}
+                <code>C=16</code> (+10.6% sum tok/s).
               </p>
               <p>
                 Operating limits and configuration details matter equally: the 32K and 64K matched

@@ -351,6 +351,7 @@ export function mountPareto3DEngine(
       : null;
   let prefersReducedMotion = Boolean(reducedMotionQuery?.matches);
   let hasAutoWalkthroughStarted = prefersReducedMotion || !autoWalkthroughEnabled;
+  let meetsAutoplayRatio = false;
   let orbitResumeTimer: ReturnType<typeof setTimeout> | null = null;
 
   let theme = readThemeTokens();
@@ -1306,7 +1307,7 @@ export function mountPareto3DEngine(
       if (isHero || isOracle) {
         metaEl.textContent = `${p.comp.toFixed(2)}× · ${p.retr.toFixed(1)}% R · ${p.agg.toFixed(1)}% A`;
       } else {
-        metaEl.textContent = `${p.comp.toFixed(1)}× · ${p.retr.toFixed(1)}% · ${p.agg.toFixed(1)}%`;
+        metaEl.textContent = `${p.comp.toFixed(2)}× · ${p.retr.toFixed(1)}% · ${p.agg.toFixed(1)}%`;
       }
       labelEl.append(rowEl, metaEl);
 
@@ -1455,6 +1456,7 @@ export function mountPareto3DEngine(
     if (startAsIdleBeat0) {
       state.walkthroughPlaying = false;
       state.walkthroughStepTransition = null;
+      state.pausedStepTransition = null;
       walkthroughReplayFromPose = null;
       state.walkthroughTimeSec = 0;
       state.walkthroughStep = 0;
@@ -1471,6 +1473,7 @@ export function mountPareto3DEngine(
       hasAutoWalkthroughStarted = true;
       state.walkthroughPlaying = false;
       state.walkthroughStepTransition = null;
+      state.pausedStepTransition = null;
       walkthroughReplayFromPose = null;
       state.walkthroughTimeSec = WALKTHROUGH_TOTAL_SEC;
       state.walkthroughStep = 3;
@@ -1542,6 +1545,10 @@ export function mountPareto3DEngine(
       e.capScale = nextCap;
       e.pillarOpacity = nextOpacity;
       e.footPadMix = nextPad;
+
+      // Hide unrisen pillars completely until their beat starts so no stray cubes sit on the floor.
+      const isUnrisen = nextScale <= RETRACTED_PILLAR_SCALE + 1e-4 && nextPad <= 1e-4;
+      e.group.visible = !isUnrisen;
 
       e.columnGroup.scale.set(1, nextScale, 1);
       e.hitMesh.scale.set(1, Math.max(0.02, nextScale), 1);
@@ -1658,7 +1665,7 @@ export function mountPareto3DEngine(
       state.walkthroughState = 'playing';
       state.walkthroughStepTransition = {
         startTime: performance.now(),
-        duration: Math.max(80, pausedTr.remainingMs),
+        duration: Math.max(16, pausedTr.remainingMs),
         targetStep: pausedTr.targetStep,
         fromFrame: pausedTr.fromFrame,
         toFrame: pausedTr.toFrame,
@@ -1674,7 +1681,7 @@ export function mountPareto3DEngine(
     state.walkthroughStepTransition = null;
     const canResumePaused =
       state.walkthroughState === 'paused' &&
-      (state.walkthroughStep < 3 || state.walkthroughTimeSec < WALKTHROUGH_TOTAL_SEC - 0.02);
+      (state.walkthroughStep < 3 || state.walkthroughTimeSec < WALKTHROUGH_TOTAL_SEC - 1e-4);
     if (canResumePaused) {
       if (
         state.walkthroughStep < 3 &&
@@ -1720,11 +1727,12 @@ export function mountPareto3DEngine(
 
   function pauseWalkthrough() {
     if (state.disposed) return;
+    let completedTransitionToSettled = false;
     if (state.walkthroughStepTransition) {
       const tr = state.walkthroughStepTransition;
       const elapsed = Math.max(0, performance.now() - tr.startTime);
       const remainingMs = Math.max(0, tr.duration - elapsed);
-      if (remainingMs > 16) {
+      if (remainingMs > 0) {
         state.pausedStepTransition = {
           remainingMs,
           targetStep: tr.targetStep,
@@ -1733,6 +1741,17 @@ export function mountPareto3DEngine(
           fromCamera: { pos: camera.position.clone(), target: controls.target.clone() },
           toCamera: tr.toCamera,
         };
+      } else {
+        // Transition reached 100% before the next rAF; complete it cleanly instead of skipping.
+        state.pausedStepTransition = null;
+        applyWalkthroughFrameToScene(tr.toFrame);
+        camera.position.copy(tr.toCamera.pos);
+        controls.target.copy(tr.toCamera.target);
+        controls.update();
+        controls.update();
+        state.walkthroughStep = tr.targetStep;
+        state.walkthroughFocusId = tr.toFrame.focusPointId;
+        completedTransitionToSettled = tr.targetStep === 3;
       }
     }
     state.walkthroughPlaying = false;
@@ -1741,7 +1760,12 @@ export function mountPareto3DEngine(
     state.camAnim = null;
     state.dampingFrames = 0;
     cancelPendingRaf();
-    state.walkthroughState = prefersReducedMotion ? 'reduced' : 'paused';
+    state.walkthroughState = prefersReducedMotion
+      ? 'reduced'
+      : completedTransitionToSettled
+        ? 'settled'
+        : 'paused';
+    updateCrosshair();
     syncWalkthroughDomAndEmit(true);
     renderNowSync();
   }
@@ -2157,12 +2181,23 @@ export function mountPareto3DEngine(
       return Boolean(entry && entry.pillarScale >= WALKTHROUGH_CALLOUT_SCALE_THRESHOLD);
     };
 
-    // Prioritize exact intersections against actual rendered voxel caps and columns first;
-    // fall back to expanded invisible hitboxes only if no rendered geometry was hit.
-    const exactHits = raycaster.intersectObjects(renderedPickMeshes, false);
-    const exactPillar = exactHits.find(isRevealedHit) ?? null;
-    const fallbackHits = exactPillar ? [] : raycaster.intersectObjects(hitMeshes, false);
-    const pillar = exactPillar ?? fallbackHits.find(isRevealedHit) ?? null;
+    // Prioritize exact intersections against visible rendered voxel caps and columns first.
+    // If the nearest rendered pillar hit is still entering (< 55% reveal), block selection
+    // instead of falling through to a farther neighbor's invisible hitbox.
+    const visibleRenderedPickMeshes = renderedPickMeshes.filter((mesh) => {
+      const pid = mesh.userData.pointId as string;
+      const entry = pointEntries.find((en) => en.point.id === pid);
+      return Boolean(entry && entry.group.visible);
+    });
+    const exactHits = raycaster.intersectObjects(visibleRenderedPickMeshes, false);
+    const nearestExact = exactHits[0] ?? null;
+    let pillar: THREE.Intersection | null = null;
+    if (nearestExact) {
+      pillar = isRevealedHit(nearestExact) ? nearestExact : null;
+    } else {
+      const fallbackHits = raycaster.intersectObjects(hitMeshes, false);
+      pillar = fallbackHits.find(isRevealedHit) ?? null;
+    }
 
     const coarse = e.pointerType !== 'mouse';
     const ridge =
@@ -3536,28 +3571,33 @@ export function mountPareto3DEngine(
     );
   }
 
+  function tryStartAutoWalkthrough(): boolean {
+    if (
+      meetsAutoplayRatio &&
+      state.isVisible &&
+      !hasAutoWalkthroughStarted &&
+      autoWalkthroughEnabled &&
+      !prefersReducedMotion &&
+      state.walkthroughState === 'idle'
+    ) {
+      hasAutoWalkthroughStarted = true;
+      playWalkthrough();
+      return true;
+    }
+    return false;
+  }
+
   const intersectionObserver = new IntersectionObserver(
     (entries) => {
       const entry = entries[entries.length - 1];
       if (!entry) return;
-      const meetsRatio = entry.isIntersecting && entry.intersectionRatio >= 0.25;
       state.isIntersecting = entry.isIntersecting;
+      meetsAutoplayRatio = entry.isIntersecting && entry.intersectionRatio >= 0.25;
       if (!entry.isIntersecting) {
         cancelPendingRaf();
         return;
       }
-      if (
-        meetsRatio &&
-        state.isVisible &&
-        !hasAutoWalkthroughStarted &&
-        autoWalkthroughEnabled &&
-        !prefersReducedMotion &&
-        state.walkthroughState === 'idle'
-      ) {
-        hasAutoWalkthroughStarted = true;
-        playWalkthrough();
-        return;
-      }
+      if (tryStartAutoWalkthrough()) return;
       if (state.isVisible && hasActiveAnimation()) {
         scheduleRender();
       }
@@ -3572,17 +3612,7 @@ export function mountPareto3DEngine(
       cancelPendingRaf();
       return;
     }
-    if (
-      state.isIntersecting &&
-      !hasAutoWalkthroughStarted &&
-      autoWalkthroughEnabled &&
-      !prefersReducedMotion &&
-      state.walkthroughState === 'idle'
-    ) {
-      hasAutoWalkthroughStarted = true;
-      playWalkthrough();
-      return;
-    }
+    if (tryStartAutoWalkthrough()) return;
     if (state.isIntersecting && hasActiveAnimation()) {
       scheduleRender();
     }

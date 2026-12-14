@@ -55,11 +55,11 @@ export const EXEMPLAR_FOLDING_SPEC: ConceptTimelineSpec = {
         'Eviction discards repetition counts and unseen tokens, while averaging keys across rotary positions cancels RoPE phases.',
     },
     {
-      label: 'Real exemplar + m_j',
+      label: 'Real exemplar + mⱼ',
       start: 3.2,
       end: 6.35,
       caption:
-        "Context Folding keeps one real token's unblurred RoPE vector per group and tracks exact integer multiplicity (m_1 = 4, m_2 = 1).",
+        "Context Folding keeps one real token's unblurred RoPE vector per group and tracks exact integer multiplicity (m₁ = 4, m₂ = 1).",
     },
     {
       label: 'Frozen beta bias',
@@ -89,10 +89,11 @@ function ExemplarFoldingWide({ t }: { t: number }) {
   const colW = 208;
   const colX = [12, 236, 460] as const;
 
-  // Shared source strip at top
+  // Shared source strip at top; use identical radius (vecR) for unit vectors and resultant mean.
   const circleR = 28;
-  const meanTipX = 104 + circleR * ROPE_MEAN.meanX * b1;
-  const meanTipY = 74 - circleR * ROPE_MEAN.meanY * b1;
+  const vecR = circleR - 2;
+  const meanTipX = 104 + vecR * ROPE_MEAN.meanX * b1;
+  const meanTipY = 74 - vecR * ROPE_MEAN.meanY * b1;
 
   return (
     <svg
@@ -104,7 +105,7 @@ function ExemplarFoldingWide({ t }: { t: number }) {
     >
       {/* Shared Source Input Strip above all three panels */}
       <text x={12} y={20} className="csvg-eyebrow">
-        SHARED INPUT (5 TOKENS -&gt; 2 SLOTS)
+        SHARED INPUT (5 TOKENS → 2 SLOTS)
       </text>
       {[0, 1, 2, 3, 4].map((i) => {
         const isRare = i === 4;
@@ -193,7 +194,7 @@ function ExemplarFoldingWide({ t }: { t: number }) {
         <line x1={104} y1={42} x2={104} y2={106} className="csvg-hairline" />
 
         {PHASE_ANGLES_DEG.map((deg) => {
-          const p = polar(104, 74, circleR - 2, deg);
+          const p = polar(104, 74, vecR, deg);
           return (
             <line
               key={deg}
@@ -353,8 +354,9 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
   const massCount = b2 < 0.05 ? 1 : Math.min(4, 1 + Math.round(b2 * 3));
 
   const circleR = 26;
-  const meanTipX = 56 + circleR * ROPE_MEAN.meanX * b1;
-  const meanTipY = 74 - circleR * ROPE_MEAN.meanY * b1;
+  const vecR = circleR - 2;
+  const meanTipX = 56 + vecR * ROPE_MEAN.meanX * b1;
+  const meanTipY = 74 - vecR * ROPE_MEAN.meanY * b1;
 
   return (
     <svg
@@ -368,7 +370,7 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
       <g transform="translate(8, 8)">
         <rect x={0} y={0} width={326} height={138} className="csvg-panel" />
         <text x={10} y={20} className="csvg-eyebrow">
-          A · EVICTION (5 TOKENS -&gt; 2 SLOTS)
+          A · EVICTION (5 TOKENS → 2 SLOTS)
         </text>
         {[0, 1, 2, 3, 4].map((i) => {
           const dropped = i >= 1 && i <= 3;
@@ -405,7 +407,7 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
         </text>
         <circle cx={56} cy={74} r={circleR} className="csvg-circle" />
         {PHASE_ANGLES_DEG.map((deg) => {
-          const p = polar(56, 74, circleR - 2, deg);
+          const p = polar(56, 74, vecR, deg);
           return (
             <line
               key={deg}
@@ -443,7 +445,11 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
       <g transform="translate(8, 306)">
         <rect x={0} y={0} width={326} height={188} className="csvg-panel-active" />
         <text x={10} y={20} className="csvg-accent-eyebrow">
-          C · CONTEXT FOLDING (EXEMPLAR + m_j)
+          C · CONTEXT FOLDING (EXEMPLAR + <tspan fontStyle="italic">m</tspan>
+          <tspan dy="2" fontSize="8">
+            j
+          </tspan>
+          <tspan dy="-2">)</tspan>
         </text>
 
         <circle cx={46} cy={66} r={24} className="csvg-circle" />
@@ -509,7 +515,17 @@ function ExemplarFoldingNarrow({ t }: { t: number }) {
 
 export default function ExemplarFoldingAnim() {
   return (
-    <ConceptFigure spec={EXEMPLAR_FOLDING_SPEC}>
+    <ConceptFigure
+      spec={EXEMPLAR_FOLDING_SPEC}
+      stepLabels={[
+        'Evict or average',
+        <>
+          Real exemplar + <i>m</i>
+          <sub>j</sub>
+        </>,
+        'Frozen beta bias',
+      ]}
+    >
       {({ t, mode }) =>
         mode === 'wide' ? <ExemplarFoldingWide t={t} /> : <ExemplarFoldingNarrow t={t} />
       }

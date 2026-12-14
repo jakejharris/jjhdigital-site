@@ -100,7 +100,15 @@ function SnapshotRestoreWide({ t }: { t: number }) {
           21.581 MiB
         </text>
         <text x={266} y={76} className="csvg-sub">
-          exemplars + m_j + beta_h
+          exemplars + <tspan fontStyle="italic">m</tspan>
+          <tspan dy="2" fontSize="8">
+            j
+          </tspan>
+          <tspan dy="-2"> + </tspan>
+          <tspan fontStyle="italic">β</tspan>
+          <tspan dy="2" fontSize="8">
+            h
+          </tspan>
         </text>
         <text x={266} y={91} className="csvg-sub">
           (43.163 MiB w/ rollback)
@@ -136,7 +144,7 @@ function SnapshotRestoreWide({ t }: { t: number }) {
       <line x1={16} y1={114} x2={664} y2={114} className="csvg-hairline" />
       <g opacity={0.2 + 0.8 * b2}>
         <text x={16} y={132} className="csvg-eyebrow">
-          AMORTIZED 8-QUESTION TTFT (CF-COUNT-REALLOC · 1.98X; CF-PHASE 13.37 -&gt; 5.44 S, 2.46X)
+          AMORTIZED 8-QUESTION TTFT (CF-COUNT-REALLOC · 1.98X; CF-PHASE 13.37 → 5.44 S, 2.46X)
         </text>
 
         <text x={16} y={154} className="csvg-label-sm">
@@ -241,7 +249,11 @@ function SnapshotRestoreNarrow({ t }: { t: number }) {
           21.581 MiB
         </text>
         <text x={188} y={68} className="csvg-sub">
-          exemplars + m_j + beta
+          exemplars + <tspan fontStyle="italic">m</tspan>
+          <tspan dy="2" fontSize="8">
+            j
+          </tspan>
+          <tspan dy="-2"> + β</tspan>
         </text>
       </g>
 
@@ -284,7 +296,7 @@ function SnapshotRestoreNarrow({ t }: { t: number }) {
           fill="var(--homepage-accent)"
         />
         <text x={12} y={280} className="csvg-sub">
-          CF-Phase: 13.37 s -&gt; 5.44 s (2.46x)
+          CF-Phase: 13.37 s → 5.44 s (2.46x)
         </text>
       </g>
 

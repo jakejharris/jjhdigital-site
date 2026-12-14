@@ -3792,13 +3792,17 @@ button.homepage-email-button {
 .paper-artifact-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-height: 44px;
   padding: 0 2px;
   color: var(--homepage-ink);
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
+  text-decoration: none;
+}
+
+.paper-artifact-link > span:first-child {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--homepage-ink) 34%, transparent);
   text-underline-offset: 4px;
@@ -3807,6 +3811,10 @@ button.homepage-email-button {
 .paper-artifact-link:hover,
 .paper-artifact-link:focus-visible {
   color: var(--homepage-accent);
+}
+
+.paper-artifact-link:hover > span:first-child,
+.paper-artifact-link:focus-visible > span:first-child {
   text-decoration-color: currentColor;
 }
 
@@ -3858,7 +3866,13 @@ button.homepage-email-button {
 .paper-findings sub,
 .paper-findings sup,
 .paper-takeaway-body sub,
-.paper-takeaway-body sup {
+.paper-takeaway-body sup,
+.concept-figcaption sub,
+.concept-figcaption sup,
+.concept-cap sub,
+.concept-cap sup,
+.concept-step-label sub,
+.concept-step-label sup {
   line-height: 0;
 }
 
@@ -4246,14 +4260,12 @@ button.homepage-email-button {
   font-size: 12px;
   font-weight: 600;
   fill: var(--homepage-ink);
-  font-variant-numeric: tabular-nums;
 }
 
 .csvg-accent-num {
   font-size: 12px;
   font-weight: 600;
   fill: var(--homepage-accent);
-  font-variant-numeric: tabular-nums;
 }
 
 .csvg-accent-sm {
@@ -4563,26 +4575,52 @@ button.homepage-email-button {
     font-size: 14.5px;
   }
   .concept-controls {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(44px, 1fr)) 48px;
+    gap: 6px;
     align-items: stretch;
   }
   .concept-steps {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 2px;
-  }
-  .concept-steps::-webkit-scrollbar {
-    display: none;
+    display: contents;
   }
   .concept-step-btn {
-    flex: 0 0 auto;
+    width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .concept-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .concept-step-num {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
   }
   .concept-play-btn {
     margin-left: 0;
-    align-self: flex-start;
+    min-width: 44px;
+    width: 100%;
+    padding: 0;
+  }
+  .concept-play-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
   /* Reserve the full address while it decodes under the visitor's finger. */
   .paper-footer .email-reveal-track[data-expanded='true'] {
