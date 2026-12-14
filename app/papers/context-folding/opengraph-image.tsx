@@ -1,31 +1,16 @@
 import { carbonOgPalette, renderEditorialOgCard } from '@/lib/og-card';
-import { PAPER_SHORT_TITLE, PAPER_SUBTITLE, PAPER_TITLE } from '@/lib/papers/context-folding-v09';
+import { PAPER_SHORT_TITLE, PAPER_TITLE } from '@/lib/papers/context-folding-v09';
 import { site } from '@/lib/site';
 
 export const alt = `${PAPER_TITLE} | ${site.name}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
+const FULL_KV_TICKS = Array.from({ length: 40 }, (_, i) => i);
+const FOLDED_KV_TICKS = Array.from({ length: 6 }, (_, i) => i);
+
 export default async function ContextFoldingOpenGraphImage() {
   const p = carbonOgPalette;
-
-  const stats = [
-    {
-      value: '8x',
-      label: 'Qwen2.5-3B 16K retained-state vs BF16',
-      accent: false,
-    },
-    {
-      value: '64',
-      label: 'Items per task (confirmatory)',
-      accent: true,
-    },
-    {
-      value: '0',
-      label: 'Retrained parameters',
-      accent: false,
-    },
-  ];
 
   return renderEditorialOgCard({
     align: 'center',
@@ -35,7 +20,7 @@ export default async function ContextFoldingOpenGraphImage() {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-start',
-          width: 720,
+          width: 592,
         }}
       >
         <div
@@ -51,66 +36,77 @@ export default async function ContextFoldingOpenGraphImage() {
         >
           {PAPER_SHORT_TITLE}
         </div>
-        <div
-          style={{
-            display: 'flex',
-            marginTop: 20,
-            fontFamily: 'Inter',
-            fontWeight: 400,
-            fontSize: 22,
-            lineHeight: 1.45,
-            color: p.body,
-          }}
-        >
-          {`${PAPER_SUBTITLE}.`}
-        </div>
 
         <div
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
+            flexDirection: 'column',
+            marginTop: 42,
             width: '100%',
-            gap: 48,
-            marginTop: 48,
-            paddingTop: 28,
-            borderTop: `1px solid ${p.rule}`,
           }}
         >
-          {stats.map((stat) => (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              width: '100%',
+            }}
+          >
+            {FULL_KV_TICKS.map((idx) => (
+              <div
+                key={idx}
+                style={{
+                  width: 7,
+                  height: 24,
+                  backgroundColor: 'rgba(240, 236, 223, 0.22)',
+                }}
+              />
+            ))}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginTop: 12,
+            }}
+          >
             <div
-              key={stat.label}
               style={{
                 display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
               }}
             >
-              <div
-                style={{
-                  display: 'flex',
-                  fontFamily: 'Inter',
-                  fontWeight: 600,
-                  fontSize: 34,
-                  letterSpacing: '-0.02em',
-                  lineHeight: 1.1,
-                  color: stat.accent ? p.accent : p.ink,
-                }}
-              >
-                {stat.value}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  fontFamily: 'Inter',
-                  fontWeight: 400,
-                  fontSize: 15,
-                  color: p.subtle,
-                }}
-              >
-                {stat.label}
-              </div>
+              {FOLDED_KV_TICKS.map((idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    width: 7,
+                    height: 24,
+                    backgroundColor: p.accent,
+                  }}
+                />
+              ))}
             </div>
-          ))}
+            <div
+              style={{
+                display: 'flex',
+                marginLeft: 24,
+                fontFamily: 'Inter',
+                fontWeight: 400,
+                fontSize: 20,
+                letterSpacing: '-0.01em',
+                color: 'rgba(240, 236, 223, 0.68)',
+              }}
+            >
+              15% of Full KV
+            </div>
+          </div>
         </div>
       </div>
     ),
