@@ -18,10 +18,19 @@ test.describe('MechanismDiagram interactive animations', () => {
     await mech.scrollIntoViewIfNeeded();
     await expect(mech).toBeVisible();
     await expect(mech).toHaveAttribute('data-anim-state', 'running');
-    await expect(mech).not.toContainText('—');
+    await expect(mech).not.toContainText(/[\u2013\u2014]/);
     await expect(mech).not.toContainText(/Frank-Wolfe/i);
 
-    // Stage 01: Mass Store + RHT-Q4 renders packets, RHT-Q4 gate, and zero interactive descendants inside <svg role="img">
+    // Verify v09 stage tab labels
+    await expect(mech.locator('button[data-stage="mass-store"]')).toContainText('RHT-Q4 Leader Store');
+    await expect(mech.locator('button[data-stage="phase-readout"]')).toContainText(
+      'Count-Only Reallocation',
+    );
+    await expect(mech.locator('button[data-stage="atoms-replay"]')).toContainText(
+      'Transactional Replay',
+    );
+
+    // Stage 01: RHT-Q4 Leader Store renders packets, RHT-Q4 gate, and zero interactive descendants inside <svg role="img">
     const stage1Svg = mech.getByTestId('mass-store-svg');
     await expect(stage1Svg).toBeVisible();
     await expect(
@@ -72,6 +81,7 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(stage2Svg.locator('[tabindex], button, a, [role="button"]')).toHaveCount(0);
     await expect(stage2Svg).toHaveAttribute('data-phase-mode', 'cf2');
     await expect(mech).toContainText('quenched Fenton-Wilkinson');
+    await expect(mech).toContainText('+17.86 pp vs H2O-Q4');
 
     const vecLine = stage2Svg.locator('[data-testid="rope-vector-1"] line');
     const x2Before = Number(await vecLine.getAttribute('x2'));
@@ -110,18 +120,19 @@ test.describe('MechanismDiagram interactive animations', () => {
       timeout: 5500,
     });
     await expect(stage3Svg.getByTestId('replay-cluster-chip')).toContainText('n = 5');
-    await expect(stage3Svg.getByTestId('replay-exact-value')).toContainText('100% exact');
+    await expect(stage3Svg.getByTestId('replay-exact-value')).toContainText('Replay slots filled 2/2');
     const onBarWidth = Number(await stage3Svg.getByTestId('replay-exact-bar').getAttribute('width'));
-    expect(onBarWidth).toBeGreaterThan(390);
+    expect(onBarWidth).toBeGreaterThan(350);
 
-    // Toggle Folded Only and verify mass restores to n = 7 and exact bar drops smoothly
+    // Toggle Folded Only and verify mass restores to n = 7 and slot-fill bar drops to 0/2
     await mech.getByTestId('replay-mode-off').click();
     await expect(stage3Svg).toHaveAttribute('data-replay-active', 'false');
     await page.waitForTimeout(480);
     await expect(stage3Svg.getByTestId('replay-cluster-chip')).toContainText('n = 7');
     await expect(stage3Svg.getByTestId('replay-slot-a')).toHaveAttribute('data-pinned', 'false');
+    await expect(stage3Svg.getByTestId('replay-exact-value')).toContainText('Replay slots filled 0/2');
     const offBarWidth = Number(await stage3Svg.getByTestId('replay-exact-bar').getAttribute('width'));
-    expect(offBarWidth).toBeLessThan(150);
+    expect(offBarWidth).toBeLessThan(20);
 
     // Offscreen IntersectionObserver pauses animation loop when scrolled away
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -164,7 +175,7 @@ test.describe('MechanismDiagram interactive animations', () => {
     await expect(mech.getByTestId('replay-slot-a')).toHaveAttribute('data-pinned', 'true');
     await expect(mech.getByTestId('replay-slot-b')).toHaveAttribute('data-pinned', 'true');
     await expect(mech.getByTestId('replay-cluster-chip')).toContainText('n = 5');
-    await expect(mech.getByTestId('replay-exact-value')).toContainText('100% exact');
+    await expect(mech.getByTestId('replay-exact-value')).toContainText('Replay slots filled 2/2');
     await expect(mech.getByTestId('replay-scan-head')).toHaveCount(0);
   });
 

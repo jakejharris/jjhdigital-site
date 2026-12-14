@@ -85,7 +85,7 @@ async function assertNoOverlayClipping(page: Page) {
       }
     }
 
-    const horizontalOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+    const horizontalOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
     return {
       ok: clipped.length === 0 && collisions.length === 0 && visibleCount > 0 && !horizontalOverflow,
       visibleCount,
@@ -126,7 +126,7 @@ async function readFrontierTip(page: Page): Promise<FrontierTipSnapshot> {
         r.right < f.right &&
         r.top > f.top &&
         r.bottom < f.bottom,
-      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
 }
@@ -156,7 +156,7 @@ async function readMethodPopover(page: Page): Promise<MethodPopoverSnapshot> {
         r.right < f.right &&
         r.top > f.top &&
         r.bottom < f.bottom,
-      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
 }
@@ -225,17 +225,16 @@ async function activateRidge(page: Page, mode: 'hover' | 'tap'): Promise<{ x: nu
 function expectFrontierCopy(text: string) {
   expect(text).toContain('3D Pareto Frontier');
   expect(text).toContain('3 non-dominated methods');
-  expect(text).toContain('no other tested method beats on all three axes at once');
-  // Frontier methods ordered by compression, with their sealed values.
-  const order = ['Full KV (Oracle) 1.00x', 'CFv2 Calibrated 7.19x', 'CFv1 7.38x'].map((row) =>
-    text.lastIndexOf(row),
+  expect(text).toContain('No rival matches or exceeds all axes and improves at least one.');
+  // Default main-only confirmatory 16K N=64 frontier: Full KV -> CF-Count-Realloc -> CF (no replay).
+  const order = ['Full KV (Oracle) 1.00x', 'CF-Count-Realloc 8.00x', 'CF (no replay) 8.00x'].map(
+    (row) => text.lastIndexOf(row),
   );
   expect(order.every((idx) => idx >= 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
-  expect(text).toContain('7.19x · 89.6% R · 82.8% A');
-  // The hovered segment's tradeoff: one of the two sealed 4K segments.
+  expect(text).toContain('8.00x · 71.9% R · 79.5% A');
   expect(text).toMatch(
-    /Full KV \(Oracle\) to CFv2 Calibrated Compression \+6\.19x Retrieval -10\.4 pts Aggregation \+5\.3 pts|CFv2 Calibrated to CFv1 Compression \+0\.19x Retrieval -47\.9 pts Aggregation -16\.4 pts/,
+    /Full KV \(Oracle\) to CF-Count-Realloc Compression \+7\.00x Retrieval -17\.2 pts Aggregation -9\.2 pts|CF-Count-Realloc to CF \(no replay\) Compression 0\.00x Retrieval -28\.9 pts Aggregation \+4\.9 pts/,
   );
   expect(text).not.toMatch(/[\u2012-\u2015]/);
   expect(text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
@@ -265,17 +264,22 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       'Research notes and evaluations published by JJH DIGITAL.',
     );
     await expect(page.locator('.paper-list-title')).toContainText(
-      'Folding KV Caches into Fixed Memory without Retraining',
+      'Context Folding Compresses KV Caches',
     );
-    await expect(page.locator('.paper-list-summary')).toContainText(
-      'Context Folding delivers zero-parameter KV cache compression in fixed memory',
-    );
+    const summary = page.locator('.paper-index .paper-summary');
+    await expect(summary.locator('p')).toHaveCount(1);
+    await expect(summary).toContainText('without retraining');
+    await expect(summary).toContainText('6.7x to 8x');
+    await expect(summary).toContainText('total context bandwidth');
+    await expect(summary).toContainText('memory-quality Pareto frontier');
+    await expect(summary).toContainText('6.4x');
+    await expect(summary).toContainText('+20-39%');
     await expect(page.getByRole('link', { name: 'Read paper' })).toHaveAttribute(
       'href',
       '/papers/context-folding',
     );
     await expect(page.locator('body')).not.toContainText(/Open specimen/i);
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
 
     // Footer click-to-reveal Email button copies site.email and expands without navigating to mailto:
     const emailBtn = page.locator('.paper-footer button.homepage-email-button');
@@ -289,6 +293,29 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('jake@jjhdigital.com');
     await expect(page).toHaveURL(/\/papers$/);
 
+    // Mobile 390x844 regression: balanced title wrapping and 0px horizontal shift on Email double-click / fallback.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+        configurable: true,
+      });
+    });
+    await page.waitForTimeout(100);
+    const titleTextWrap = await page
+      .locator('.paper-list-title')
+      .evaluate((el) => getComputedStyle(el).textWrap);
+    expect(titleTextWrap).toBe('balance');
+    const beforeRight = Math.round((await emailBtn.boundingBox())!.x + (await emailBtn.boundingBox())!.width);
+    await emailBtn.click();
+    await page.waitForTimeout(420);
+    const afterFallbackRight = Math.round((await emailBtn.boundingBox())!.x + (await emailBtn.boundingBox())!.width);
+    await emailBtn.click();
+    await page.waitForTimeout(200);
+    const afterDoubleRight = Math.round((await emailBtn.boundingBox())!.x + (await emailBtn.boundingBox())!.width);
+    expect(afterFallbackRight).toBe(beforeRight);
+    expect(afterDoubleRight).toBe(beforeRight);
+
     expect(errors).toEqual([]);
   });
 
@@ -296,6 +323,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     page,
     context,
   }) => {
+    test.setTimeout(60_000);
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
@@ -307,11 +335,30 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const res = await page.goto('/papers/context-folding');
     expect(res?.status()).toBe(200);
 
-    // No AI-style kicker tag, clean paper link slot, and verified Hugging Face model links in header.
+    // Extended publication details are available from the folio.
+    await expect(page.locator('.paper-protocol')).toBeHidden();
+    await page.getByTestId('protocol-disclosure-toggle').click();
     await expect(page.locator('.paper-kicker')).toHaveCount(0);
-    await expect(page.getByTestId('paper-link-slot')).toContainText('Paper (PDF forthcoming)');
+    await expect(page.getByTestId('paper-author-slot')).toContainText(
+      'Author Jake Harris · Publisher JJH Digital',
+    );
     await expect(
-      page.locator('.paper-protocol a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]'),
+      page.locator('.paper-protocol a[href="https://orcid.org/0009-0004-4292-7223"]'),
+    ).toBeVisible();
+    const protocolCols = await page.evaluate(() => {
+      const el = document.querySelector('.paper-protocol');
+      if (!el) return 0;
+      return getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length;
+    });
+    expect(protocolCols).toBe(2);
+    await expect(page.getByTestId('paper-link-slot')).toContainText('Paper PDF (forthcoming)');
+    await expect(page.getByTestId('paper-link-slot')).toContainText('Zenodo DOI (forthcoming)');
+    await expect(page.getByTestId('paper-link-slot')).toContainText('arXiv cs.LG (forthcoming)');
+    await expect(page.getByTestId('paper-link-slot')).toContainText('Code & Eval (forthcoming)');
+    await expect(
+      page.locator(
+        '.paper-protocol a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct"]',
+      ),
     ).toBeVisible();
     await expect(
       page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]'),
@@ -319,11 +366,12 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(
       page.locator('.paper-protocol a[href="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct"]'),
     ).toBeVisible();
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
 
     const canvas = page.locator('[data-testid="pareto3d-frame"] canvas');
     await expect(canvas).toBeVisible({ timeout: 10_000 });
 
+    await canvas.scrollIntoViewIfNeeded();
     // Wait briefly for entrance voxel rise to finish.
     await page.waitForTimeout(850);
     await assertNoOverlayClipping(page);
@@ -374,21 +422,20 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       zBottomToTop: true,
     });
 
-    // Verify default pinned inspector displays sealed CFv2 Qwen2.5-3B 4K hero + Fenton-Wilkinson explainer.
+    // Verify default pinned inspector displays locked v09 confirmatory Qwen2.5-3B 16K N=64 hero.
     const inspector = page.getByTestId('pareto3d-inspector');
-    await expect(inspector).toContainText('CFv2 Calibrated');
+    await expect(inspector).toContainText('CF-Count-Realloc (default)');
     await expect(page.locator('body')).not.toContainText(/\(Ours\)/i);
-    await expect(page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]')).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await expect(page.getByTestId('metric-comp')).toContainText('7.19x');
-    await expect(page.getByTestId('metric-retr')).toContainText('89.6%');
-    await expect(page.getByTestId('metric-agg')).toContainText('82.8%');
-    await expect(page.getByTestId('metric-mem')).toContainText('20.1 MiB');
-    await expect(page.getByTestId('metric-macro')).toContainText('78.0%');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 11.81');
-    await expect(page.getByTestId('method-explainer')).toContainText('Fenton-Wilkinson');
+    await expect(
+      page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k_confirm"]'),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('metric-comp')).toContainText('8.00x');
+    await expect(page.getByTestId('metric-retr')).toContainText('71.9%');
+    await expect(page.getByTestId('metric-agg')).toContainText('79.5%');
+    await expect(page.getByTestId('metric-mem')).toContainText('72.0 MiB');
+    await expect(page.getByTestId('metric-macro')).toContainText('68.7%');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 7.97');
+    await expect(page.getByTestId('method-explainer')).toContainText('KEEP_COUNT_REALLOC');
     await expect(page.getByTestId('method-references')).toContainText('Paper PDF · forthcoming');
     await expect(page.locator('body')).not.toContainText(/Context Folding 2\.0/i);
 
@@ -398,30 +445,47 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(labelsBtn).toContainText('Hover');
     const restVisible = await visibleLabelIds(page);
-    expect(restVisible.sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    expect(restVisible.sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
-    // Cycle to Labels: All so all 16 method labels render with zero overlaps across all 4 camera views.
+    // Cycle to Labels: All: default main-only confirmatory 16K shows 5 clean methods (Full KV + 2 main CF + 2 H2O-Q4).
     await labelsBtn.click();
     await expect(labelsBtn).toHaveAttribute('data-label-mode', 'all');
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(labelsBtn).toContainText('All');
     await page.waitForTimeout(260);
-    expect((await visibleLabelIds(page)).length).toBe(16);
+    expect((await visibleLabelIds(page)).length).toBe(5);
     await assertNoOverlayClipping(page);
 
-    // Clicking a floating 3D label (Quest) pins that method, opens the detail popover, and updates the inspector.
-    const questLabel = page.locator('.p3d-label[data-point-id="quest_query_aware"]');
-    await expect(questLabel).toBeVisible();
-    await questLabel.click();
+    // Open CF Variants menu, toggle all 4 extensions on -> all 9 methods render cleanly, then toggle back to Main only.
+    const variantsBtn = page.getByTestId('toggle-cf-variants');
+    await expect(variantsBtn).toContainText('CF Variants: Main');
+    await variantsBtn.click();
+    await expect(page.getByTestId('cf-variants-menu')).toBeVisible();
+    await page.getByTestId('cf-variants-toggle-all').click();
+    await expect(variantsBtn).toContainText('CF Variants: +4');
+    await page.waitForTimeout(350);
+    expect((await visibleLabelIds(page)).length).toBe(9);
+    await assertNoOverlayClipping(page);
+    await page.getByTestId('cf-variants-toggle-all').click();
+    await expect(variantsBtn).toContainText('CF Variants: Main');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('cf-variants-menu')).toBeHidden();
+    await page.waitForTimeout(300);
+    expect((await visibleLabelIds(page)).length).toBe(5);
+
+    // Clicking a floating 3D label (H2O-Q4 no replay) pins that method, opens the detail popover, and updates the inspector.
+    const h2oLabel = page.locator('.p3d-label[data-point-id="h2o_q4_noreplay"]');
+    await expect(h2oLabel).toBeVisible();
+    await h2oLabel.click();
     await page.waitForTimeout(260);
-    await expect(inspector).toContainText('Quest (106% Stored KV)');
-    await expect(page.getByTestId('method-explainer')).toContainText('min and max metadata');
-    const questRef = page.locator(
-      '[data-testid="method-references"] a[href="https://arxiv.org/abs/2406.10774"]',
+    await expect(inspector).toContainText('H2O-Q4 (no replay)');
+    await expect(page.getByTestId('method-explainer')).toContainText('H5 comparator');
+    const h2oRef = page.locator(
+      '[data-testid="method-references"] a[href="https://arxiv.org/abs/2306.14048"]',
     );
-    await expect(questRef).toBeVisible();
-    await expect(questRef).toHaveAttribute('target', '_blank');
-    await expect(questRef).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(h2oRef).toBeVisible();
+    await expect(h2oRef).toHaveAttribute('target', '_blank');
+    await expect(h2oRef).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'true');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'false');
@@ -709,18 +773,34 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
     await expect(labelsBtn).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(450);
-    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
     await assertNoOverlayClipping(page);
 
     // Select Full KV via inspector dropdown and verify model-specific Hugging Face link updates across datasets.
     await page.getByLabel('Inspect method').selectOption('full_kv');
     await page.waitForTimeout(260);
-    await expect(inspector).toContainText('Full KV (100% Oracle)');
+    await expect(inspector).toContainText('Full KV (100% BF16)');
     await expect(page.getByTestId('metric-comp')).toContainText('1.00x');
-    await expect(page.getByTestId('metric-mem')).toContainText('144.4 MiB');
+    await expect(page.getByTestId('metric-mem')).toContainText('576.0 MiB');
     await expect(
       page.locator(
         '[data-testid="method-references"] a[href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"]',
+      ),
+    ).toBeVisible();
+
+    // Switch to confirmatory Qwen2.5-3B 4K N=64 and SmolLM2-1.7B 4K N=64 tabs cleanly.
+    const qwen4kConfirmTab = page.locator('button[role="tab"][data-dataset="qwen2_5_3b_4k_confirm"]');
+    await qwen4kConfirmTab.click();
+    await expect(qwen4kConfirmTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(450);
+    await expect(page.getByTestId('metric-mem')).toContainText('144.0 MiB');
+    const smol4kConfirmTab = page.locator('button[role="tab"][data-dataset="smollm2_1_7b_4k_confirm"]');
+    await smol4kConfirmTab.click();
+    await expect(smol4kConfirmTab).toHaveAttribute('aria-selected', 'true');
+    await page.waitForTimeout(450);
+    await expect(
+      page.locator(
+        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct"]',
       ),
     ).toBeVisible();
 
@@ -781,46 +861,144 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.waitForTimeout(260);
     await expect(
       page.locator(
-        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B"]',
+        '[data-testid="method-references"] a[href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct"]',
       ),
     ).toBeVisible();
+
+    // Tabbed Confirmatory N=64 specimen ledger: 100% locked 18/18 shards, click + keyboard switching, zero TBD badges, honest tie on SmolLM2.
+    const confirmatory = page.getByTestId('confirmatory-results');
+    await expect(confirmatory).toBeHidden();
+    await page.getByTestId('confirmatory-disclosure-toggle').press('Enter');
+    await expect(confirmatory).toBeVisible();
+    await expect(confirmatory.locator('.paper-tbd-badge')).toHaveCount(0);
+    const ledgerTabs = confirmatory.locator('[role="tab"]');
+    await expect(ledgerTabs).toHaveCount(4);
+    await expect(ledgerTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toBeVisible();
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.788');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.736');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('7.37');
+    await expect(confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toBeHidden();
+
+    // Switch via click to locked 16K Core tab: verify H1, H4, H5 locked rows
+    await ledgerTabs.nth(1).click();
+    await expect(ledgerTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    const core16kTable = confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]');
+    await expect(core16kTable).toBeVisible();
+    await expect(core16kTable).toHaveAttribute('data-provisional', 'false');
+    await expect(core16kTable).toContainText('0.843');
+    await expect(core16kTable).toContainText('0.728');
+    await expect(core16kTable).toContainText('0.687');
+    await expect(core16kTable.locator('tr[data-v09-row="cf_count_realloc_nr"]')).toContainText('0.547');
+    await expect(core16kTable.locator('tr[data-v09-row="cf_count_realloc_nr"]')).toContainText('H5');
+    await expect(core16kTable.locator('tr[data-v09-row="cf_count_realloc"]')).toHaveClass(/is-hero-row/);
+
+    // Keyboard ArrowRight to locked 16K RULER-6 tab: verify CF-Witness+Val 0.531 (S4) and CF-Count-Realloc 0.503 (H6)
+    await ledgerTabs.nth(1).press('ArrowRight');
+    await expect(ledgerTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
+    const ruler16kTable = confirmatory.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]');
+    await expect(ruler16kTable).toBeVisible();
+    await expect(ruler16kTable).toHaveAttribute('data-provisional', 'false');
+    await expect(ruler16kTable).toContainText('0.531');
+    await expect(ruler16kTable).toContainText('0.503');
+    await expect(ruler16kTable).toContainText('+13.24 pp');
+    await expect(ruler16kTable.locator('tr[data-v09-row="cf_witness_val"]')).toHaveClass(/is-hero-row/);
+
+    // Keyboard End to SmolLM2-1.7B-Instruct 4K Core honest-tie tab (zero hero row), then Home back to 4K Core
+    await ledgerTabs.nth(2).press('End');
+    await expect(ledgerTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+    const smolTable = confirmatory.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]');
+    await expect(smolTable).toBeVisible();
+    await expect(smolTable).toContainText('0.591');
+    await expect(smolTable).toContainText('0.572');
+    await expect(smolTable).toContainText('7.77');
+    await expect(smolTable.locator('tr.is-hero-row')).toHaveCount(0);
+
+    await ledgerTabs.nth(3).press('Home');
+    await expect(ledgerTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('CF-Witness+Val');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('-1.32 pp');
+    await expect(page.getByTestId('core-vs-ruler-callout')).toContainText('+4.09 pp');
+
+    // Keep the matched waves visible while folding setup and caveats into the plate.
+    const prodStudy = page.getByTestId('production-case-study');
+    await expect(prodStudy).toBeVisible();
+    await expect(prodStudy.locator('.paper-tbd-badge')).toHaveCount(0);
+    const servingIntro = prodStudy.locator('.paper-section-head');
+    await expect(servingIntro).toContainText('6.4x');
+    await expect(servingIntro).toContainText('CF-ERNIE-Unified in our fork of KindlingAI’s gr8');
+    await expect(servingIntro).toContainText('+39.0% at 15K, +19.9% at 32K and +22.7% at 64K');
+    await expect(servingIntro).toContainText('3/4 needles at 32K C=4 vs 2/4');
+    await expect(prodStudy).not.toContainText(/Free RAM|MemAvailable|21\.39 GiB|21\.11 to 21\.39 GiB/i);
+    await expect(prodStudy.getByTestId('ernie-zone-table4')).toBeVisible();
+    await expect(
+      prodStudy.locator('.paper-table[data-v09-table="ernie_table4_refresh"] thead th').last(),
+    ).toHaveText('Needles');
+    await expect(prodStudy.getByTestId('ernie-zone-architecture')).toBeHidden();
+    const notes = prodStudy.locator('.paper-digest-full');
+    await expect(notes).toBeHidden();
+    await prodStudy.getByTestId('serving-disclosure-toggle').click();
+    await expect(notes).toBeVisible();
+    await expect(prodStudy.getByTestId('ernie-zone-architecture')).toBeVisible();
+    await expect(prodStudy.getByTestId('ernie-zone-probes')).toBeVisible();
+    await expect(notes).toContainText('v2_calib=0');
+    await expect(notes).toContainText('4-6%');
+    await expect(notes).toContainText('E2E unranked');
+    await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('ea91082');
+    await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('S=16 · CAP=262K');
+    await expect(prodStudy.getByTestId('ernie-zone-architecture')).toContainText('128K tokens');
+    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('Short suite recall');
+    await expect(prodStudy.getByTestId('ernie-zone-probes')).toContainText('30/30 (100%)');
+    await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('187.00');
+    await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('57.51');
+    await expect(prodStudy.getByTestId('ernie-zone-table4')).toContainText('7.35');
+    await expect(
+      prodStudy.locator('a[href="https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview"]').first(),
+    ).toBeVisible();
+    await expect(
+      prodStudy.locator('.paper-table[data-v09-table="ernie_table4_refresh"] tbody tr'),
+    ).toHaveCount(3);
 
     // Interactive 3-Stage Mechanism Visual switches stages and phase/replay comparison toggles cleanly.
     const mech = page.getByTestId('mechanism-diagram');
     await expect(mech).toBeVisible();
     await mech.locator('button[data-stage="phase-readout"]').click();
     await expect(mech).toContainText('quenched Fenton-Wilkinson');
-    await expect(mech).toContainText('SCHEMATIC BAND RETENTION');
+    await expect(mech).toContainText('ILLUSTRATIVE BAND RETENTION');
     await mech.getByTestId('phase-mode-naive').click();
     await expect(mech).toContainText('Naive average cancels opposite phases');
     await mech.locator('button[data-stage="atoms-replay"]').click();
-    await expect(mech).toContainText('zero double-counting');
+    await expect(mech).toContainText('Counts balance');
     await mech.getByTestId('replay-mode-off').click();
     await expect(mech).toContainText('Toggle Query Replay On');
 
-    // Concept Guide tabs switch cleanly across all 4 topics (click + keyboard ArrowRight).
+    // Concept Guide tabs switch cleanly across all 4 v09 topics (click + keyboard ArrowRight).
     const guide = page.getByTestId('concept-guide');
+    await expect(guide).toBeHidden();
+    await page.getByTestId('guide-disclosure-toggle').click();
+    await expect(guide).toBeVisible();
     const guideTabs = guide.locator('[role="tab"]');
     await expect(guideTabs).toHaveCount(4);
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('193 GiB');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('6.4x logit MAE');
 
     await guideTabs.nth(1).click();
     await expect(guideTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('Pareto dominance');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('88.8%');
 
     await guideTabs.nth(1).press('ArrowRight');
     await expect(guideTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('1D dynamic programming');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('K <= M - P - U');
 
     await guideTabs.nth(3).click();
     await expect(guideTabs.nth(3)).toHaveAttribute('aria-selected', 'true');
-    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('strict_byte_match=True');
+    await expect(guide.locator('[role="tabpanel"]:not([hidden])')).toContainText('30/30 (100%)');
 
-    // Footer shows StudioButton links (< Back to Papers + JJH DIGITAL >) alongside click-to-reveal Email.
+    // Footer shows StudioButton links (icon-only < Back to Papers + JJH DIGITAL >) alongside click-to-reveal Email.
     const footerBack = page.locator('.paper-footer a.studio-btn[href="/papers"]');
     const footerHome = page.locator('.paper-footer a.studio-btn[href="/"]');
     await expect(footerBack).toBeVisible();
-    await expect(footerBack).toContainText('Back to Papers');
+    await expect(footerBack).toHaveAttribute('aria-label', 'Back to Papers');
+    await expect(footerBack).toHaveClass(/studio-btn-icon/);
     await expect(footerHome).toBeVisible();
     await expect(footerHome).toContainText('JJH DIGITAL');
 
@@ -837,7 +1015,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     const smallButtons = await page.evaluate(() => {
       const buttons = Array.from(
         document.querySelectorAll(
-          '.specimen-btn, .specimen-paper-btn, .paper-nav a, .paper-footer a.studio-btn, [data-testid="cfv1-disclosure-toggle"], .concept-guide-tab, .specimen-ref-link, .paper-protocol-link',
+          '.specimen-btn, .specimen-paper-btn, .paper-nav a, .paper-footer a.studio-btn, [data-paper-disclosure] > summary, .concept-guide-tab, .confirmatory-ledger-tab, .specimen-ref-link, .paper-protocol-link',
         ),
       );
       return buttons
@@ -849,6 +1027,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
   });
 
   for (const vp of [
+    { name: '320x568', width: 320, height: 568 },
     { name: '402x874', width: 402, height: 874 },
     { name: '390x844', width: 390, height: 844 },
   ]) {
@@ -867,16 +1046,32 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       await page.waitForTimeout(850);
       await assertNoOverlayClipping(page);
 
-      // Select Atomic Spans Only (P1) on default sealed CF2 3B 4K and verify strict containment.
-      await page.getByLabel('Inspect method').selectOption('sparse_only');
+      await page.getByTestId('confirmatory-disclosure-toggle').click();
+      await page.getByTestId('guide-disclosure-toggle').click();
+      await page.getByTestId('serving-disclosure-toggle').click();
+
+      // The sheet clips decorative bleeds. Check the actual text columns as well.
+      const spills = await page.locator('.paper-highlights > div, .paper-columns > *').evaluateAll(
+        (nodes) => nodes.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
+      );
+      expect(spills).toEqual([]);
+
+      // Select CF-Count-Realloc (no replay) on default confirmatory 16K N=64 and verify strict containment.
+      await page.getByLabel('Inspect method').selectOption('cf_count_realloc_noreplay');
       await page.waitForTimeout(260);
-      await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
-      await expect(page.getByTestId('metric-agg')).toContainText('32.2%');
+      await expect(page.getByTestId('pareto3d-inspector')).toContainText('CF-Count-Realloc (no replay)');
+      await expect(page.getByTestId('metric-agg')).toContainText('84.4%');
       await assertNoOverlayClipping(page);
 
-      // Verify all mobile tab rails are bounded to viewport width and actually scroll horizontally.
+      // Verify all mobile tab rails are bounded to viewport width and actually scroll horizontally,
+      // and the sticky first column pins method names inside the N=64 ledger table on phones.
       const scrollCheck = await page.evaluate(() => {
-        const rails = ['.specimen-datasets', '.mechanism-tablist', '.concept-guide-tablist'];
+        const rails = [
+          '.specimen-datasets',
+          '.confirmatory-ledger-tablist',
+          '.mechanism-tablist',
+          '.concept-guide-tablist',
+        ];
         return rails.map((sel) => {
           const el = document.querySelector(sel) as HTMLElement | null;
           if (!el) return { sel, missing: true };
@@ -895,6 +1090,13 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
       for (const r of scrollCheck) {
         expect(r).toEqual({ sel: r.sel, bounded: true, overflows: true, scrolled: true });
       }
+      const stickyFirstCol = await page.evaluate(() => {
+        const td = document.querySelector(
+          '.paper-table-sticky[data-v09-table="qwen2_5_3b_4k"] tbody td:first-child',
+        ) as HTMLElement | null;
+        return td ? getComputedStyle(td).position : '';
+      });
+      expect(stickyFirstCol).toBe('sticky');
 
       // Verify vertical touch scroll is not trapped by OrbitControls on mobile, and iOS
       // address-bar viewport height shifts do not resize the 3D frame or clear the WebGL buffer.
@@ -928,9 +1130,12 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         expect(snap).toEqual(stableBefore);
       }
 
-      // Switch to sealed CF2 3B 16K on mobile (preserves sparse_only) and verify zero clipping or horizontal overflow.
+      // Switch to archived v05 CF2 3B 16K on mobile and verify zero clipping or horizontal overflow.
       await page.locator('button[role="tab"][data-dataset="qwen2_5_3b_16k"]').click();
+      await page.getByTestId('pareto3d-frame').scrollIntoViewIfNeeded();
       await page.waitForTimeout(850);
+      await page.getByLabel('Inspect method').selectOption('sparse_only');
+      await page.waitForTimeout(260);
       await expect(page.getByTestId('pareto3d-inspector')).toContainText('Atomic Spans Only (P1)');
       await expect(page.getByTestId('metric-agg')).toContainText('22.8%');
       await page.getByLabel('Inspect method').selectOption('cf2_c2b_unified');
@@ -970,8 +1175,8 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(snap.horizontalOverflow).toBe(false);
     await expect(frame.locator('.p3d-canvas-wrap')).toHaveClass(/p3d-hovering/);
     // The ridge is not a method: the inspector stays on the pinned hero.
-    await expect(page.getByTestId('pareto3d-inspector')).toContainText('CFv2 Calibrated');
-    await expect(page.getByTestId('metric-comp')).toContainText('7.19x');
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('CF-Count-Realloc (default)');
+    await expect(page.getByTestId('metric-comp')).toContainText('8.00x');
 
     // Leaving the ridge closes it again.
     await page.mouse.move(ridgePoint.x, (await frame.boundingBox())!.y + 6);
@@ -979,7 +1184,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
 
     // Pillars keep hit-test priority: a method callout still hovers that method, not the ridge.
     await frame.locator('.p3d-label[data-point-id="full_kv"]').hover();
-    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Full KV (100% Oracle)');
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Full KV (100% BF16)');
     await expect(tip).toBeHidden();
 
     // A click pins the plate so it survives the pointer leaving; Escape dismisses it.
@@ -1031,7 +1236,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(snap.text).toContain('Full KV (Oracle) to CFv1 Compression +6.37x');
     expect(snap.insideFrame).toBe(true);
 
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
     expect(errors).toEqual([]);
   });
 
@@ -1117,10 +1322,10 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/papers/context-folding');
     await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
-    await page.getByLabel('Inspect method').selectOption('h2o_age_norm');
+    await page.getByLabel('Inspect method').selectOption('h2o_q4_noreplay');
     // Immediately settled without decode frames.
-    await expect(page.getByTestId('metric-comp')).toContainText('6.70x');
-    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 13.84');
+    await expect(page.getByTestId('metric-comp')).toContainText('8.00x');
+    await expect(page.getByTestId('metric-ppl')).toContainText('PPL 7.92');
 
     // The frontier ridge is fully drawn at once, and its plate opens without a fade.
     const handle = page.locator('.p3d-frontier-handle');
@@ -1133,7 +1338,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(tip).toContainText('3D Pareto Frontier');
 
     // Floating labels and the inline detail popover also honor reduced motion (0s transitions).
-    const heroLabel = page.locator('.p3d-label[data-point-id="cf2_c2c_calibrated"]');
+    const heroLabel = page.locator('.p3d-label[data-point-id="cf_count_realloc"]');
     await expect(heroLabel).toHaveCSS('transition-duration', '0s');
     await heroLabel.click();
     const pop = page.getByTestId('method-detail-popover');
@@ -1160,25 +1365,25 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     // 1. Default Hover mode: ONLY Hero + Oracle visible at rest.
     const labelsBtn = page.getByTestId('toggle-labels');
     await expect(labelsBtn).toHaveAttribute('data-label-mode', 'hover');
-    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
     const fBox = (await frame.boundingBox())!;
     const emptyX = fBox.x + 16;
     const emptyY = fBox.y + 16;
 
-    // 2. Hover a non-anchor 3D pillar (quest_query_aware) -> reveals its floating label immediately.
-    const questPt = await pillarClientPoint(page, 'quest_query_aware');
-    expect(questPt.hitTag).toBe('CANVAS');
-    await page.mouse.move(questPt.x, questPt.y);
+    // 2. Hover a non-anchor 3D pillar (h2o_q4_noreplay) -> reveals its floating label immediately.
+    const targetPt = await pillarClientPoint(page, 'h2o_q4_noreplay');
+    expect(targetPt.hitTag).toBe('CANVAS');
+    await page.mouse.move(targetPt.x, targetPt.y);
     await page.waitForTimeout(220);
 
-    const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
+    const targetLabel = frame.locator('.p3d-label[data-point-id="h2o_q4_noreplay"]');
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
     expect((await visibleLabelIds(page)).sort()).toEqual([
-      'cf2_c2c_calibrated',
+      'cf_count_realloc',
       'full_kv',
-      'quest_query_aware',
+      'h2o_q4_noreplay',
     ]);
     await assertNoOverlayClipping(page);
 
@@ -1204,75 +1409,75 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(idleRafCount).toBe(0);
 
     // At t ~ 1.4s after hover-out (inside 3s hold), label is STILL fully visible.
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
 
     // 4. Move pointer onto the lingering floating label itself -> pauses/cancels the 3s decay timer!
-    const qLabelBox = (await questLabel.boundingBox())!;
-    await page.mouse.move(qLabelBox.x + qLabelBox.width / 2, qLabelBox.y + qLabelBox.height / 2);
+    const tLabelBox = (await targetLabel.boundingBox())!;
+    await page.mouse.move(tLabelBox.x + tLabelBox.width / 2, tLabelBox.y + tLabelBox.height / 2);
     await page.waitForTimeout(3400);
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
-    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('H2O-Q4 (no replay)');
 
     // 5. Move pointer off floating label -> holds >=3s, then fades cleanly back out after ~3.6s.
     await page.mouse.move(emptyX, emptyY);
     await page.waitForTimeout(1500);
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
 
     await page.waitForTimeout(2300);
-    await expect(questLabel).toHaveAttribute('data-shown', 'false');
-    expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+    await expect(targetLabel).toHaveAttribute('data-shown', 'false');
+    expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
     // 6. Distinct Click UX (Node): clicking a non-anchor 3D pillar PINS its label (survives >3.5s)
     // and updates the inspector WITHOUT opening the detail popover.
-    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.move(targetPt.x, targetPt.y);
     await page.mouse.down();
     await page.mouse.up();
     await page.mouse.move(emptyX, emptyY);
     await page.waitForTimeout(220);
 
-    await expect(questLabel).toHaveClass(/is-pinned/);
-    await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+    await expect(targetLabel).toHaveClass(/is-pinned/);
+    await expect(page.getByTestId('pareto3d-inspector')).toContainText('H2O-Q4 (no replay)');
     expect((await readMethodPopover(page)).open).toBe(false);
 
     // Stays pinned well past 3.5s!
     await page.waitForTimeout(3500);
-    await expect(questLabel).toHaveAttribute('data-shown', 'true');
-    await expect(questLabel).toHaveCSS('opacity', '1');
-    await expect(questLabel).toHaveClass(/is-pinned/);
+    await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+    await expect(targetLabel).toHaveCSS('opacity', '1');
+    await expect(targetLabel).toHaveClass(/is-pinned/);
 
     // Clicking the same already-pinned non-anchor pillar again unpins it cleanly.
-    await page.mouse.move(questPt.x, questPt.y);
+    await page.mouse.move(targetPt.x, targetPt.y);
     await page.mouse.down();
     await page.mouse.up();
-    await expect(questLabel).not.toHaveClass(/is-pinned/);
+    await expect(targetLabel).not.toHaveClass(/is-pinned/);
 
-    // Re-pin Quest pillar, then test Distinct Click UX (Floating Label): opens drafting-plate popover.
-    await page.mouse.move(questPt.x, questPt.y);
+    // Re-pin H2O-Q4 pillar, then test Distinct Click UX (Floating Label): opens drafting-plate popover.
+    await page.mouse.move(targetPt.x, targetPt.y);
     await page.mouse.down();
     await page.mouse.up();
     await page.waitForTimeout(180);
-    await expect(questLabel).toHaveClass(/is-pinned/);
+    await expect(targetLabel).toHaveClass(/is-pinned/);
 
-    await questLabel.click();
+    await targetLabel.click();
     await page.waitForTimeout(220);
 
     const popSnap = await readMethodPopover(page);
     expect(popSnap.open).toBe(true);
-    expect(popSnap.pointId).toBe('quest_query_aware');
+    expect(popSnap.pointId).toBe('h2o_q4_noreplay');
     expect(popSnap.insideFrame).toBe(true);
     expect(popSnap.horizontalOverflow).toBe(false);
-    expect(popSnap.text).toContain('Quest (106% Stored KV)');
-    expect(popSnap.text).toContain('O(L) Storage');
-    expect(popSnap.text).toContain('min and max metadata');
-    expect(popSnap.text).toContain('153.1 MiB');
+    expect(popSnap.text).toContain('H2O-Q4 (no replay)');
+    expect(popSnap.text).toContain('Baseline · Capped');
+    expect(popSnap.text).toContain('H5 comparator');
+    expect(popSnap.text).toContain('72.0 MiB');
     expect(popSnap.text).not.toMatch(/[\u2012-\u2015]/);
     expect(popSnap.text).not.toMatch(/\(Ours\)|Context Folding 2\.0|Paper v0\d/i);
 
     const popLink = page.locator(
-      '[data-testid="method-detail-popover"] a[href="https://arxiv.org/abs/2406.10774"]',
+      '[data-testid="method-detail-popover"] a[href="https://arxiv.org/abs/2306.14048"]',
     );
     await expect(popLink).toBeVisible();
     await expect(popLink).toHaveAttribute('target', '_blank');
@@ -1308,17 +1513,22 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect((await readMethodPopover(page)).open).toBe(false);
     await expect(oracleLabel).toBeFocused();
 
-    // 8. Re-open Quest popover and test View in table scroll + highlight + keyboard focus on target row.
+    // 8. Switch to archived v05 4K dataset, open Quest popover, and verify View in table scroll + highlight + focus.
+    await page.locator('button[role="tab"][data-dataset="qwen2_5_3b"]').click();
+    await page.waitForTimeout(850);
+    const questPt = await pillarClientPoint(page, 'quest_query_aware');
     await page.mouse.move(questPt.x, questPt.y);
     await page.mouse.down();
     await page.mouse.up();
     await page.waitForTimeout(160);
+    const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
     await questLabel.click();
     await page.waitForTimeout(180);
     expect((await readMethodPopover(page)).open).toBe(true);
     await expect(page.locator('.p3d-mp-close')).toBeFocused();
 
     await page.getByTestId('method-popover-jump-table').click();
+    await expect(page.getByTestId('baselines-disclosure')).toHaveJSProperty('open', true);
     const tableRow = page.locator(
       '.paper-table[data-dataset="qwen2_5_3b"] tr[data-method-id="quest_query_aware"]',
     );
@@ -1362,29 +1572,29 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         await page.waitForTimeout(900);
 
         // Default Hover mode shows ONLY Hero + Oracle at rest.
-        expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+        expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
         await assertNoOverlayClipping(page);
 
-        // Tap a non-anchor 3D pillar (quest_query_aware) -> reveals & pins label + updates inspector.
-        const questPt = await pillarClientPoint(page, 'quest_query_aware');
-        expect(questPt.hitTag).toBe('CANVAS');
-        await page.touchscreen.tap(questPt.x, questPt.y);
+        // Tap a non-anchor 3D pillar (h2o_q4_noreplay) -> reveals & pins label + updates inspector.
+        const targetPt = await pillarClientPoint(page, 'h2o_q4_noreplay');
+        expect(targetPt.hitTag).toBe('CANVAS');
+        await page.touchscreen.tap(targetPt.x, targetPt.y);
         await page.waitForTimeout(260);
 
-        const questLabel = frame.locator('.p3d-label[data-point-id="quest_query_aware"]');
-        await expect(questLabel).toHaveAttribute('data-shown', 'true');
-        await expect(questLabel).toHaveClass(/is-pinned/);
-        await expect(page.getByTestId('pareto3d-inspector')).toContainText('Quest (106% Stored KV)');
+        const targetLabel = frame.locator('.p3d-label[data-point-id="h2o_q4_noreplay"]');
+        await expect(targetLabel).toHaveAttribute('data-shown', 'true');
+        await expect(targetLabel).toHaveClass(/is-pinned/);
+        await expect(page.getByTestId('pareto3d-inspector')).toContainText('H2O-Q4 (no replay)');
         expect((await readMethodPopover(page)).open).toBe(false);
         await assertNoOverlayClipping(page);
 
         // Tap the visible floating label -> opens stage-clamped detail popover with >=44px action buttons.
-        await questLabel.tap();
+        await targetLabel.tap();
         await page.waitForTimeout(260);
 
         const popSnap = await readMethodPopover(page);
         expect(popSnap.open).toBe(true);
-        expect(popSnap.pointId).toBe('quest_query_aware');
+        expect(popSnap.pointId).toBe('h2o_q4_noreplay');
         expect(popSnap.insideFrame).toBe(true);
         expect(popSnap.horizontalOverflow).toBe(false);
 
@@ -1418,13 +1628,13 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         await page.touchscreen.tap(emptyStagePt.x, emptyStagePt.y);
         await page.waitForTimeout(220);
         expect((await readMethodPopover(page)).open).toBe(false);
-        await expect(questLabel).toHaveClass(/is-pinned/);
+        await expect(targetLabel).toHaveClass(/is-pinned/);
 
         // Second tap on empty stage unpins the non-anchor label (back to 2 anchors).
         await page.touchscreen.tap(emptyStagePt.x, emptyStagePt.y);
         await page.waitForTimeout(450);
-        await expect(questLabel).not.toHaveClass(/is-pinned/);
-        expect((await visibleLabelIds(page)).sort()).toEqual(['cf2_c2c_calibrated', 'full_kv']);
+        await expect(targetLabel).not.toHaveClass(/is-pinned/);
+        expect((await visibleLabelIds(page)).sort()).toEqual(['cf_count_realloc', 'full_kv']);
 
         // Labels: All on mobile is visibly distinct from Hover by revealing non-dominated Pareto frontier nodes without clipping.
         const mobileLabelsBtn = page.getByTestId('toggle-labels');
@@ -1432,9 +1642,9 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
         await expect(mobileLabelsBtn).toHaveAttribute('data-label-mode', 'all');
         await page.waitForTimeout(260);
         expect((await visibleLabelIds(page)).sort()).toEqual([
-          'cf2_c2c_calibrated',
+          'cf_count_realloc',
+          'cf_count_realloc_noreplay',
           'full_kv',
-          'hybrid_novel',
         ]);
         await assertNoOverlayClipping(page);
         expect(errors).toEqual([]);
@@ -1442,7 +1652,174 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     }
   });
 
-  test('renders clear CFv2 headings, collapsible CFv1 scaling archive with View in table auto-expand, and StudioButton footer on desktop and mobile', async ({
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`View in table opens and focuses the matching N=64 row at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      if (viewport.width === 390) await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/papers/context-folding');
+      await page.getByTestId('pareto3d-frame').scrollIntoViewIfNeeded();
+
+      const drawers = page.locator('[data-paper-disclosure]');
+      await expect(drawers).toHaveCount(6);
+      await expect(page.locator('details[open]')).toHaveCount(0);
+      await expect(page.locator('.paper-table:visible')).toHaveCount(1);
+      await expect(page.getByTestId('ernie-zone-table4')).toBeVisible();
+      await expect(page.getByTestId('mechanism-diagram')).toBeVisible();
+      await expect(page.getByTestId('confirmatory-results')).toBeHidden();
+
+      const label = page.locator('.p3d-label[data-point-id="cf_count_realloc"]');
+      await label.click();
+      await page.getByTestId('method-popover-jump-table').click();
+      const drawer = page.getByTestId('confirmatory-disclosure');
+      await expect(drawer).toHaveJSProperty('open', true);
+      await expect(page.locator('details[open]')).toHaveCount(1);
+      await expect(drawer.locator('[data-ledger-tab="qwen2_5_3b_16k_core"]')).toHaveAttribute(
+        'aria-selected', 'true',
+      );
+      const row = drawer.locator(
+        '[data-v09-table="qwen2_5_3b_16k_core"] [data-v09-row="cf_count_realloc"]',
+      );
+      await expect(row).toBeFocused();
+      await expect(row).toHaveClass(/is-row-highlighted/);
+      await expect(row.locator('.table-method-name')).toBeInViewport();
+      await page.getByTestId('confirmatory-disclosure-toggle').press('Space');
+      await expect(drawer).toHaveJSProperty('open', false);
+      await expect(row).toBeHidden();
+    });
+  }
+
+  for (const vp of [
+    { name: 'desktop-1440', width: 1440, height: 900 },
+    { name: 'phone-390', width: 390, height: 844 },
+  ]) {
+    test(`disclosure decode sweeps without clipping, height jumps, or close color flash at ${vp.name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/papers/context-folding');
+
+      const toggle = page.getByTestId('confirmatory-disclosure-toggle');
+      await toggle.scrollIntoViewIfNeeded();
+      await page.mouse.move(10, 10);
+
+      const sampleSweep = async (expectedOpen: boolean) => {
+        const resultPromise = page.evaluate(
+          ({ expected }) =>
+            new Promise<{
+              frames: number;
+              sawDecoding: boolean;
+              sawHeadCell: boolean;
+              clippedFrames: number;
+              wrongOpenFrames: number;
+              closeAccentFrames: number;
+              minSumH: number;
+              maxSumH: number;
+              uniqueWordTopLayouts: number;
+              finalDecoding: boolean;
+            }>((resolve) => {
+              const details = document.querySelector('[data-testid="confirmatory-disclosure"]') as HTMLDetailsElement;
+              const summary = details.querySelector('summary') as HTMLElement;
+              const slot = summary.querySelector('.decode-slot') as HTMLElement;
+              const live = summary.querySelector('.decode-live') as HTMLElement;
+              const closedColor = getComputedStyle(document.documentElement)
+                .getPropertyValue('--homepage-ink')
+                .trim();
+
+              let frames = 0;
+              let sawOpenTransition = false;
+              let sawDecoding = false;
+              let sawHeadCell = false;
+              let clippedFrames = 0;
+              let wrongOpenFrames = 0;
+              let closeAccentFrames = 0;
+              let minSumH = Infinity;
+              let maxSumH = 0;
+              const wordTopSets = new Set<string>();
+              const start = performance.now();
+
+              const tick = () => {
+                frames += 1;
+                if (details.open === expected) sawOpenTransition = true;
+                else if (sawOpenTransition) wrongOpenFrames += 1;
+
+                const isDec = slot.getAttribute('data-decoding') === 'true';
+                if (isDec) sawDecoding = true;
+                if (live.querySelector('.decode-cell[data-state="head"]')) sawHeadCell = true;
+                const words = Array.from(live.querySelectorAll('.decode-word'));
+                if (words.length > 0) {
+                  wordTopSets.add(words.map((w) => Math.round(w.getBoundingClientRect().top)).join(','));
+                }
+
+                const sh = summary.getBoundingClientRect().height;
+                if (sh < minSumH) minSumH = sh;
+                if (sh > maxSumH) maxSumH = sh;
+
+                if (
+                  live.scrollHeight > live.clientHeight + 1 ||
+                  live.scrollWidth > live.clientWidth + 1
+                ) {
+                  clippedFrames += 1;
+                }
+
+                if (!expected && sawOpenTransition && isDec) {
+                  const liveColor = getComputedStyle(live).color;
+                  const sumColor = getComputedStyle(summary).color;
+                  // Container color must stay settled ink on close, not flash back to accent.
+                  if (liveColor !== sumColor && closedColor) {
+                    closeAccentFrames += 1;
+                  }
+                }
+
+                const settled = sawDecoding && !isDec;
+                if (!settled && performance.now() - start < 2000) {
+                  requestAnimationFrame(tick);
+                } else {
+                  resolve({
+                    frames,
+                    sawDecoding,
+                    sawHeadCell,
+                    clippedFrames,
+                    wrongOpenFrames,
+                    closeAccentFrames,
+                    minSumH,
+                    maxSumH,
+                    uniqueWordTopLayouts: wordTopSets.size,
+                    finalDecoding: slot.getAttribute('data-decoding') === 'true',
+                  });
+                }
+              };
+              requestAnimationFrame(tick);
+            }),
+          { expected: expectedOpen },
+        );
+
+        await toggle.click();
+        await page.mouse.move(10, 10);
+        return resultPromise;
+      };
+
+      const openSnap = await sampleSweep(true);
+      expect(openSnap.sawDecoding).toBe(true);
+      expect(openSnap.sawHeadCell).toBe(true);
+      expect(openSnap.clippedFrames).toBe(0);
+      expect(openSnap.wrongOpenFrames).toBe(0);
+      expect(openSnap.uniqueWordTopLayouts).toBe(1);
+      expect(openSnap.maxSumH - openSnap.minSumH).toBeLessThanOrEqual(0.5);
+      expect(openSnap.finalDecoding).toBe(false);
+
+      const closeSnap = await sampleSweep(false);
+      expect(closeSnap.sawDecoding).toBe(true);
+      expect(closeSnap.sawHeadCell).toBe(true);
+      expect(closeSnap.clippedFrames).toBe(0);
+      expect(closeSnap.wrongOpenFrames).toBe(0);
+      expect(closeSnap.closeAccentFrames).toBe(0);
+      expect(closeSnap.uniqueWordTopLayouts).toBe(1);
+      expect(closeSnap.maxSumH - closeSnap.minSumH).toBeLessThanOrEqual(0.5);
+      expect(closeSnap.finalDecoding).toBe(false);
+    });
+  }
+
+  test('opens the baseline and scaling tables independently and keeps the footer accessible', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -1455,38 +1832,34 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.goto('/papers/context-folding');
     await expect(page.locator('[data-testid="pareto3d-frame"] canvas')).toBeVisible({ timeout: 10_000 });
 
-    // Primary CFv2 headings are immediately visible and unmistakable.
-    await expect(page.getByRole('heading', { level: 2, name: 'Sealed CFv2 4K results' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Sealed CFv2 16K results' })).toBeVisible();
+    const baselines = page.getByTestId('baselines-disclosure');
+    await expect(baselines).toHaveJSProperty('open', false);
+    await page.getByTestId('baselines-disclosure-toggle').click();
+    await expect(baselines.getByRole('heading', { name: 'Full baseline field: 4K' })).toBeVisible();
+    await expect(baselines.getByRole('heading', { name: 'Full baseline field: 16K' })).toBeVisible();
 
-    // CFv1 archive starts collapsed cleanly with aria-expanded="false".
     const disclosure = page.getByTestId('cfv1-disclosure');
     const toggle = page.getByTestId('cfv1-disclosure-toggle');
-    await expect(disclosure).toHaveAttribute('data-open', 'false');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toContainText('Earlier CFv1 scaling results (5 sealed runs)');
-    await expect(toggle).toContainText('Show 5 tables');
-
-    // Clicking toggles open revealing all 5 CFv1 tables with explicit CFv1 headings.
+    await expect(disclosure).toHaveJSProperty('open', false);
+    await expect(toggle).toContainText('Model and length scaling archive (5 runs)');
     await toggle.click();
-    await expect(disclosure).toHaveAttribute('data-open', 'true');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(toggle).toContainText('Hide 5 tables');
+    await expect(disclosure).toHaveJSProperty('open', true);
+    await expect(disclosure.locator('table:visible')).toHaveCount(5);
     for (const heading of [
-      'CFv1 scaling: Qwen2.5-7B (4K)',
-      'CFv1 scaling: Qwen2.5-7B (8K)',
-      'CFv1 scaling: Qwen2.5-7B (16K)',
-      'CFv1 scaling: SmolLM2-1.7B (4K)',
-      'CFv1 scaling: SmolLM2-1.7B (8K)',
+      'Qwen2.5-7B · 4K (scaling archive)',
+      'Qwen2.5-7B · 8K (scaling archive)',
+      'Qwen2.5-7B · 16K (scaling archive)',
+      'SmolLM2-1.7B · 4K (scaling archive)',
+      'SmolLM2-1.7B · 8K (scaling archive)',
     ]) {
       await expect(disclosure.getByRole('heading', { level: 3, name: heading })).toBeVisible();
     }
 
     // Clicking toggles back closed cleanly.
     await toggle.click();
-    await expect(disclosure).toHaveAttribute('data-open', 'false');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toContainText('Show 5 tables');
+    await expect(disclosure).toHaveJSProperty('open', false);
+    await expect(disclosure.locator('table:visible')).toHaveCount(0);
+    await expect(baselines).toHaveJSProperty('open', true);
 
     // View in table on a CFv1 dataset method auto-expands the CFv1 collapse, highlights, and scrolls to the row.
     const qwen7bTab = page.locator('button[role="tab"][data-dataset="qwen2_5_7b"]');
@@ -1500,8 +1873,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await expect(page.getByTestId('method-detail-popover')).toHaveAttribute('data-open', 'true');
 
     await page.getByTestId('method-popover-jump-table').click();
-    await expect(disclosure).toHaveAttribute('data-open', 'true');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(disclosure).toHaveJSProperty('open', true);
 
     const cfv1Row = page.locator(
       '.paper-table[data-dataset="qwen2_5_7b"] tr[data-method-id="hybrid_novel"]',
@@ -1522,7 +1894,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
     const mobileMetrics = await page.evaluate(() => {
-      const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+      const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
       const backBtn = document.querySelector('.paper-footer a.studio-btn[href="/papers"]') as HTMLElement;
       const homeBtn = document.querySelector('.paper-footer a.studio-btn[href="/"]') as HTMLElement;
       const emailBtn = document.querySelector('.paper-footer button.homepage-email-button') as HTMLElement;
@@ -1547,7 +1919,7 @@ test.describe('Papers index and Context Folding 3D Pareto figure', () => {
     expect(mobileMetrics.emailH).toBeGreaterThanOrEqual(44);
     expect(mobileMetrics.discH).toBeGreaterThanOrEqual(44);
 
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
     expect(errors).toEqual([]);
   });
 });
@@ -1562,7 +1934,7 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     const res = await page.goto('/papers/context-folding');
     expect(res?.status()).toBe(200);
     await expect(page).toHaveTitle(
-      'Folding KV Caches into Fixed Memory without Retraining | JJH DIGITAL',
+      'Context Folding Compresses KV Caches | JJH DIGITAL',
     );
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
@@ -1573,19 +1945,83 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
       'https://jjhdigital.com/papers/context-folding',
     );
 
-    // All four Concept Guide panels are visible and crawlable in HTML without JS.
+    const opening = page.locator('.paper-header');
+    await expect(opening.locator('.paper-intro-single')).toHaveCount(1);
+    await expect(opening).toContainText('real-token exemplars, calibrated integer counts');
+    await expect(opening).toContainText('bounded verbatim replay');
+    await expect(opening).toContainText('pushed the memory-quality frontier');
+    await expect(opening).toContainText('live four-Spark serving tests');
+    await expect(opening).not.toContainText(
+      /peak VRAM|v2_calib|Python|M4C · H5|RULER-6 · H6|before the question arrives/,
+    );
+    const highlights = opening.locator('.paper-highlights > div');
+    await expect(highlights).toHaveText([
+      /KV Compression.*8x.*Qwen2\.5-3B at 16K.*12\.5%/,
+      /No-Replay Gain.*\+17\.86 pp.*H2O-Q4 on 16K M4C.*no replay.*pHolm = 0\.00006/,
+      /Needle Recall.*0\.969.*62\/64.*1\/8.*Full KV.*0\.922 \(59\/64\)/,
+      /Decode Speedup.*\+20-39%.*C=4 on four DGX Sparks.*\+39\.0% at 15K.*\+19\.9% at 32K.*\+22\.7% at 64K/,
+    ]);
+    await expect(opening.locator('.paper-serving')).toHaveCount(0);
+    // All rows arrive in the initial HTML. Native disclosure controls work without hydration.
+    await expect(page.locator('details[open]')).toHaveCount(0);
+    await expect(page.locator('.paper-table')).toHaveCount(12);
+    await expect(page.locator('.paper-table:visible')).toHaveCount(1);
+    for (const toggle of await page.locator('[data-paper-disclosure] > summary').all()) {
+      await toggle.click();
+    }
+    await expect(page.locator('details[open]')).toHaveCount(6);
+    await expect(page.locator('.paper-table:visible')).toHaveCount(12);
+    const findings = page.locator('section[aria-labelledby="findings-heading"]');
+    await expect(findings).toContainText('88.8%');
+    await expect(findings).toContainText('9,027 pairs to 0');
+    await expect(findings).toContainText('26.35%');
+    await expect(findings).toContainText('total integer multiplicity');
+    await expect(findings).toContainText('18-26 ms');
+    await expect(findings).toContainText('32/32');
+    await expect(findings).toContainText('1.98x-2.46x');
+    await expect(findings).toContainText('a path to 6-8x KV compression or more');
+    await expect(page.locator('.paper-sheet-inner')).not.toContainText(/[\u2013\u2014]|\bH7\b|41f91a0|JJH-1/);
+
+    // Author, publisher, and ORCID remain accessible in the folio without JS.
+    await expect(page.getByTestId('paper-author-slot')).toContainText(
+      'Author Jake Harris · Publisher JJH Digital',
+    );
+    await expect(
+      page.locator('.paper-protocol a[href="https://orcid.org/0009-0004-4292-7223"]'),
+    ).toBeVisible();
+
+    // All four ConfirmatoryLedger N=64 panels and tables are visible and crawlable sequentially without JS.
+    const ledgerPanels = page.locator('.confirmatory-ledger-panel');
+    await expect(ledgerPanels).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      await expect(ledgerPanels.nth(i)).toBeVisible();
+    }
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]')).toBeVisible();
+    await expect(page.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]')).toBeVisible();
+
+    // All four v09 Concept Guide panels are visible and crawlable in HTML without JS.
     const guidePanels = page.locator('.concept-guide-panel');
     await expect(guidePanels).toHaveCount(4);
     for (let i = 0; i < 4; i++) {
       await expect(guidePanels.nth(i)).toBeVisible();
     }
-    await expect(page.locator('.concept-guide')).toContainText('193 GiB');
-    await expect(page.locator('.concept-guide')).toContainText('Pareto dominance');
-    await expect(page.locator('.concept-guide')).toContainText('1D dynamic programming');
-    await expect(page.locator('.concept-guide')).toContainText('strict_byte_match=True');
+    await expect(page.locator('.concept-guide')).toContainText('6.4x logit MAE');
+    await expect(page.locator('.concept-guide')).toContainText('88.8%');
+    await expect(page.locator('.concept-guide')).toContainText('K <= M - P - U');
+    await expect(page.locator('.concept-guide')).toContainText('30/30 (100%)');
 
-    // Complete sealed blind_test tables (all 7: 2 CFv2 + 5 archived CFv1) are visible and readable in SSR HTML without JS.
-    await expect(page.locator('.paper-table')).toHaveCount(7);
+    // Confirmatory N=64 tables (4) + Production matched 3-wave table (1) + earlier sealed Pareto tables (7) = 12 total SSR tables, zero TBD badges.
+    await expect(page.locator('.paper-table[data-v09-table]')).toHaveCount(5);
+    await expect(page.locator('.paper-table[data-dataset]')).toHaveCount(10);
+    await expect(page.locator('.paper-results-archived table')).toHaveCount(7);
+    await expect(page.locator('.paper-tbd-badge')).toHaveCount(0);
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_4k"]')).toContainText('0.788');
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_core"]')).toContainText('0.687');
+    await expect(page.locator('.paper-table[data-v09-table="qwen2_5_3b_16k_ruler6"]')).toContainText('0.531');
+    await expect(page.locator('.paper-table[data-v09-table="smollm2_1_7b_4k"]')).toContainText('0.572');
+    await expect(page.locator('.paper-table[data-v09-table="ernie_table4_refresh"]')).toContainText('7.35');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toBeVisible();
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b_16k"]')).toBeVisible();
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_7b"]')).toBeVisible();
@@ -1613,7 +2049,6 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('7.38x');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('66.4%');
     await expect(page.locator('.paper-table[data-dataset="qwen2_5_3b"]')).toContainText('19.6 MiB');
-    await expect(page.locator('body')).not.toContainText(/Jake Harris/i);
 
     const schema = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
     expect(schema['@context']).toBe('https://schema.org');
@@ -1643,13 +2078,13 @@ test.describe('Papers no-JS crawlability and SEO metadata', () => {
     await expect(page.locator('body')).not.toContainText(
       'Research notes and evaluations published by JJH DIGITAL.',
     );
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
 
     const modelsRes = await page.goto('/models');
     expect(modelsRes?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
     await expect(page.locator('h1')).toHaveText('Models');
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
   });
 });
 
@@ -1721,7 +2156,7 @@ test.describe('Dynamic editorial typography mastheads on /papers and /models', (
       const curBox = (await masthead.boundingBox())!;
       expect(Math.abs(curBox.height - mobileStart.height)).toBeLessThanOrEqual(0.5);
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
       expect(overflow).toBe(false);
     }
@@ -1746,7 +2181,7 @@ test.describe('Dynamic editorial typography mastheads on /papers and /models', (
     await expect(page.getByRole('heading', { level: 1, name: 'Models' })).toBeVisible();
     await expect(masthead.locator('.editorial-masthead-caption')).toHaveCount(0);
     await expect(masthead).not.toContainText(/FP16|Greedy Decode/i);
-    await expect(page.locator('body')).not.toContainText('—');
+    await expect(page.locator('body')).not.toContainText(/[\u2013\u2014]/);
 
     const trigger = masthead.locator('.editorial-masthead-trigger');
     const initialBox = (await masthead.boundingBox())!;
@@ -1799,7 +2234,7 @@ test.describe('Dynamic editorial typography mastheads on /papers and /models', (
       const curBox = (await masthead.boundingBox())!;
       expect(Math.abs(curBox.height - mobileStart.height)).toBeLessThanOrEqual(0.5);
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
       expect(overflow).toBe(false);
     }

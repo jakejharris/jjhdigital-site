@@ -5,6 +5,7 @@ import {
   CONCEPT_GUIDE_TOPICS,
   type ConceptGuideTopic,
 } from '@/lib/papers/context-folding-data';
+import { PRODUCTION_CASE_STUDY } from '@/lib/papers/context-folding-v09';
 import DecodeText from './DecodeText';
 
 type ConceptGuideProps = {
@@ -75,12 +76,8 @@ export default function ConceptGuide({
             headingClassName ? `paper-section-title ${headingClassName}` : 'paper-section-title'
           }
         >
-          Guide
+          Methods and measurements
         </h2>
-        <p className="paper-section-note">
-          Short plain-English notes on the memory bottleneck, the 3-way tradeoff, and the sealed
-          evaluation protocol.
-        </p>
       </div>
 
       <div className="concept-guide-tablist" role="tablist" aria-label="Concept guide">
@@ -133,6 +130,19 @@ export default function ConceptGuide({
                   <li key={fact}>{fact}</li>
                 ))}
               </ul>
+              {topic.id === 'confirmatory-production' && (
+                <p className="concept-guide-ref">
+                  <a
+                    href={PRODUCTION_CASE_STUDY.modelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="paper-protocol-link"
+                  >
+                    <span>{PRODUCTION_CASE_STUDY.model} weights on Hugging Face</span>
+                    <span className="voxel-arrow" aria-hidden="true">{'↗\uFE0E'}</span>
+                  </a>
+                </p>
+              )}
             </div>
           );
         })}

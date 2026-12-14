@@ -4,12 +4,13 @@ import { bodyFont, displayFont } from '@/app/fonts';
 import EmailCopy from '@/components/EmailCopy';
 import PapersMasthead from '@/components/PapersMasthead';
 import StudioButton from '@/components/StudioButton';
+import { PAPER_TITLE } from '@/lib/papers/context-folding-v09';
 import { site } from '@/lib/site';
 import { SITE_IDS, breadcrumbList, serializeJsonLd } from '@/lib/structured-data';
 
 const pageTitle = `Papers | ${site.name}`;
 const pageDescription =
-  'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across Qwen2.5-7B, Qwen2.5-3B, and SmolLM2-1.7B.';
+  'Research from JJH DIGITAL on the query-blind memory-quality frontier. Context Folding achieves 8x KV compression on Qwen2.5-3B at 16K without retraining.';
 const pageUrl = `${site.url}/papers`;
 
 export const metadata: Metadata = {
@@ -55,7 +56,7 @@ const structuredData = {
       hasPart: [
         {
           '@type': 'ScholarlyArticle',
-          name: 'Folding KV Caches into Fixed Memory without Retraining',
+          name: PAPER_TITLE,
           url: `${site.url}/papers/context-folding`,
         },
       ],
@@ -94,15 +95,18 @@ export default function PapersIndexPage() {
             <li className="paper-list-item">
               <h2 className={`paper-list-title ${displayFont.className}`}>
                 <Link href="/papers/context-folding" className="paper-list-link">
-                  Folding KV Caches into Fixed Memory without Retraining
+                  {PAPER_TITLE}
                 </Link>
               </h2>
-              <p className="paper-list-summary">
-                Context Folding delivers zero-parameter KV cache compression in fixed memory,
-                evaluated on sealed query-blind benchmarks across 4K to 16K context. Reaches 78.0%
-                macro accuracy at 7.19x compression (4K) and 64.9% at 8.19x (16K), outperforming
-                prior O(1) baselines by 2x to 3.7x without retraining.
-              </p>
+              <div className="paper-summary">
+                <p className="paper-intro-single">
+                  Reduce KV cache usage <strong>6.7x to 8x</strong> without retraining while
+                  increasing total context bandwidth, winning the memory-quality Pareto frontier on
+                  sequestered benchmarks. In a separate 4-Spark C++/CUDA ERNIE-5.5 build, it raises
+                  the 16-session context cap <strong>6.4x</strong> (262K vs. 40K) with{' '}
+                  <strong>+20-39%</strong> faster 4-way decode-window throughput.
+                </p>
+              </div>
               <div className="paper-list-action">
                 <StudioButton href="/papers/context-folding" label="Read paper" />
               </div>

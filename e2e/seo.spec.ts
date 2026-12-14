@@ -27,7 +27,7 @@ const ROUTES = [
     path: '/papers',
     title: 'Papers | JJH DIGITAL',
     description:
-      'Research papers and sealed blind-test evaluations from JJH DIGITAL, featuring Context Folding O(1) KV cache compression across Qwen2.5-7B, Qwen2.5-3B, and SmolLM2-1.7B.',
+      'Research from JJH DIGITAL on the query-blind memory-quality frontier. Context Folding achieves 8x KV compression on Qwen2.5-3B at 16K without retraining.',
     canonical: 'https://jjhdigital.com/papers',
     ogType: 'website',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/opengraph-image/,
@@ -35,13 +35,13 @@ const ROUTES = [
   },
   {
     path: '/papers/context-folding',
-    title: 'Folding KV Caches into Fixed Memory without Retraining | JJH DIGITAL',
+    title: 'Context Folding Compresses KV Caches | JJH DIGITAL',
     description:
-      'Sealed blind_test 3D Pareto frontier for Context Folding (CFv2 7.19x 4K: 78.0% macro, 100% S-NIAH; 8.19x 16K: 64.9% macro) and CFv1 scaling across Qwen2.5-3B, Qwen2.5-7B, and SmolLM2-1.7B.',
+      'Context Folding compresses the Qwen2.5-3B KV cache 8x at 16K without retraining. Explore six query-blind tests and four-Spark serving results for ERNIE-5.5.',
     canonical: 'https://jjhdigital.com/papers/context-folding',
     ogType: 'article',
     ogImagePattern: /^https:\/\/jjhdigital\.com\/papers\/context-folding\/opengraph-image/,
-    ogAlt: 'Folding KV Caches into Fixed Memory without Retraining | JJH DIGITAL',
+    ogAlt: 'Context Folding Compresses KV Caches | JJH DIGITAL',
   },
 ] as const;
 
@@ -151,7 +151,7 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
 
     const description = await page.locator('meta[name="description"]').getAttribute('content');
     expect(description).toBe(route.description);
-    expect(description).not.toContain('—');
+    expect(description).not.toMatch(/[\u2013\u2014]/);
 
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', route.title);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', route.description);
@@ -174,7 +174,7 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
     const twitterAlt = await page.locator('meta[name="twitter:image:alt"]').getAttribute('content');
     expect(ogAlt).toBe(route.ogAlt);
     expect(twitterAlt).toBe(route.ogAlt);
-    expect(ogAlt).not.toContain('—');
+    expect(ogAlt).not.toMatch(/[\u2013\u2014]/);
 
     seenOgImageUrls.add(ogImage!);
     seenAlts.add(ogAlt!);
@@ -221,10 +221,10 @@ test('all public routes serve distinct editorial OG cards, Twitter metadata, and
       const person = graph.find((n) => n['@type'] === 'Person');
       const breadcrumb = graph.find((n) => n['@type'] === 'BreadcrumbList');
       expect(article).toMatchObject({
-        author: [
-          { '@id': 'https://jjhdigital.com/#founder' },
-          { '@id': 'https://jjhdigital.com/#organization' },
-        ],
+        headline: 'Context Folding Compresses KV Caches',
+        description: route.description,
+        author: { '@id': 'https://jjhdigital.com/#founder' },
+        publisher: { '@id': 'https://jjhdigital.com/#organization' },
       });
       expect(person).toMatchObject({
         '@id': 'https://jjhdigital.com/#founder',

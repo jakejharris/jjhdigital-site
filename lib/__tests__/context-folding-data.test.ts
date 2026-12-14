@@ -14,6 +14,24 @@ import {
   percentOfFullKv,
   shortPointName,
 } from '../papers/context-folding-data';
+import {
+  ARXIV_URL,
+  CODE_REPO_URL,
+  CONFIRMATORY_N64_TABLES,
+  CONFIRMATORY_PLAIN_INTRO,
+  CONFIRMATORY_PROTOCOL_SUMMARY,
+  CONFIRMATORY_STATISTICS,
+  CORE_VS_RULER_TRADEOFF,
+  PAPER_AUTHOR,
+  PAPER_DEFINITION,
+  PAPER_SUBTITLE,
+  PAPER_TITLE,
+  PRODUCTION_CASE_STUDY,
+  RELEASE_ARTIFACT_SLOTS,
+  RELEASE_LINKS,
+  ZENODO_DOI_URL,
+  formatConfirmatoryScore,
+} from '../papers/context-folding-v09';
 
 describe('context folding sealed blind_test dataset', () => {
   it('preserves exact sealed SmolLM2-1.7B schema and all 10 methods', () => {
@@ -118,8 +136,11 @@ describe('context folding sealed blind_test dataset', () => {
     });
   });
 
-  it('computes the exact 3D non-dominated Pareto frontier across all seven sealed datasets', () => {
+  it('computes the exact 3D non-dominated Pareto frontier across all three confirmatory and seven archived datasets', () => {
     const expectedFrontiers: Record<string, string[]> = {
+      qwen2_5_3b_16k_confirm: ['full_kv', 'cf_phase', 'cf_witness'],
+      qwen2_5_3b_4k_confirm: ['full_kv', 'h2o_q4_replay', 'cf_count_realloc'],
+      smollm2_1_7b_4k_confirm: ['full_kv', 'h2o_q4_replay', 'cf_count_realloc'],
       qwen2_5_3b: ['full_kv', 'cf2_c2c_calibrated', 'hybrid_novel'],
       qwen2_5_3b_16k: ['full_kv', 'cf2_c2b_unified', 'sparse_only'],
       qwen2_5_7b: ['full_kv', 'hybrid_novel'],
@@ -130,7 +151,8 @@ describe('context folding sealed blind_test dataset', () => {
     };
     expect(Object.keys(contextFoldingParetoData.datasets)).toEqual(Object.keys(expectedFrontiers));
     for (const [key, ds] of Object.entries(contextFoldingParetoData.datasets)) {
-      expect(ds.status).toBe('sealed_complete');
+      const expectedStatus = key.endsWith('_confirm') ? 'confirmatory_locked' : 'sealed_complete';
+      expect(ds.status).toBe(expectedStatus);
       const frontier = computeParetoFrontier(ds.points);
       expect(frontier.map((p) => p.id), `Frontier mismatch for ${key}`).toEqual(
         expectedFrontiers[key],
@@ -163,8 +185,8 @@ describe('context folding sealed blind_test dataset', () => {
       expect(segments, `Segments for ${key}`).toHaveLength(methods.length - 1);
       expect(countLabel).toBe(`${methods.length} non-dominated methods`);
       for (const segment of segments) {
-        // The ridge always runs toward higher compression, so every segment gives something up.
-        expect(segment.dComp).toBeGreaterThan(0);
+        // The ridge runs toward equal or higher compression; every step trades off at least one axis.
+        expect(segment.dComp).toBeGreaterThanOrEqual(0);
         expect(Math.min(segment.dRetr, segment.dAgg)).toBeLessThan(0);
       }
     }
@@ -183,7 +205,9 @@ describe('context folding sealed blind_test dataset', () => {
 
   it('keeps frontier tooltip copy plain: no em dashes, no retired branding', () => {
     expect(FRONTIER_TITLE).toBe('3D Pareto Frontier');
-    expect(FRONTIER_EXPLAINER).toContain('compression, retrieval, and aggregation');
+    expect(FRONTIER_EXPLAINER).toBe(
+      'No rival matches or exceeds all axes and improves at least one.',
+    );
     const copy = [
       FRONTIER_TITLE,
       FRONTIER_EXPLAINER,
@@ -210,7 +234,7 @@ describe('context folding sealed blind_test dataset', () => {
         const guide = getMethodGuide(point.id, datasetKey);
         expect(guide, `Missing guide for ${point.id}`).not.toBeNull();
         expect(guide!.explainer.trim().length).toBeGreaterThan(40);
-        expect(guide!.explainer).not.toContain('—');
+        expect(guide!.explainer).not.toMatch(/[\u2013\u2014]/);
 
         for (const ref of guide!.references) {
           expect(ref.label.trim().length).toBeGreaterThan(0);
@@ -221,11 +245,32 @@ describe('context folding sealed blind_test dataset', () => {
       }
     }
 
-    // Dataset-specific model links for Full KV
+    // Dataset-specific model links for Full KV (confirmatory + archived)
+    expect(getMethodGuide('full_kv', 'qwen2_5_3b_16k_confirm')?.references).toEqual([
+      {
+        label: MODEL_LINKS.qwen2_5_3b.label,
+        href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
+        kind: 'model',
+      },
+    ]);
+    expect(getMethodGuide('full_kv', 'qwen2_5_3b_4k_confirm')?.references).toEqual([
+      {
+        label: MODEL_LINKS.qwen2_5_3b.label,
+        href: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct',
+        kind: 'model',
+      },
+    ]);
+    expect(getMethodGuide('full_kv', 'smollm2_1_7b_4k_confirm')?.references).toEqual([
+      {
+        label: MODEL_LINKS.smollm2_1_7b.label,
+        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct',
+        kind: 'model',
+      },
+    ]);
     expect(getMethodGuide('full_kv', 'smollm2_1_7b')?.references).toEqual([
       {
         label: MODEL_LINKS.smollm2_1_7b.label,
-        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B',
+        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct',
         kind: 'model',
       },
     ]);
@@ -260,7 +305,7 @@ describe('context folding sealed blind_test dataset', () => {
     expect(getMethodGuide('full_kv', 'smollm2_1_7b_8k')?.references).toEqual([
       {
         label: MODEL_LINKS.smollm2_1_7b.label,
-        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B',
+        href: 'https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct',
         kind: 'model',
       },
     ]);
@@ -287,16 +332,231 @@ describe('context folding sealed blind_test dataset', () => {
     expect(METHOD_GUIDES.d2o_merge.references[0].href).toBe('https://arxiv.org/abs/2406.13035');
   });
 
-  it('ships four plain-English Concept Guide topics with zero em dashes', () => {
+  it('ships four plain-English Concept Guide topics without em or en dashes', () => {
     expect(CONCEPT_GUIDE_TOPICS).toHaveLength(4);
+    expect(CONCEPT_GUIDE_TOPICS.map((t) => t.id)).toEqual([
+      'all-buffer-byte-ledger',
+      'count-realloc-core-ruler',
+      'transactional-replay',
+      'confirmatory-production',
+    ]);
     for (const topic of CONCEPT_GUIDE_TOPICS) {
       expect(topic.title.trim().length).toBeGreaterThan(0);
       expect(topic.summary.trim().length).toBeGreaterThan(60);
-      expect(topic.summary).not.toContain('—');
+      expect(topic.summary).not.toMatch(/[\u2013\u2014]/);
       expect(topic.facts.length).toBeGreaterThanOrEqual(2);
       for (const fact of topic.facts) {
-        expect(fact).not.toContain('—');
+        expect(fact).not.toMatch(/[\u2013\u2014]/);
       }
     }
+  });
+
+  it('locks Context Folding v09 title, release link slots, confirmatory N=64 tables, and pure-CF ERNIE-5.5 case study', () => {
+    expect(PAPER_TITLE).toBe('Context Folding Compresses KV Caches');
+    expect(PAPER_SUBTITLE).toBe('Context Folding Compresses KV Caches');
+    expect(contextFoldingParetoData.title).toBe(PAPER_TITLE);
+    expect(PAPER_AUTHOR).toMatchObject({
+      name: 'Jake Harris',
+      affiliation: 'JJH Digital',
+      orcidId: '0009-0004-4292-7223',
+      orcidUrl: 'https://orcid.org/0009-0004-4292-7223',
+    });
+
+    for (const url of [PAPER_PDF_URL, ZENODO_DOI_URL, ARXIV_URL, CODE_REPO_URL]) {
+      expect(url === null || url.startsWith('https://')).toBe(true);
+    }
+    expect(RELEASE_LINKS.PAPER_PDF_URL).toBe(PAPER_PDF_URL);
+    expect(RELEASE_ARTIFACT_SLOTS.map((s) => s.key)).toEqual(['pdf', 'zenodo', 'arxiv', 'code']);
+
+    expect(CONFIRMATORY_N64_TABLES).toHaveLength(4);
+    const byId = Object.fromEntries(CONFIRMATORY_N64_TABLES.map((t) => [t.id, t]));
+
+    for (const table of CONFIRMATORY_N64_TABLES) {
+      expect(table.provisional, `${table.id} should be locked`).toBe(false);
+      expect(table.lockStatus).toBe('Locked · 18/18 shards · N=64/task');
+      for (const row of table.rows) {
+        expect(row.primaryMetric, `${table.id}.${row.id} should not be TBD`).not.toBeNull();
+        if (table.showPplColumn) {
+          expect(row.ppl, `${table.id}.${row.id} PPL should not be TBD`).not.toBeNull();
+        }
+      }
+    }
+
+    // Qwen2.5-3B 4K Core (15% cap, exact QA containment M4C)
+    expect(byId.qwen2_5_3b_4k.showPplColumn).toBe(true);
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'full_kv')).toMatchObject({
+      primaryMetric: 0.893,
+      ppl: 7.26,
+      oracle: true,
+    });
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_count_realloc')).toMatchObject({
+      primaryMetric: 0.788,
+      ppl: 7.37,
+      hero: true,
+    });
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'cf_witness_val')).toMatchObject({
+      primaryMetric: 0.752,
+      ppl: 7.38,
+    });
+    expect(byId.qwen2_5_3b_4k.rows.find((r) => r.id === 'h2o_q4_replay')).toMatchObject({
+      primaryMetric: 0.736,
+      ppl: 7.38,
+    });
+
+    // Qwen2.5-3B 16K Core (12.5% = 8x cap)
+    expect(byId.qwen2_5_3b_16k_core.showPplColumn).toBe(true);
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'full_kv')).toMatchObject({
+      primaryMetric: 0.843,
+      ppl: 7.86,
+      oracle: true,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_phase')).toMatchObject({
+      primaryMetric: 0.728,
+      ppl: 7.99,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness')).toMatchObject({
+      primaryMetric: 0.704,
+      ppl: 7.97,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_fixed44')).toMatchObject({
+      primaryMetric: 0.7,
+      ppl: 7.99,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_witness_val')).toMatchObject({
+      primaryMetric: 0.691,
+      ppl: 7.97,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc')).toMatchObject({
+      primaryMetric: 0.687,
+      ppl: 7.97,
+      hero: true,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_replay')).toMatchObject({
+      primaryMetric: 0.626,
+      ppl: 7.93,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'cf_count_realloc_nr')).toMatchObject({
+      primaryMetric: 0.547,
+      ppl: 7.97,
+    });
+    expect(byId.qwen2_5_3b_16k_core.rows.find((r) => r.id === 'h2o_q4_nr')).toMatchObject({
+      primaryMetric: 0.368,
+      ppl: 7.92,
+    });
+
+    // Qwen2.5-3B 16K RULER-6 (12.5% = 8x cap)
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'full_kv')?.primaryMetric).toBe(0.639);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness_val')).toMatchObject({
+      primaryMetric: 0.531,
+      hero: true,
+    });
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_witness')?.primaryMetric).toBe(0.508);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'cf_count_realloc')?.primaryMetric).toBe(0.503);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'h2o_q4_replay')?.primaryMetric).toBe(0.49);
+    expect(byId.qwen2_5_3b_16k_ruler6.rows.find((r) => r.id === 'keydiff')?.primaryMetric).toBe(0.37);
+
+    // SmolLM2-1.7B 4K Core (15% cap, honest tie H3)
+    expect(byId.smollm2_1_7b_4k.showPplColumn).toBe(true);
+    expect(byId.smollm2_1_7b_4k.rows.some((r) => r.hero)).toBe(false);
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'full_kv')).toMatchObject({
+      primaryMetric: 0.591,
+      ppl: 7.65,
+      oracle: true,
+    });
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'cf_count_realloc')).toMatchObject({
+      primaryMetric: 0.572,
+      ppl: 7.77,
+    });
+    expect(byId.smollm2_1_7b_4k.rows.find((r) => r.id === 'h2o_q4_replay')).toMatchObject({
+      primaryMetric: 0.572,
+      ppl: 7.99,
+    });
+
+    expect(formatConfirmatoryScore(0.788)).toBe('0.788');
+    expect(formatConfirmatoryScore(null)).toBe('TBD');
+
+    expect(PRODUCTION_CASE_STUDY.configuredArchitecture).toHaveLength(3);
+    expect(PRODUCTION_CASE_STUDY.shortSuiteHighlights).toHaveLength(1);
+    expect(PRODUCTION_CASE_STUDY.shortSuiteHighlights[0].value).toBe('30/30 (100%)');
+    expect(PRODUCTION_CASE_STUDY.matchedWaves).toHaveLength(3);
+    expect(PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_15k_c16')).toMatchObject({
+      decWinCf: '47.90',
+      e2eCf: '26.50',
+      sumCf: '187.00',
+      ttftP50: '64.70s',
+      needles: '16/16',
+    });
+    expect(PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_32k_c4')).toMatchObject({
+      decWinCf: '57.51',
+      e2eCf: '14.02',
+      sumCf: '119.42',
+      ttftP50: '31.70s',
+      needles: '3/4',
+    });
+    const wave64k = PRODUCTION_CASE_STUDY.matchedWaves.find((w) => w.id === 'wave_64k_c4');
+    expect(wave64k).toMatchObject({
+      decWinCf: '38.44',
+      e2eCf: '7.35',
+      sumCf: '92.77',
+      ttftP50: '63.06s',
+      needles: '1/4',
+    });
+    expect(wave64k?.highlight).toBeFalsy();
+  });
+
+  it('maps every confirmatory chart point to exactly one Core table row', () => {
+    for (const [key, dataset] of Object.entries(contextFoldingParetoData.datasets)) {
+      if (dataset.status !== 'confirmatory_locked') continue;
+      const matches = CONFIRMATORY_N64_TABLES.filter((table) => table.datasetKey === key);
+      expect(matches, key).toHaveLength(1);
+      expect(matches[0].rows.map((row) => row.pointId ?? row.id).sort()).toEqual(
+        dataset.points.map((point) => point.id).sort(),
+      );
+    }
+  });
+
+  it('distinguishes the two Holm results from exploratory Needle accuracy', () => {
+    const notes = CONFIRMATORY_N64_TABLES.flatMap((table) => table.rows.map((row) => row.deltaNote));
+    for (const [id, delta, holm] of [
+      ['H1', '+6.11 pp', '0.1102'],
+      ['H2', '+5.17 pp', '0.1102'],
+      ['H3', '+0.05 pp', '0.9892'],
+      ['H4', '+4.06 pp', '0.1153'],
+      ['H5', '+17.86 pp', '0.00006'],
+      ['H6', '+13.24 pp', '0.00006'],
+    ]) {
+      const note = notes.find((text) => text.startsWith(id + ' vs '));
+      expect(note).toContain(delta);
+      expect(note).toContain('p_holm=' + holm);
+    }
+    const core = CONFIRMATORY_N64_TABLES.find((t) => t.id === 'qwen2_5_3b_16k_core')!;
+    for (const [id, hits] of [['cf_count_realloc', 62], ['full_kv', 59]] as const) {
+      const score = core.rows.find((row) => row.id === id)?.tasks?.sNiah;
+      expect(score).toBe(Number((hits / core.sampleCount).toFixed(3)));
+    }
+    expect(CONFIRMATORY_STATISTICS).toMatch(/Needle comparison.*exploratory/);
+  });
+
+  it('keeps engine observations and their limits together', () => {
+    expect(PRODUCTION_CASE_STUDY).toMatchObject({
+      buildRef: 'ea91082',
+      priorBuildRef: 'dd0a1f7',
+      decodeGains: '+39.0% at 15K, +19.9% at 32K and +22.7% at 64K.',
+    });
+    expect(PRODUCTION_CASE_STUDY.contractNote).toContain('v2_calib=0');
+    expect(PRODUCTION_CASE_STUDY.contractNote).not.toMatch(/Free RAM|MemAvailable/i);
+    expect(PRODUCTION_CASE_STUDY.matchedWavesNote).toMatch(/4-6%.*64K C=4.*1\/4.*E2E unranked/);
+  });
+
+  it('keeps paper data free of long dashes, unsupported claims and internal names', () => {
+    const copy = JSON.stringify([
+      PAPER_TITLE, PAPER_SUBTITLE, PAPER_DEFINITION, RELEASE_LINKS.RELEASE_STATUS,
+      CONFIRMATORY_PLAIN_INTRO, CONFIRMATORY_PROTOCOL_SUMMARY, CONFIRMATORY_STATISTICS,
+      CONFIRMATORY_N64_TABLES, CORE_VS_RULER_TRADEOFF, PRODUCTION_CASE_STUDY,
+      CONCEPT_GUIDE_TOPICS, METHOD_GUIDES, contextFoldingParetoData,
+    ]);
+    expect(copy.match(/[\u2012-\u2015]/g)).toBeNull();
+    expect(copy).not.toMatch(/O\(1\)|\bH7\b|41f91a0|JJH-1/);
+    expect(copy).not.toMatch(/spark1|Phase C\b|\/home\/jake|Paper v0\d/i);
   });
 });

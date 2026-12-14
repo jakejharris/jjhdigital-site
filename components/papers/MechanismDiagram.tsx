@@ -27,40 +27,40 @@ const STAGES: readonly StageMeta[] = [
   {
     id: 'mass-store',
     index: '01',
-    label: 'Mass Store + RHT-Q4',
-    headline: 'Pack 4-bit Hadamard KV slots with exact softmax weight',
+    label: 'RHT-Q4 Leader Store',
+    headline: 'Keep one real token and count the rest',
     caption:
-      'Hadamard rotation spreads outliers for 4-bit storage; integer multiplicity n_i adds a +log(n_i) bias so merged tokens keep their vote.',
+      'Each group keeps the key and value of one token, preserving its rotary position. The integer count n includes the exemplar. At beta=0, the attention bias is simply log(n), as shown below.',
     metrics: [
-      { label: 'Strict Bytes (4K)', value: '7.19x (20.1 MiB)' },
-      { label: 'Strict Bytes (16K)', value: '8.19x (70.4 MiB)' },
-      { label: 'Learned Params', value: '0 (zero retraining)' },
+      { label: 'Configured Cap (4K / 16K)', value: '15% / 12.5% (8x) cap' },
+      { label: 'Layer 0 / Later Leaders', value: 'BF16 / RHT-Q4 (6.4x audit)' },
+      { label: 'Retrained Parameters', value: '0 (weight-frozen)' },
     ],
   },
   {
     id: 'phase-readout',
     index: '02',
-    label: 'RoPE Phase & Bessel',
-    headline: 'Model RoPE phase spread instead of letting cosine merges cancel it',
+    label: 'Count-Only Reallocation',
+    headline: 'How much is a repetition worth?',
     caption:
-      'Naive cosine merging cancels opposite high-frequency RoPE phases. Context Folding models dispersion analytically with quenched Fenton-Wilkinson + 4-band Bessel calibration from the document alone.',
+      'CF-Count-Realloc fits one scalar per KV head. CF-Phase fits two parameters using quenched Fenton-Wilkinson and four-band Bessel calibration. Compare its phase handling with averaging rotated keys. The amplitude (0.84) and band profiles are illustrative.',
     metrics: [
-      { label: 'CFv2 4K Sealed', value: '78.0% macro · 11.81 PPL' },
-      { label: 'KVMerger 4K', value: '21.2% macro · 15.43 PPL' },
-      { label: 'Query Leakage', value: 'Zero (doc-only fit)' },
+      { label: '16K No-Replay (H5, N=64)', value: '+17.86 pp vs H2O-Q4 (Holm p=0.00006)' },
+      { label: '4-Doc Val Output-L2', value: '88.8% of CF-Phase vs log n' },
+      { label: 'Query Leakage', value: 'Zero (doc-only beta frozen)' },
     ],
   },
   {
     id: 'atoms-replay',
     index: '03',
-    label: 'Pinned Atoms-Win Replay',
-    headline: 'Replay rare verbatim spans on demand while conserving mass',
+    label: 'Transactional Replay',
+    headline: 'Reopen a passage without counting it twice',
     caption:
-      'A tiny token-ID tape re-materializes query-triggered spans into pinned n=1 slots and deducts their count from the parent cluster.',
+      'The planner checks for space before changing the cache. It folds displaced entries into survivors, then debits one count per restored token. Here, seven becomes five plus two singletons. Total multiplicity stays exact while donor ancestry and attention mass remain approximate.',
     metrics: [
-      { label: '4K S-NIAH Recall', value: '100.0% (24/24)' },
-      { label: '4K MK-NIAH Ovf.', value: '79.2% exact' },
-      { label: 'Mass Conservation', value: 'Exact (n -> n-k + k·1)' },
+      { label: 'Log Cost (L Tokens)', value: '3L + 16 B, O(L) (fixed ring)' },
+      { label: 'Swap Invariants', value: 'K <= M - P - U, K <= M - 1' },
+      { label: 'Conservation Scope', value: 'Exact counts; approx mass' },
     ],
   },
 ];
@@ -343,9 +343,6 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
         >
           How Context Folding works
         </h2>
-        <p className="paper-section-note">
-          Three zero-parameter mechanisms behind the sealed 4K and 16K results.
-        </p>
       </div>
 
       <div className="mechanism-tablist" role="tablist" aria-label="Context Folding mechanism stages">
@@ -396,7 +393,7 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
                   className={phaseMode === 'cf2' ? 'specimen-btn is-active' : 'specimen-btn'}
                   onClick={() => setPhaseMode('cf2')}
                 >
-                  CFv2 Bessel
+                  CF-Phase RoPE
                 </button>
                 <button
                   type="button"
@@ -405,7 +402,7 @@ export default function MechanismDiagram({ headingClassName }: MechanismDiagramP
                   className={phaseMode === 'naive' ? 'specimen-btn is-active' : 'specimen-btn'}
                   onClick={() => setPhaseMode('naive')}
                 >
-                  KVMerger Cosine
+                  Naive Cosine
                 </button>
               </div>
             )}
@@ -701,7 +698,7 @@ const MASS_SLOTS = [
     subtitle: 'INT4 K/V',
     accent: false,
     maxBarW: 134,
-    traceText: 'Trace [Cluster A]: t1..t4 -> RHT-Q4 INT4 slot (n=4) -> softmax bias +log(4) = +1.39',
+    traceText: 'Trace [Cluster A]: t1..t4 -> RHT-Q4 (n=4) -> beta=0 illustration +log(4) = +1.39 (default uses frozen beta)',
   },
   {
     group: 1 as const,
@@ -713,7 +710,7 @@ const MASS_SLOTS = [
     subtitle: 'Exact KV',
     accent: true,
     maxBarW: 78,
-    traceText: 'Trace [Pinned Atom]: ID bypasses merge -> exact KV slot (n=1) -> softmax bias +log(1) = +0.00',
+    traceText: 'Trace [Pinned Atom]: ID bypasses merge -> exact KV (n=1) -> beta=0 illustration +log(1) = +0.00',
   },
   {
     group: 2 as const,
@@ -725,7 +722,7 @@ const MASS_SLOTS = [
     subtitle: 'INT4 K/V',
     accent: false,
     maxBarW: 176,
-    traceText: 'Trace [Cluster B]: t6, t7 + 5 prior -> RHT-Q4 INT4 slot (n=7) -> softmax bias +log(7) = +1.95',
+    traceText: 'Trace [Cluster B]: t6, t7 + 5 prior -> RHT-Q4 (n=7) -> beta=0 illustration +log(7) = +1.95 (default uses frozen beta)',
   },
 ];
 
@@ -820,7 +817,7 @@ function MassStoreSvg({
   const footerMessage =
     activeGroup !== null
       ? MASS_SLOTS[activeGroup].traceText
-      : 'Use Trace path below or hover a stream to isolate stream -> RHT-Q4 -> +log(n_i) bias.';
+      : 'Trace path below: +log(n_i) is beta=0 illustration; default bias log(1+(n-1)exp(beta)) uses doc-only beta.';
 
   return (
     <svg
@@ -830,19 +827,19 @@ function MassStoreSvg({
       data-testid="mass-store-svg"
       data-anim-state={animState}
       data-highlighted-group={activeGroup === null ? 'none' : String(activeGroup)}
-      aria-label="Animated diagram showing BF16 KV tokens rotated through RHT-Q4 into 4-bit slots with integer multiplicity n_i and log(n_i) Boltzmann softmax bias"
+      aria-label="Animated diagram showing BF16 KV tokens rotated through RHT-Q4 into 4-bit slots with integer count n_i and beta=0 illustration +log(n_i) softmax bias"
     >
       <DraftingGrid />
 
       {/* Column kickers */}
       <text x="20" y="20" className="msvg-kicker">
-        1. BF16 KV STREAM (100% RAM)
+        1. BF16 KV STREAM
       </text>
       <text x="248" y="20" className="msvg-kicker">
-        2. RHT-Q4 PACK (15% BYTES)
+        2. RHT-Q4 PACK (SESSION CAP)
       </text>
       <text x="538" y="20" className="msvg-kicker">
-        3. +LOG(N_I) SOFTMAX VOTE
+        3. +LOG(N_I) (BETA=0 ILLUST.)
       </text>
 
       {/* RHT-Q4 vertical instrument gate housing */}
@@ -1176,10 +1173,10 @@ function PhaseReadoutSvg({ mode, elapsedMs, settled, animState }: PhaseReadoutSv
       <DraftingGrid />
 
       <text x="24" y="20" className="msvg-kicker">
-        HIGH-FREQ ROPE PHASE CIRCLE (CLUSTER TOKENS)
+        ILLUSTRATIVE ROPE PHASE CIRCLE (CLUSTER TOKENS)
       </text>
       <text x="392" y="20" className="msvg-kicker">
-        SCHEMATIC BAND RETENTION ({isCf2 ? 'CFV2 BESSEL' : 'KVMERGER COSINE'})
+        ILLUSTRATIVE BAND RETENTION ({isCf2 ? 'CF-PHASE ROPE' : 'NAIVE COSINE'})
       </text>
 
       {/* Unit circle, half-radius reference, and drafting axes */}
@@ -1304,7 +1301,7 @@ function PhaseReadoutSvg({ mode, elapsedMs, settled, animState }: PhaseReadoutSv
         data-testid="phase-amplitude-readout"
       >
         {isCf2
-          ? `Bessel |R| = ${resMag.toFixed(2)} (vs naive ${avgMag.toFixed(2)})`
+          ? `Illustrative |R| = ${resMag.toFixed(2)} (naive ${avgMag.toFixed(2)})`
           : `Cosine |k_bar| = ${resMag.toFixed(2)} (cancelled)`}
       </text>
 
@@ -1316,7 +1313,7 @@ function PhaseReadoutSvg({ mode, elapsedMs, settled, animState }: PhaseReadoutSv
         className={isCf2 ? 'msvg-mono-strong' : 'msvg-mono-muted'}
       >
         {isCf2
-          ? 'Bessel + FW dispersion modeled · amplitude preserved'
+          ? 'Illustrative 0.84 resultant · Bessel + FW dispersion'
           : 'Naive average cancels opposite phases (|k_bar| collapses)'}
       </text>
 
@@ -1362,13 +1359,13 @@ function PhaseReadoutSvg({ mode, elapsedMs, settled, animState }: PhaseReadoutSv
       {/* Right column explanatory subtitle and footer */}
       <text x="392" y="269" className={styles.footerStrong}>
         {isCf2
-          ? 'Quenched Fenton-Wilkinson + 4-band Bessel calibration'
+          ? 'Illustrative 4-band profiles (quenched FW + Bessel)'
           : 'Post-RoPE cosine averaging collapses high-frequency bands'}
       </text>
       <text x="392" y="296" className="msvg-mono-muted">
         {isCf2
-          ? 'Doc-only (kappa_h, beta_h) fit · zero query leakage'
-          : 'KVMerger 4K: 27.1% retr, 0% QA, 15.43 PPL'}
+          ? 'CF-Phase fits 2 doc-only params frozen before questions'
+          : 'Count-only cuts metadata from 44 to 24 B/slot on Qwen'}
       </text>
     </svg>
   );
@@ -1441,26 +1438,20 @@ function AtomsReplaySvg({
   const clusterN = replayActive ? 7 - pinnedCount : 7;
   const clusterBias = formatLogBias(clusterN);
 
-  // Smooth exact-match readout bar (32% folded baseline -> 66% on Slot A arrival -> 100% on Slot B arrival)
+  // Replay slots filled readout bar (0/2 -> 1/2 -> 2/2, strictly non-accuracy slot-fill indicator)
   const snapA = clamp01((arcAU - 0.72) / 0.28);
   const snapB = clamp01((arcBU - 0.72) / 0.28);
-  const cycleExact = settled
+  const cycleSlotFill = settled
     ? 1.0
-    : 0.32 + (0.34 * easeOutCubic(snapA) + 0.34 * easeOutCubic(snapB)) * resetDecay;
+    : (0.5 * easeOutCubic(snapA) + 0.5 * easeOutCubic(snapB)) * resetDecay;
   if (replayActive) {
-    lastActiveExactRef.current = cycleExact;
+    lastActiveExactRef.current = cycleSlotFill;
   }
-  const exactFrac = replayActive
-    ? cycleExact
-    : 0.32 + (lastActiveExactRef.current - 0.32) * replayBlend;
-  const exactBarW = Math.round(exactFrac * 412);
-  const exactPct = Math.round(exactFrac * 100);
-  const exactLabel =
-    replayActive && pinnedCount === 2
-      ? 'exact'
-      : replayActive && exactPct > 35
-        ? 'pinning'
-        : 'folded';
+  const slotFillFrac = replayActive
+    ? cycleSlotFill
+    : lastActiveExactRef.current * replayBlend;
+  const exactBarW = Math.round(slotFillFrac * 376);
+  const replaySlotsReadout = `Replay slots filled ${pinnedCount}/2`;
 
   const slotAOpacity = slotAActive ? 1 : 0.48 + (!replayActive ? 0.52 * replayBlend : 0);
   const slotBOpacity = slotBActive ? 1 : 0.48 + (!replayActive ? 0.52 * replayBlend : 0);
@@ -1477,18 +1468,18 @@ function AtomsReplaySvg({
   const statusTag = !replayActive
     ? 'PRE-QUERY FOLDED STATE'
     : locked && pinnedCount === 2
-      ? 'QUERY TRIGGERED -> ATOMS PINNED'
+      ? 'VICTIMS FOLDED -> RE-ENCODED (2/2)'
       : locked
-        ? 'NEEDLE LOCKED -> EXTRACTING (K=2)'
-        : 'QUERY CUE -> SCANNING TAPE';
+        ? 'SPAN LOCKED -> RE-ENCODING (K=2)'
+        : 'QUERY CUE -> SCANNING LOG';
 
   const footerText = !replayActive
-    ? 'Mass check: 7 (cluster) = 7 total tokens. Toggle Query Replay On to pin the rare span.'
+    ? 'Counts balance (7 = 7). Toggle Query Replay On to fold victims first and debit eligible donors.'
     : pinnedCount === 2
-      ? 'Mass check: 5 (cluster) + 1 + 1 (pinned atoms) = 7 total tokens -> zero double-counting.'
+      ? 'Counts balance exactly (5 + 1 + 1 = 7); donor ancestry and attention mass are approximate.'
       : pinnedCount === 1
-        ? 'Mass check: 6 (cluster) + 1 (pinned atom) = 7 total tokens -> zero double-counting.'
-        : 'Mass check: 7 (cluster) -> extracting verbatim atoms with zero double-counting.';
+        ? 'Counts balance exactly (6 + 1 = 7); donor ancestry and attention mass are approximate.'
+        : 'Fold victims first; re-encoded singletons debit eligible donors (exact counts, approx mass).';
 
   // Traveling packet coordinates along Bezier arcs
   const pktA =
@@ -1509,12 +1500,12 @@ function AtomsReplaySvg({
       data-anim-state={animState}
       data-replay-active={replayActive ? 'true' : 'false'}
       data-cluster-mass={String(clusterN)}
-      aria-label="Animated diagram showing bounded token-ID tape scanning and replaying rare query-triggered spans into pinned n=1 slots while conserving total mass"
+      aria-label="Animated diagram showing bounded token-ID replay into pinned n=1 slots while conserving total multiplicity"
     >
       <DraftingGrid />
 
       <text x="24" y="20" className="msvg-kicker">
-        1. BOUNDED TOKEN-ID TAPE (TINY BYTE FOOTPRINT)
+        1. REPLAY LOG (3L+16 B, O(L); FIXED RING CAPS COVERAGE)
       </text>
       <text x="736" y="20" textAnchor="end" className={replayActive ? styles.statusTextAccent : 'msvg-kicker'}>
         {statusTag}
@@ -1624,12 +1615,12 @@ function AtomsReplaySvg({
         className={deductFlash ? `${styles.slotCard} ${styles.slotCardFlash}` : styles.slotCard}
       />
       <text x="40" y="170" className="msvg-mono-strong">
-        Folded Cluster #14 (RHT-Q4)
+        Eligible Donor Cluster #14 (RHT-Q4)
       </text>
       <text x="40" y="191" className="msvg-mono-muted">
         {pinnedCount > 0
-          ? `${pinnedCount} ${pinnedCount === 1 ? 'atom' : 'atoms'} deducted -> remaining mass n = ${clusterN}`
-          : 'Contains rare span inside merged cluster -> mass n = 7'}
+          ? `${pinnedCount} ${pinnedCount === 1 ? 'singleton' : 'singletons'} debited -> donor count n = ${clusterN}`
+          : 'Fold victims first; eligible donor holds count n = 7'}
       </text>
       <rect
         x="40"
@@ -1649,20 +1640,20 @@ function AtomsReplaySvg({
       </text>
       {pinnedCount > 0 && (
         <g>
-          <rect x="166" y="201" width="96" height="20" className={styles.deductBadge} />
-          <text x="214" y="215" textAnchor="middle" className="msvg-mono-strong">
-            mass -{pinnedCount} exact
+          <rect x="166" y="201" width="112" height="20" className={styles.deductBadge} />
+          <text x="222" y="215" textAnchor="middle" className="msvg-mono-strong">
+            count -{pinnedCount} exact
           </text>
         </g>
       )}
 
       {/* Pinned Slot A */}
       <g
-        opacity={slotAOpacity}
         data-testid="replay-slot-a"
         data-pinned={slotAActive ? 'true' : 'false'}
       >
         <rect
+          opacity={slotAOpacity}
           x="372"
           y="144"
           width="172"
@@ -1686,11 +1677,11 @@ function AtomsReplaySvg({
 
       {/* Pinned Slot B */}
       <g
-        opacity={slotBOpacity}
         data-testid="replay-slot-b"
         data-pinned={slotBActive ? 'true' : 'false'}
       >
         <rect
+          opacity={slotBOpacity}
           x="564"
           y="144"
           width="172"
@@ -1712,13 +1703,13 @@ function AtomsReplaySvg({
         </text>
       </g>
 
-      {/* Verbatim exact-match readout bar */}
+      {/* Replay slot-fill readout bar */}
       <text x="24" y="261" className="msvg-kicker">
-        VERBATIM EXACT-MATCH READOUT
+        REPLAY SLOT OCCUPANCY
       </text>
-      <rect x="234" y="247" width="412" height="18" className={styles.barTrack} />
+      <rect x="192" y="247" width="376" height="18" className={styles.barTrack} />
       <rect
-        x="234"
+        x="192"
         y="247"
         width={exactBarW}
         height="18"
@@ -1727,7 +1718,7 @@ function AtomsReplaySvg({
       />
       {exactBarW > 2 && (
         <rect
-          x={234 + exactBarW - 2}
+          x={192 + exactBarW - 2}
           y="247"
           width="2"
           height="18"
@@ -1741,7 +1732,7 @@ function AtomsReplaySvg({
         className="msvg-mono-strong"
         data-testid="replay-exact-value"
       >
-        {exactPct}% {exactLabel}
+        {replaySlotsReadout}
       </text>
 
       {/* Conservation ledger footer */}

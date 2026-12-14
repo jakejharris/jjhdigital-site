@@ -21,8 +21,8 @@ export default function Pareto3DClient({ data }: { data: ParetoData }) {
       <noscript>
         <style>{'.specimen-figure-loading { display: none; }'}</style>
         <div className="p3d-noscript">
-          The interactive 3D voxel Pareto frontier requires JavaScript and WebGL. All ten sealed
-          blind_test measurements are listed in the results table below.
+          The interactive 3D voxel Pareto frontier requires JavaScript and WebGL. See archived
+          measurements below.
         </div>
       </noscript>
     </>
